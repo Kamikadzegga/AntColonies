@@ -4,6 +4,8 @@ All notable changes to Ant Colonies are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org).
 Jars are named `antcolonies-<minecraft version>.<mod version>.jar`.
 
+## [1.0.0] - 2026-12-10
+
 First release for Minecraft 1.20.1 (Forge 47). It holds everything of Ant Colonies 1.0.0 for 26.3 and 26.1.2, apart from the differences below. Earlier versions (0.1.0 to 0.8.0) were made for 26.x only; their notes are kept at the end.
 
 ### Added
@@ -583,6 +585,7 @@ The first release, for Minecraft 26.3 and NeoForge 26.3.0.101 (Java 25).
 - Tested together with MachinaOpus and its Tools Addon: no clashing recipes or names.
 
 
+[1.0.0]: https://github.com/Kamikadzegga/AntColonies/compare/11d84f3...45a0f13
 [0.8.0]: https://github.com/Kamikadzegga/AntColonies/compare/19a4080...bd8b1de
 [0.7.0]: https://github.com/Kamikadzegga/AntColonies/compare/0f90a3c...d95f362
 [0.6.0]: https://github.com/Kamikadzegga/AntColonies/compare/v0.5.0-26.1.2...0abd055
