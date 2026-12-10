@@ -152,14 +152,14 @@ At most 14 pictures, standard look only (clear glass, oak frame). Upload these f
 
 | Field | Value |
 |---|---|
-| File | `build/libs/antcolonies-26.1.2.0.8.0.jar` |
-| Display name | `Ant Colonies 0.8.0` |
+| File | `build/libs/antcolonies-26.1.2.1.0.0.jar` |
+| Display name | `Ant Colonies 1.0.0` |
 | Release type | Beta (or Release once it has been played for a while) |
 | Game version | 26.1.2 |
 | Mod loader | NeoForge |
 | Java | Java 25 |
 | Environment | Client and Server |
 | Related projects | Optional: JEI, EMI, Jade, FTB Teams |
-| Changelog | The `[0.8.0]` section of `CHANGELOG.md` |
+| Changelog | The `[1.0.0]` section of `CHANGELOG.md` |
 
-The version is 0.8.0 (`mod_version` in `gradle.properties`). `CHANGELOG.md` lists what 0.8.0 changed.
+The version is 1.0.0 (`mod_version` in `gradle.properties`). `CHANGELOG.md` lists what 1.0.0 changed.
