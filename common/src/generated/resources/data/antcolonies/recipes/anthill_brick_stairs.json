@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "antcolonies:anthill_bricks"
+    }
+  },
+  "pattern": ["B  ", "BB ", "BBB"],
+  "result": {
+    "item": "antcolonies:anthill_brick_stairs",
+    "count": 4
+  }
+}

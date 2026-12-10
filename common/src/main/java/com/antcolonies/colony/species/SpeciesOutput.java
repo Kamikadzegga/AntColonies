@@ -1,6 +1,7 @@
 package com.antcolonies.colony.species;
 
 import com.antcolonies.core.config.AntConfig;
+import com.antcolonies.colony.PortCodecs;
 import com.mojang.serialization.MapCodec;
 import java.util.Optional;
 
@@ -29,13 +30,13 @@ public record SpeciesOutput(Optional<Holder<Item>> item, Optional<TagKey<Item>> 
                             Optional<Holder<Item>> processed, int ratio) {
     /** The fields alone, for records that add their own (expedition finds). Check {@link #validate} on the whole. */
     public static final MapCodec<SpeciesOutput> MAP_CODEC = RecordCodecBuilder.<SpeciesOutput>mapCodec(i -> i.group(
-            Item.CODEC.optionalFieldOf("item").forGetter(SpeciesOutput::item),
+            PortCodecs.ITEM.optionalFieldOf("item").forGetter(SpeciesOutput::item),
             TagKey.codec(Registries.ITEM).optionalFieldOf("tag").forGetter(SpeciesOutput::tag),
             Codec.intRange(1, 64).optionalFieldOf("count", 1).forGetter(SpeciesOutput::count),
             Codec.doubleRange(0.0001, 100000).optionalFieldOf("weight", 10.0).forGetter(SpeciesOutput::weight),
             Codec.intRange(1, 4).optionalFieldOf("min_stage", 1).forGetter(SpeciesOutput::minStage),
             Codec.BOOL.optionalFieldOf("special", false).forGetter(SpeciesOutput::special),
-            Item.CODEC.optionalFieldOf("processed").forGetter(SpeciesOutput::processed),
+            PortCodecs.ITEM.optionalFieldOf("processed").forGetter(SpeciesOutput::processed),
             Codec.intRange(1, 64).optionalFieldOf("ratio", 9).forGetter(SpeciesOutput::ratio)
     ).apply(i, SpeciesOutput::new));
 
@@ -44,16 +45,16 @@ public record SpeciesOutput(Optional<Holder<Item>> item, Optional<TagKey<Item>> 
                 ? DataResult.success(output) : DataResult.error(() -> "A species output needs exactly one of \"item\" and \"tag\"");
     }
 
-    public static final Codec<SpeciesOutput> CODEC = RecordCodecBuilder.<SpeciesOutput>create(i -> i.group(
-            Item.CODEC.optionalFieldOf("item").forGetter(SpeciesOutput::item),
+    public static final Codec<SpeciesOutput> CODEC = PortCodecs.validate(RecordCodecBuilder.<SpeciesOutput>create(i -> i.group(
+            PortCodecs.ITEM.optionalFieldOf("item").forGetter(SpeciesOutput::item),
             TagKey.codec(Registries.ITEM).optionalFieldOf("tag").forGetter(SpeciesOutput::tag),
             Codec.intRange(1, 64).optionalFieldOf("count", 1).forGetter(SpeciesOutput::count),
             Codec.doubleRange(0.0001, 100000).optionalFieldOf("weight", 10.0).forGetter(SpeciesOutput::weight),
             Codec.intRange(1, 4).optionalFieldOf("min_stage", 1).forGetter(SpeciesOutput::minStage),
             Codec.BOOL.optionalFieldOf("special", false).forGetter(SpeciesOutput::special),
-            Item.CODEC.optionalFieldOf("processed").forGetter(SpeciesOutput::processed),
+            PortCodecs.ITEM.optionalFieldOf("processed").forGetter(SpeciesOutput::processed),
             Codec.intRange(1, 64).optionalFieldOf("ratio", 9).forGetter(SpeciesOutput::ratio)
-    ).apply(i, SpeciesOutput::new)).validate(output -> output.item.isPresent() != output.tag.isPresent()
+    ).apply(i, SpeciesOutput::new)), output -> output.item.isPresent() != output.tag.isPresent()
             ? DataResult.success(output) : DataResult.error(() -> "A species output needs exactly one of \"item\" and \"tag\""));
 
     /** The item it makes right now, or empty while its tag holds nothing. */
@@ -61,7 +62,7 @@ public record SpeciesOutput(Optional<Holder<Item>> item, Optional<TagKey<Item>> 
         if (item.isPresent()) {
             return new ItemStack(item.get(), amount);
         }
-        Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.get(tag.get());
+        Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.getTag(tag.get());
         if (set.isEmpty() || set.get().size() == 0) {
             return ItemStack.EMPTY;
         }
@@ -76,14 +77,14 @@ public record SpeciesOutput(Optional<Holder<Item>> item, Optional<TagKey<Item>> 
         if (items.size() > 1) {
             for (String id : AntConfig.strings(AntConfig.PREFERRED_ITEMS)) {
                 for (Holder<Item> item : items) {
-                    if (item.unwrapKey().map(key -> key.identifier().toString().equals(id)).orElse(false)) {
+                    if (item.unwrapKey().map(key -> key.location().toString().equals(id)).orElse(false)) {
                         return item;
                     }
                 }
             }
             for (String mod : AntConfig.strings(AntConfig.PREFERRED_ITEM_MODS)) {
                 for (Holder<Item> item : items) {
-                    if (item.unwrapKey().map(key -> key.identifier().getNamespace().equals(mod)).orElse(false)) {
+                    if (item.unwrapKey().map(key -> key.location().getNamespace().equals(mod)).orElse(false)) {
                         return item;
                     }
                 }

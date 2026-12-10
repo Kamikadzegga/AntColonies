@@ -107,5 +107,13 @@
       "translation": [2.0, 4.0, 2.0],
       "scale": [0.25, 0.25, 0.25]
     }
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "blocking": 1
+      },
+      "model": "antcolonies:item/chitin_shield_blocking"
+    }
+  ]
 }

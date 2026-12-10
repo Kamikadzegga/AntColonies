@@ -1,5 +1,6 @@
 package com.antcolonies.content.blockentity;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,6 +23,7 @@ import com.antcolonies.colony.genetics.Trait;
 import com.antcolonies.colony.genetics.TraitUpgrade;
 import com.antcolonies.content.menu.GeneticLabMenu;
 import com.antcolonies.core.registry.ModBlockEntities;
+import com.antcolonies.core.registry.ModCapabilities;
 import com.antcolonies.core.registry.ModDataComponents;
 import com.antcolonies.core.registry.ModItems;
 import com.antcolonies.core.registry.ModRegistries;
@@ -31,6 +33,9 @@ import com.antcolonies.colony.species.Cost;
 import com.antcolonies.content.item.UpgradeItem;
 import com.antcolonies.colony.upgrade.UpgradeEffects;
 import com.antcolonies.colony.upgrade.UpgradeType;
+import com.antcolonies.port.Menus;
+import com.antcolonies.port.ItemData;
+import com.antcolonies.port.PortBlockEntity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -40,14 +45,16 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
+import com.antcolonies.port.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
@@ -60,20 +67,23 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.items.IItemHandler;
+import com.antcolonies.port.ValueInput;
+import com.antcolonies.port.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /** The Genetic Laboratory: spends FE and materials to change the genes of the Queen in its Queen slot. */
-public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContainer, MenuProvider, ComparatorSource {
+public class GeneticLabBlockEntity extends PortBlockEntity implements Menus.ClientSideData, WorldlyContainer, MenuProvider, ComparatorSource {
     @Override
     public int comparatorSignal() {
         return ComparatorSource.fill(energy.getAmountAsInt(), energy.getCapacityAsInt());
@@ -180,7 +190,7 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
             GeneticLabBlockEntity.this.setChanged();
         }
     };
-    private final SimpleEnergyHandler energy = new SimpleEnergyHandler(energyCapacity(), AntConfig.get(AntConfig.LAB_ENERGY_INPUT), 0) {
+    private final EnergyBuffer energy = new EnergyBuffer(energyCapacity(), AntConfig.get(AntConfig.LAB_ENERGY_INPUT), 0) {
         @Override
         protected void onEnergyChanged(int previous) {
             GeneticLabBlockEntity.this.setChanged();
@@ -188,11 +198,13 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
     };
     private Operation operation = Operation.NONE;
     private int selectedTrait;
-    private @Nullable Identifier selectedMutation;
+    private @Nullable ResourceLocation selectedMutation;
     private int selectedGene;
     private Discovery.Outcome scanned = Discovery.Outcome.NONE;
     /** Who started the running operation: a finished species mutation is recorded as their discovery. */
     private @Nullable UUID operator;
+    /** The running species mutation was started with an Evolution Catalyst: it takes one and half the FE and time. */
+    private boolean catalysed;
     private int progress;
     private int time;
     private int status;
@@ -245,7 +257,7 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
     }
 
     /** The FE input, on every side: takes energy in, never gives it out. */
-    public EnergyHandler energyHandler() {
+    public IEnergyStorage energyHandler() {
         return energy;
     }
 
@@ -257,7 +269,7 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
     }
 
     public Trait selectedTrait() {
-        return Trait.values()[Math.clamp(selectedTrait, 0, Trait.values().length - 1)];
+        return Trait.values()[Mth.clamp(selectedTrait, 0, Trait.values().length - 1)];
     }
 
     // --- Species Mutation: the chosen mutation ---
@@ -275,6 +287,24 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
         }
     }
 
+    /**
+     * The screen lists only the operator's researched mutations and, while none of those is chosen, shows the first of
+     * them: the lab takes the same one, so Mutate makes what the screen shows.
+     */
+    private void followScreen(QueenData queen, HolderLookup.Provider registries, Knowledge knowledge) {
+        SpeciesMutation.Option chosen = selectedOption(queen, registries);
+        if (chosen != null && knowledge.knowsResearch(chosen.research().id())) {
+            return;
+        }
+        for (SpeciesMutation.Option option : SpeciesMutation.options(registries, queen.species())) {
+            if (knowledge.knowsResearch(option.research().id())) {
+                selectedMutation = option.id();
+                setChanged();
+                return;
+            }
+        }
+    }
+
     /** The chosen mutation of this Queen; her first one while none (or one of another species) is chosen. */
     public SpeciesMutation.@Nullable Option selectedOption(QueenData queen, HolderLookup.Provider registries) {
         List<SpeciesMutation.Option> options = SpeciesMutation.options(registries, queen.species());
@@ -283,7 +313,7 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
                 return option;
             }
         }
-        return options.isEmpty() ? null : options.getFirst();
+        return options.isEmpty() ? null : options.get(0);
     }
 
     private int selectedMutationIndex() {
@@ -293,6 +323,57 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
         }
         SpeciesMutation.Option option = selectedOption(queen, level.registryAccess());
         return option == null ? -1 : SpeciesMutation.options(level.registryAccess(), queen.species()).indexOf(option);
+    }
+
+    // --- Species Mutation: Evolution Upgrades and the Evolution Catalyst ---
+
+    /** Whether an Evolution Catalyst among the mutation's materials speeds this one up (it asks for no catalyst itself). */
+    public boolean catalystSpeedsUp(SpeciesMutation.Option option) {
+        if (!SpeciesMutation.catalystHelps(option)) {
+            return false;
+        }
+        for (int slot = Bay.MUTATION.first; slot < Bay.MUTATION.first + Bay.MUTATION.slots; slot++) {
+            if (items.get(slot).is(ModItems.EVOLUTION_CATALYST.get())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** What a species mutation's FE and time are multiplied by here: the Evolution Upgrades, and the catalyst if used. */
+    public double mutationFactor(boolean catalyst) {
+        return (1 - SpeciesMutation.upgradeSaving(tier(UpgradeType.EVOLUTION))) * (catalyst ? SpeciesMutation.CATALYST_FACTOR : 1);
+    }
+
+    /** A species mutation's materials here, as it would start now (with the Evolution Catalyst if it uses one). */
+    public List<Cost> mutationCosts(SpeciesMutation.Option option) {
+        return mutationCosts(option, catalystSpeedsUp(option));
+    }
+
+    /** A species mutation's FE here, as it would start now. */
+    public int mutationEnergy(SpeciesMutation.Option option) {
+        return mutationEnergy(option, catalystSpeedsUp(option));
+    }
+
+    /** A species mutation's ticks here, as it would start now (before the Speed Upgrades and labTimeMultiplier). */
+    public int mutationTicks(SpeciesMutation.Option option) {
+        return mutationTicks(option, catalystSpeedsUp(option));
+    }
+
+    private List<Cost> mutationCosts(SpeciesMutation.Option option, boolean catalyst) {
+        List<Cost> costs = new ArrayList<>(option.costs(costMultiplier()));
+        if (catalyst) {
+            costs.add(new Cost(Ingredient.of(ModItems.EVOLUTION_CATALYST.get()), 1));
+        }
+        return costs;
+    }
+
+    private int mutationEnergy(SpeciesMutation.Option option, boolean catalyst) {
+        return (int) Math.ceil(option.energy(costMultiplier()) * mutationFactor(catalyst));
+    }
+
+    private int mutationTicks(SpeciesMutation.Option option, boolean catalyst) {
+        return Math.max(1, (int) Math.ceil(option.research().research().ticks() * mutationFactor(catalyst)));
     }
 
     // --- Stabilization: the chosen gene ---
@@ -305,13 +386,13 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
     }
 
     /** Her beneficial mutations, in her genome's order: the ones Stabilization can protect. */
-    public static List<Identifier> beneficial(Genome genome, HolderLookup.Provider registries) {
+    public static List<ResourceLocation> beneficial(Genome genome, HolderLookup.Provider registries) {
         return genome.mutations().stream().filter(id -> !Genetics.isFlaw(id, registries)).toList();
     }
 
     /** The mutation a gene number stands for (10 and up), or null for a trait or a number past her mutations. */
-    public static @Nullable Identifier geneMutation(int gene, Genome genome, HolderLookup.Provider registries) {
-        List<Identifier> beneficial = beneficial(genome, registries);
+    public static @Nullable ResourceLocation geneMutation(int gene, Genome genome, HolderLookup.Provider registries) {
+        List<ResourceLocation> beneficial = beneficial(genome, registries);
         int index = gene - Trait.values().length;
         return index >= 0 && index < beneficial.size() ? beneficial.get(index) : null;
     }
@@ -324,7 +405,7 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
         if (gene >= 0 && gene < Trait.values().length) {
             return genome.locked(Trait.values()[gene]);
         }
-        Identifier mutation = geneMutation(gene, genome, registries);
+        ResourceLocation mutation = geneMutation(gene, genome, registries);
         return mutation != null && genome.protects(mutation);
     }
 
@@ -341,14 +422,14 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
         if (gene >= 0 && gene < Trait.values().length) {
             return genome.withLock(Trait.values()[gene], on);
         }
-        Identifier mutation = geneMutation(gene, genome, registries);
+        ResourceLocation mutation = geneMutation(gene, genome, registries);
         return mutation == null ? genome : genome.withProtection(mutation, on);
     }
 
     /** Rewrites the Queen in her tube without stopping anything. */
     private void setQueen(QueenData queen) {
         ItemStack tube = items.get(SLOT_QUEEN).copy();
-        tube.set(ModDataComponents.QUEEN.get(), queen);
+        ItemData.set(tube, ModDataComponents.QUEEN.get(), queen);
         items.set(SLOT_QUEEN, tube);
         setChanged();
         if (level != null) {
@@ -387,9 +468,9 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
             }
         }
         if (queen != null && operation == Operation.STABILIZE) {
-            Identifier mutation = geneMutation(selectedGene, queen.genome(), registries);
+            ResourceLocation mutation = geneMutation(selectedGene, queen.genome(), registries);
             return mutation != null ? Mutation.translationKey(mutation)
-                    : Trait.values()[Math.clamp(selectedGene, 0, Trait.values().length - 1)].translationKey();
+                    : Trait.values()[Mth.clamp(selectedGene, 0, Trait.values().length - 1)].translationKey();
         }
         return selectedTrait().translationKey();
     }
@@ -452,7 +533,7 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
 
     public @Nullable QueenData queen() {
         ItemStack stack = items.get(SLOT_QUEEN);
-        return stack.is(ModItems.QUEEN_TEST_TUBE.get()) ? stack.get(ModDataComponents.QUEEN.get()) : null;
+        return stack.is(ModItems.QUEEN_TEST_TUBE.get()) ? ItemData.get(stack, ModDataComponents.QUEEN.get()) : null;
     }
 
     public void start(Operation next, RegistryAccess registries) {
@@ -474,6 +555,9 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
             status = ColonyStatus.NO_QUEEN.bit();
             return;
         }
+        if (next == Operation.TRANSFORM && operator != null) {
+            followScreen(queen, registries, Discovery.view(operator));
+        }
         int problem = next == Operation.TRANSFORM ? mutationProblem(queen, registries, operator)
                 : next == Operation.PREPARE_SAMPLE && !items.get(SLOT_SAMPLE_OUTPUT).isEmpty() ? ColonyStatus.STORAGE_FULL.bit() : 0;
         if (problem != 0) {
@@ -482,10 +566,12 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
         }
         Requirement requirement = requirement(next, queen, registries);
         if (requirement == null || !requirement.met(this)) {
-            status = ColonyStatus.INSUFFICIENT_MATERIALS.bit();
+            status = requirement == null ? ColonyStatus.INSUFFICIENT_MATERIALS.bit() : requirement.shortage(this);
             return;
         }
         this.operator = operator == null ? null : operator.getUUID();
+        SpeciesMutation.Option option = next == Operation.TRANSFORM ? selectedOption(queen, registries) : null;
+        catalysed = option != null && catalystSpeedsUp(option);
         operation = next;
         progress = 0;
         time = Math.max(20, (int) (requirement.time() * AntConfig.get(AntConfig.LAB_TIME_MULTIPLIER)));
@@ -495,6 +581,7 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
 
     public void cancel(int reason) {
         operation = Operation.NONE;
+        catalysed = false;
         progress = 0;
         time = 0;
         status = reason;
@@ -537,9 +624,15 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
         }
 
         boolean met(GeneticLabBlockEntity lab) {
-            if (lab.energy() < energy) {
-                return false;
-            }
+            return lab.energy() >= energy && itemsThere(lab);
+        }
+
+        /** What the lab is short of, as a status flag: the items first, then the FE. */
+        int shortage(GeneticLabBlockEntity lab) {
+            return itemsThere(lab) ? ColonyStatus.NO_POWER.bit() : ColonyStatus.INSUFFICIENT_MATERIALS.bit();
+        }
+
+        private boolean itemsThere(GeneticLabBlockEntity lab) {
             if (catalyst != null && (!lab.items.get(catalystSlot).is(catalyst) || lab.items.get(catalystSlot).getCount() < catalystCount)) {
                 return false;
             }
@@ -571,7 +664,11 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
                 if (level >= Trait.maxLevel()) {
                     yield null;
                 }
+                // No upgrade data for the trait (a pack took it away, or emptied it): the lab can't raise it.
                 TraitUpgrade.Step step = traitUpgrade(registries, trait).map(upgrade -> upgrade.step(level)).orElse(TraitUpgrade.Step.EMPTY);
+                if (step == TraitUpgrade.Step.EMPTY) {
+                    yield null;
+                }
                 List<Cost> scaled = step.cost().stream().map(cost -> new Cost(cost.ingredient(), cost.scaled(costs))).toList();
                 yield new Requirement(scaled, (int) Math.ceil(step.energy() * costs), null, 0, step.time());
             }
@@ -579,7 +676,7 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
             case PURGE -> firstNegative(queen.genome(), registries) == null ? null
                     : new Requirement(List.of(), 60_000, ModItems.REROLL_SERUM.get(), 1, 600);
             case MUTATE -> {
-                Map.Entry<Identifier, Mutation> mutation = catalystMutation(queen.genome(), registries);
+                Map.Entry<ResourceLocation, Mutation> mutation = catalystMutation(queen.genome(), registries);
                 yield mutation == null ? null : new Requirement(List.of(), 80_000, items.get(SLOT_CATALYST).getItem(),
                         mutation.getValue().catalyst().map(Cost::count).orElse(1), 800);
             }
@@ -591,7 +688,9 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
                         || this.level != null && !option.evolution().allowedIn(this.level.dimension())) {
                     yield null;
                 }
-                yield new Requirement(option.costs(costs), option.energy(costs), null, 0, option.research().research().ticks(),
+                // A running mutation keeps what it started with: a catalyst taken out meanwhile stops it at the end.
+                boolean catalyst = operation == Operation.TRANSFORM ? catalysed : catalystSpeedsUp(option);
+                yield new Requirement(mutationCosts(option, catalyst), mutationEnergy(option, catalyst), null, 0, mutationTicks(option, catalyst),
                         Bay.MUTATION, SLOT_CATALYST);
             }
             case STABILIZE -> {
@@ -613,7 +712,7 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
         return Math.max(1, Trait.maxLevel() - 4);
     }
 
-    private Map.@Nullable Entry<Identifier, Mutation> catalystMutation(Genome genome, HolderLookup.Provider registries) {
+    private Map.@Nullable Entry<ResourceLocation, Mutation> catalystMutation(Genome genome, HolderLookup.Provider registries) {
         ItemStack catalyst = items.get(SLOT_CATALYST);
         if (catalyst.isEmpty()) {
             return null;
@@ -628,19 +727,19 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
         for (Holder.Reference<Mutation> mutation : lookup.get().listElements().toList()) {
             Mutation value = mutation.value();
             if (!value.negative() && value.catalyst().isPresent() && value.catalyst().get().test(catalyst)
-                    && catalyst.getCount() >= value.catalyst().get().count() && !genome.mutations().contains(mutation.key().identifier())) {
-                return Map.entry(mutation.key().identifier(), value);
+                    && catalyst.getCount() >= value.catalyst().get().count() && !genome.mutations().contains(mutation.key().location())) {
+                return Map.entry(mutation.key().location(), value);
             }
         }
         return null;
     }
 
-    private static @Nullable Identifier firstNegative(Genome genome, HolderLookup.Provider registries) {
+    private static @Nullable ResourceLocation firstNegative(Genome genome, HolderLookup.Provider registries) {
         var lookup = registries.lookup(ModRegistries.MUTATION);
         if (lookup.isEmpty()) {
             return null;
         }
-        for (Identifier id : genome.mutations()) {
+        for (ResourceLocation id : genome.mutations()) {
             var mutation = lookup.get().get(ResourceKey.create(ModRegistries.MUTATION, id));
             if (mutation.isPresent() && mutation.get().value().negative()) {
                 return id;
@@ -652,7 +751,7 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
     private void finish(ServerLevel level, QueenData queen) {
         Requirement requirement = requirement(operation, queen, level.registryAccess());
         if (requirement == null || !requirement.met(this)) {
-            cancel(ColonyStatus.INSUFFICIENT_MATERIALS.bit());
+            cancel(requirement == null ? ColonyStatus.INSUFFICIENT_MATERIALS.bit() : requirement.shortage(this));
             return;
         }
         if (operation == Operation.TRANSFORM && !items.get(SLOT_MUTATION_OUTPUT).isEmpty()
@@ -672,20 +771,20 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
                 genome = genome.withLevel(trait, Math.max(current, Math.min(rerollCap(), rolled)));
             }
             case PURGE -> {
-                Identifier negative = firstNegative(genome, level.registryAccess());
+                ResourceLocation negative = firstNegative(genome, level.registryAccess());
                 if (negative != null) {
                     genome = genome.withoutMutation(negative);
                 }
             }
             case MUTATE -> {
-                Map.Entry<Identifier, Mutation> mutation = catalystMutation(genome, level.registryAccess());
+                Map.Entry<ResourceLocation, Mutation> mutation = catalystMutation(genome, level.registryAccess());
                 if (mutation != null) {
                     genome = genome.withMutation(mutation.getKey());
                 }
             }
             case SAMPLE, PREPARE_SAMPLE -> {
                 result = new ItemStack(ModItems.GENETIC_SAMPLE.get());
-                result.set(ModDataComponents.QUEEN.get(), queen);
+                ItemData.set(result, ModDataComponents.QUEEN.get(), queen);
             }
             case TRANSFORM -> mutated = selectedOption(queen, level.registryAccess());
             case STABILIZE -> genome = stabilized(genome, selectedGene, true, level.registryAccess());
@@ -701,12 +800,12 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
                 ItemStack stack = items.get(slot);
                 if (cost.test(stack)) {
                     int taken = Math.min(left, stack.getCount());
-                    ItemStackTemplate remainder = stack.getCraftingRemainder();
+                    ItemStack remainder = stack.hasCraftingRemainingItem() ? stack.getCraftingRemainingItem() : null;
                     stack.shrink(taken);
                     left -= taken;
                     if (remainder != null) {
                         // What a material leaves behind (a bottle, a bucket) stays in its slot, or drops out on top.
-                        ItemStack leftover = remainder.create();
+                        ItemStack leftover = remainder.copy();
                         leftover.setCount(taken);
                         if (items.get(slot).isEmpty()) {
                             items.set(slot, leftover);
@@ -723,7 +822,7 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
         if (mutated != null) {
             // The Queen leaves as the new species; her genes, her growth and her lineage come with her.
             ItemStack tube = items.get(SLOT_QUEEN).copy();
-            tube.set(ModDataComponents.QUEEN.get(), queen.evolvedInto(mutated.evolution().to()));
+            ItemData.set(tube, ModDataComponents.QUEEN.get(), queen.evolvedInto(mutated.evolution().to()));
             items.set(SLOT_MUTATION_OUTPUT, tube);
             items.set(SLOT_QUEEN, ItemStack.EMPTY);
             if (operator != null) {
@@ -739,7 +838,7 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
             }
         } else {
             ItemStack tube = items.get(SLOT_QUEEN).copy();
-            tube.set(ModDataComponents.QUEEN.get(), queen.withGenome(genome));
+            ItemData.set(tube, ModDataComponents.QUEEN.get(), queen.withGenome(genome));
             items.set(SLOT_QUEEN, tube);
         }
         level.playSound(null, worldPosition, ModSounds.LAB_COMPLETE.get(), SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -803,13 +902,23 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
         setChanged();
     }
 
+    /** Inside a pipe's transaction (perhaps only simulated) the slot just changes: a lab whose Queen is gone stops at its next tick. */
+    public void setItem(int slot, ItemStack stack, boolean insideTransaction) {
+        if (insideTransaction) {
+            items.set(slot, stack);
+        } else {
+            setItem(slot, stack);
+        }
+    }
+
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
         return switch (slot) {
             case SLOT_QUEEN -> stack.is(ModItems.QUEEN_TEST_TUBE.get());
             case SLOT_MATERIAL, SLOT_MATERIAL + 1, SLOT_MATERIAL + 2 -> isEditingMaterial(stack);
             case SLOT_CATALYST -> isCatalyst(stack);
-            case SLOT_MUTATION, SLOT_MUTATION + 1 -> level == null || SpeciesMutation.isMaterial(level.registryAccess(), stack);
+            case SLOT_MUTATION, SLOT_MUTATION + 1 -> level == null || stack.is(ModItems.EVOLUTION_CATALYST.get())
+                    || SpeciesMutation.isMaterial(level.registryAccess(), stack);
             case SLOT_TUBE -> stack.is(ModItems.TEST_TUBE.get());
             case SLOT_STABILIZER -> stack.is(ModItems.ROYAL_JELLY.get());
             case SLOT_MUTATION_OUTPUT, SLOT_SAMPLE_OUTPUT -> false;
@@ -861,9 +970,10 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
         return canPlaceItem(slot, stack);
     }
 
+    /** Hoppers take out of the material slots only what is no material: the glass bottle a Honey Bottle leaves. */
     @Override
     public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
-        return false;
+        return slot >= SLOT_MATERIAL && slot < SLOT_MATERIAL + MATERIAL_SLOTS && !isEditingMaterial(stack);
     }
 
     @Override
@@ -874,6 +984,36 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
     @Override
     public @Nullable AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
         return new GeneticLabMenu(containerId, inventory, this);
+    }
+
+    /** Its place, for the client's screen: written on every opening (a spectator's and a machine's too). */
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        buffer.writeBlockPos(worldPosition);
+    }
+
+    // --- Capabilities ---
+
+    private final SidedCaps<IItemHandler> itemCaps = new SidedCaps<>(side -> ModCapabilities.items(this, side));
+    private final SidedCaps<IEnergyStorage> energyCaps = new SidedCaps<>(side -> energy);
+
+    /** Items by the slot rules on every face; FE in on every face. */
+    @Override
+    public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
+        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+            return itemCaps.get(side).cast();
+        }
+        if (capability == ForgeCapabilities.ENERGY) {
+            return energyCaps.get(side).cast();
+        }
+        return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void invalidateCaps() {
+        super.invalidateCaps();
+        itemCaps.invalidate();
+        energyCaps.invalidate();
     }
 
     @Override
@@ -889,20 +1029,21 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         items = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input, items);
+        ContainerHelper.loadAllItems(input.tag(), items);
         upgrades.clearContent();
         int slot = 0;
-        for (ItemStack stack : input.listOrEmpty("upgrades", ItemStack.OPTIONAL_CODEC)) {
+        for (ItemStack stack : input.listOrEmpty("upgrades", ItemData.OPTIONAL_CODEC)) {
             if (slot < UPGRADE_SLOTS) {
                 upgrades.setItem(slot++, stack);
             }
         }
-        energy.set(Math.clamp(input.getIntOr("energy", 0), 0, energy.getCapacityAsInt()));
+        energy.set(Mth.clamp(input.getIntOr("energy", 0), 0, energy.getCapacityAsInt()));
         operation = Operation.byId(input.getIntOr("operation", 0));
         selectedTrait = input.getIntOr("trait", 0);
-        selectedMutation = input.read("mutation", Identifier.CODEC).orElse(null);
+        selectedMutation = input.read("mutation", ResourceLocation.CODEC).orElse(null);
         selectedGene = input.getIntOr("gene", 0);
         operator = input.read("operator", UUIDUtil.CODEC).orElse(null);
+        catalysed = input.getBooleanOr("catalysed", false);
         progress = input.getIntOr("progress", 0);
         time = input.getIntOr("time", 0);
     }
@@ -910,17 +1051,20 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        ContainerHelper.saveAllItems(output, items);
-        ValueOutput.TypedOutputList<ItemStack> list = output.list("upgrades", ItemStack.OPTIONAL_CODEC);
+        ContainerHelper.saveAllItems(output.tag(), items);
+        ValueOutput.TypedOutputList<ItemStack> list = output.list("upgrades", ItemData.OPTIONAL_CODEC);
         for (int slot = 0; slot < UPGRADE_SLOTS; slot++) {
             list.add(upgrades.getItem(slot));
         }
         output.putInt("energy", energy.getAmountAsInt());
         output.putInt("operation", operation.ordinal());
         output.putInt("trait", selectedTrait);
-        output.storeNullable("mutation", Identifier.CODEC, selectedMutation);
+        output.storeNullable("mutation", ResourceLocation.CODEC, selectedMutation);
         output.putInt("gene", selectedGene);
         output.storeNullable("operator", UUIDUtil.CODEC, operator);
+        if (catalysed) {
+            output.putBoolean("catalysed", true);
+        }
         output.putInt("progress", progress);
         output.putInt("time", time);
     }
@@ -934,5 +1078,12 @@ public class GeneticLabBlockEntity extends BlockEntity implements WorldlyContain
     @Override
     public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    /** The helix stands in the block above, so the render box takes both. */
+    @Override
+    public AABB getRenderBoundingBox() {
+        return new AABB(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
+                worldPosition.getX() + 1, worldPosition.getY() + 2, worldPosition.getZ() + 1);
     }
 }

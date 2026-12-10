@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "antcolonies:polished_anthill_bricks"
+  },
+  "result": "antcolonies:polished_anthill_brick_slab",
+  "count": 2
+}

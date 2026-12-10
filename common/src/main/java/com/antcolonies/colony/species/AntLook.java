@@ -1,5 +1,7 @@
 package com.antcolonies.colony.species;
 
+import com.antcolonies.colony.PortCodecs;
+
 import java.util.Locale;
 import java.util.Optional;
 
@@ -23,7 +25,7 @@ import net.minecraft.util.ExtraCodecs;
  */
 public record AntLook(int body, int gaster, int accent, Pattern pattern, Optional<Integer> crystal, boolean glow, float size,
                       Optional<Integer> crop, Optional<Costume> costume) {
-    public static final Codec<Integer> COLOR = Codec.either(Codec.STRING, ExtraCodecs.RGB_COLOR_CODEC).comapFlatMap(
+    public static final Codec<Integer> COLOR = Codec.either(Codec.STRING, PortCodecs.RGB_COLOR).comapFlatMap(
             either -> either.map(AntLook::parseHex, DataResult::success),
             color -> Either.left(String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF)));
 

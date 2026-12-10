@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": {
+    "item": "antcolonies:infernal_chitin"
+  },
+  "base": {
+    "item": "antcolonies:hardened_chitin_pickaxe"
+  },
+  "result": {
+    "item": "antcolonies:infernal_chitin_pickaxe"
+  },
+  "template": {
+    "item": "antcolonies:infernal_reinforcement"
+  }
+}

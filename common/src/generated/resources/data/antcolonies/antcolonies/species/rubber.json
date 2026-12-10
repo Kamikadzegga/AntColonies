@@ -20,7 +20,7 @@
       },
       {
         "item": "minecraft:stick",
-        "weight": 14
+        "weight": 4.667
       },
       {
         "item": "machinaopus:rubber_leaves",
@@ -67,9 +67,9 @@
     "growth": 1.0
   },
   "signature_item": "machinaopus:rubber_sheet",
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "machinaopus"
     }
   ]

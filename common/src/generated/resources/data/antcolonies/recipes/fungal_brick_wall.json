@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "antcolonies:fungal_bricks"
+    }
+  },
+  "pattern": ["BBB", "BBB"],
+  "result": {
+    "item": "antcolonies:fungal_brick_wall",
+    "count": 6
+  }
+}

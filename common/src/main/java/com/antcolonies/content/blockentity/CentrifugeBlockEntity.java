@@ -1,5 +1,9 @@
 package com.antcolonies.content.blockentity;
 
+import net.minecraft.world.level.material.Fluids;
+import net.minecraftforge.fluids.FluidType;
+import net.minecraft.world.level.block.LayeredCauldronBlock;
+import net.minecraft.world.level.block.Blocks;
 import com.antcolonies.colony.upgrade.UpgradeEffects;
 import com.antcolonies.colony.upgrade.UpgradeType;
 import com.antcolonies.content.block.CentrifugeBlock;
@@ -9,6 +13,7 @@ import com.antcolonies.content.menu.CentrifugeMenu;
 import com.antcolonies.content.recipe.CentrifugingRecipe;
 import com.antcolonies.core.config.AntConfig;
 import com.antcolonies.core.registry.ModBlockEntities;
+import com.antcolonies.core.registry.ModCapabilities;
 
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
@@ -17,11 +22,15 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import com.antcolonies.port.ItemData;
+import com.antcolonies.port.Menus;
+import com.antcolonies.port.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
 import net.minecraft.world.SimpleContainer;
@@ -33,27 +42,22 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.transfer.DelegatingResourceHandler;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import com.antcolonies.port.ValueInput;
+import com.antcolonies.port.ValueOutput;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.templates.FluidTank;
+import net.minecraftforge.items.IItemHandler;
 import org.jspecify.annotations.Nullable;
 
 /** The Droplet Centrifuge: spins one droplet at a time into its recipe's fluid, paying the FE evenly over the run. */
-public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements WorldlyContainer, ComparatorSource {
+public class CentrifugeBlockEntity extends PortContainerBlockEntity implements Menus.ClientSideData, WorldlyContainer, ComparatorSource {
     public enum Status {
         /** Nothing in the slot, nothing in the tank. */
         IDLE,
@@ -95,6 +99,8 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
     public static final int DATA_COUNT = 12;
     public static final int UPGRADE_SLOTS = 2;
     private static final int[] SLOTS = {0};
+    /** Ticks without a step, for want of FE, before it counts as stopped rather than slowed. */
+    private static final int ENERGY_WAIT_TICKS = 20;
 
     private NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
     private final SimpleContainer upgrades = new SimpleContainer(UPGRADE_SLOTS) {
@@ -114,22 +120,24 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
             CentrifugeBlockEntity.this.setChanged();
         }
     };
-    private final SimpleEnergyHandler energy;
-    private final FluidStacksResourceHandler tank;
+    private final EnergyBuffer energy;
+    private final Tank tank;
     /** The tank as other blocks see it: fluid comes out, nothing goes in. */
-    private final ResourceHandler<FluidResource> output;
+    private final IFluidHandler output;
     /** Ticks of the current run done, and the FE paid for them. */
     private int progress;
     private int spent;
     /** The item the current run is of: another item in the slot starts a new run. */
     private @Nullable Item running;
     private Status status = Status.IDLE;
+    /** Game time of the last tick it made a step (not saved). */
+    private long lastStep = Long.MIN_VALUE / 2;
     /** The recipe of the item in the slot, looked up again when the item or the loaded recipes change. */
     private @Nullable CentrifugingRecipe recipe;
     private @Nullable Item recipeItem;
     private @Nullable Object recipeSource;
     private boolean syncPending;
-    private final BlockCapabilityCache<ResourceHandler<FluidResource>, Direction>[] neighbours = createCacheArray();
+    private final SidedCaps.Neighbours<IFluidHandler> neighbours = new SidedCaps.Neighbours<>(ForgeCapabilities.FLUID_HANDLER);
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -139,10 +147,10 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
                 case DATA_ENERGY_CAPACITY -> energy.getCapacityAsInt();
                 case DATA_PROGRESS -> progress;
                 case DATA_DURATION -> recipe == null ? 0 : recipe.duration();
-                case DATA_AMOUNT -> tank.getAmountAsInt(0);
+                case DATA_AMOUNT -> tank.getFluidAmount();
                 case DATA_CAPACITY -> tankCapacity();
                 case DATA_STATUS -> status.ordinal();
-                case DATA_FLUID -> tank.getAmountAsInt(0) <= 0 ? -1 : BuiltInRegistries.FLUID.getId(tank.getResource(0).getFluid());
+                case DATA_FLUID -> tank.getFluidAmount() <= 0 ? -1 : BuiltInRegistries.FLUID.getId(tank.getFluid().getFluid());
                 case DATA_MAKING -> recipe == null ? -1 : BuiltInRegistries.FLUID.getId(recipe.fluid().getFluid());
                 case DATA_RUN_AMOUNT -> recipe == null ? 0 : recipe.amount();
                 case DATA_RUN_ENERGY -> recipe == null ? 0 : recipe.energyCost();
@@ -164,40 +172,68 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
     public CentrifugeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CENTRIFUGE.get(), pos, state);
         int room = AntConfig.get(AntConfig.CENTRIFUGE_ENERGY);
-        this.energy = new SimpleEnergyHandler(room, room, 0) {
+        this.energy = new EnergyBuffer(room, room, 0) {
             @Override
             protected void onEnergyChanged(int previous) {
                 CentrifugeBlockEntity.this.setChanged();
             }
         };
-        this.tank = new FluidStacksResourceHandler(1, AntConfig.get(AntConfig.CENTRIFUGE_TANK)) {
+        this.tank = new Tank(AntConfig.get(AntConfig.CENTRIFUGE_TANK));
+        this.output = new IFluidHandler() {
             @Override
-            protected void onContentsChanged(int index, FluidStack previous) {
-                CentrifugeBlockEntity.this.setChanged();
-                syncPending = true;
+            public int getTanks() {
+                return 1;
             }
-        };
-        this.output = new DelegatingResourceHandler<>(tank) {
+
             @Override
-            public boolean isValid(int index, FluidResource resource) {
+            public FluidStack getFluidInTank(int index) {
+                return tank.getFluid();
+            }
+
+            @Override
+            public int getTankCapacity(int index) {
+                return tank.getCapacity();
+            }
+
+            @Override
+            public boolean isFluidValid(int index, FluidStack stack) {
                 return false;
             }
 
             @Override
-            public int insert(int index, FluidResource resource, int amount, TransactionContext transaction) {
+            public int fill(FluidStack resource, FluidAction action) {
                 return 0;
             }
 
             @Override
-            public int insert(FluidResource resource, int amount, TransactionContext transaction) {
-                return 0;
+            public FluidStack drain(FluidStack resource, FluidAction action) {
+                return tank.drain(resource, action);
+            }
+
+            @Override
+            public FluidStack drain(int maxDrain, FluidAction action) {
+                return tank.drain(maxDrain, action);
             }
         };
     }
 
-    @SuppressWarnings("unchecked")
-    private static BlockCapabilityCache<ResourceHandler<FluidResource>, Direction>[] createCacheArray() {
-        return new BlockCapabilityCache[Direction.values().length];
+    /** The one-fluid tank; every change is saved and sent to clients. */
+    private final class Tank extends FluidTank {
+        Tank(int capacity) {
+            super(capacity);
+        }
+
+        /** Sets the fluid and its amount (NeoForge's set). */
+        void set(FluidStack stack) {
+            setFluid(stack);
+            onContentsChanged();
+        }
+
+        @Override
+        protected void onContentsChanged() {
+            CentrifugeBlockEntity.this.setChanged();
+            syncPending = true;
+        }
     }
 
     public ContainerData data() {
@@ -220,11 +256,11 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
     }
 
     /** The FE input, on every side: takes energy in, never gives it out. */
-    public EnergyHandler energyHandler() {
+    public IEnergyStorage energyHandler() {
         return energy;
     }
 
-    public ResourceHandler<FluidResource> fluidOutput() {
+    public IFluidHandler fluidOutput() {
         return output;
     }
 
@@ -234,24 +270,24 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
 
     /** For tests and creative setups: sets the stored FE (within the store's room). */
     public void setEnergy(int amount) {
-        energy.set(Math.clamp(amount, 0, energy.getCapacityAsInt()));
+        energy.set(Mth.clamp(amount, 0, energy.getCapacityAsInt()));
     }
 
     public FluidStack fluid() {
-        return tank.getAmountAsInt(0) <= 0 ? FluidStack.EMPTY : tank.getResource(0).toStack(tank.getAmountAsInt(0));
+        return tank.getFluidAmount() <= 0 ? FluidStack.EMPTY : tank.getFluid().copy();
     }
 
     /** For tests and creative setups: sets what the tank holds (within its room; empty for nothing). */
     public void setFluid(FluidStack stack) {
         if (stack.isEmpty()) {
-            tank.set(0, FluidResource.EMPTY, 0);
+            tank.set(FluidStack.EMPTY);
         } else {
-            tank.set(0, FluidResource.of(stack), Math.min(stack.getAmount(), tankCapacity()));
+            tank.set(new FluidStack(stack, Math.min(stack.getAmount(), tankCapacity())));
         }
     }
 
     public int tankCapacity() {
-        return tank.getCapacityAsInt(0, FluidResource.EMPTY);
+        return tank.getCapacity();
     }
 
     public Status status() {
@@ -269,7 +305,7 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
 
     @Override
     public int comparatorSignal() {
-        return ComparatorSource.fill(tank.getAmountAsInt(0), tankCapacity());
+        return ComparatorSource.fill(tank.getFluidAmount(), tankCapacity());
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, CentrifugeBlockEntity centrifuge) {
@@ -280,7 +316,7 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
 
     private @Nullable CentrifugingRecipe currentRecipe(ServerLevel level) {
         ItemStack input = items.get(0);
-        Object source = level.recipeAccess().recipeMap();
+        Object source = level.getRecipeManager();
         Item item = input.isEmpty() ? null : input.getItem();
         if (item != recipeItem || source != recipeSource) {
             recipeItem = item;
@@ -298,6 +334,13 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
                 break;
             }
         }
+        long time = level.getGameTime();
+        if (now == Status.WORKING) {
+            lastStep = time;
+        } else if (now == Status.NO_ENERGY && time - lastStep < ENERGY_WAIT_TICKS) {
+            // Short of FE between steps: still turning, slowly, so the drum and the screen don't flicker.
+            now = Status.WORKING;
+        }
         status = now;
         push(level, pos);
         boolean working = now == Status.WORKING;
@@ -314,7 +357,7 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
     private Status spin(ServerLevel level, BlockPos pos) {
         ItemStack input = items.get(0);
         CentrifugingRecipe run = currentRecipe(level);
-        int amount = tank.getAmountAsInt(0);
+        int amount = tank.getFluidAmount();
         Status now;
         if (run == null) {
             progress = 0;
@@ -331,8 +374,8 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
             int duration = run.duration();
             int cost = run.energyCost();
             progress = Math.min(progress, duration - 1);
-            FluidResource result = run.fluid();
-            if (amount > 0 && !tank.getResource(0).equals(result)) {
+            FluidStack result = run.fluid();
+            if (amount > 0 && !tank.getFluid().isFluidEqual(result)) {
                 now = Status.BLOCKED;
             } else if (amount + run.amount() > tankCapacity()) {
                 now = Status.TANK_FULL;
@@ -353,7 +396,7 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
                     if (progress >= duration) {
                         // The droplet goes and the fluid arrives in the same moment.
                         input.shrink(1);
-                        tank.set(0, result, amount + run.amount());
+                        tank.set(new FluidStack(result, amount + run.amount()));
                         progress = 0;
                         spent = 0;
                     }
@@ -365,33 +408,41 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
     }
 
     private void push(ServerLevel level, BlockPos pos) {
-        int budget = Math.min(tank.getAmountAsInt(0), AntConfig.get(AntConfig.CENTRIFUGE_PUSH));
+        int budget = Math.min(tank.getFluidAmount(), AntConfig.get(AntConfig.CENTRIFUGE_PUSH));
         if (budget <= 0) {
             return;
         }
-        FluidResource resource = tank.getResource(0);
         for (Direction side : Direction.values()) {
             if (budget <= 0) {
                 break;
             }
-            BlockCapabilityCache<ResourceHandler<FluidResource>, Direction> cache = neighbours[side.ordinal()];
-            if (cache == null) {
-                cache = BlockCapabilityCache.create(Capabilities.Fluid.BLOCK, level, pos.relative(side), side.getOpposite());
-                neighbours[side.ordinal()] = cache;
-            }
-            ResourceHandler<FluidResource> target = cache.getCapability();
+            IFluidHandler target = neighbours.get(level, pos, side);
             if (target == null) {
+                budget -= fillCauldron(level, pos.relative(side), budget);
                 continue;
             }
-            try (Transaction transaction = Transaction.openRoot()) {
-                int taken = target.insert(resource, budget, transaction);
-                // Out of the tank exactly what went in there, or nothing at all.
-                if (taken > 0 && tank.extract(0, resource, taken, transaction) == taken) {
-                    transaction.commit();
-                    budget -= taken;
-                }
+            // Out of the tank exactly what went in there.
+            int taken = target.fill(new FluidStack(tank.getFluid(), budget), IFluidHandler.FluidAction.EXECUTE);
+            if (taken > 0) {
+                tank.drain(taken, IFluidHandler.FluidAction.EXECUTE);
+                budget -= taken;
             }
         }
+    }
+
+    /** An empty cauldron takes a whole bucket of water or lava (NeoForge's cauldron fluid handler; Forge 47 has none). */
+    private int fillCauldron(ServerLevel level, BlockPos at, int budget) {
+        if (budget < FluidType.BUCKET_VOLUME || !level.getBlockState(at).is(Blocks.CAULDRON)) {
+            return 0;
+        }
+        BlockState filled = tank.getFluid().getFluid().isSame(Fluids.WATER) ? Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3)
+                : tank.getFluid().getFluid().isSame(Fluids.LAVA) ? Blocks.LAVA_CAULDRON.defaultBlockState() : null;
+        if (filled == null) {
+            return 0;
+        }
+        level.setBlockAndUpdate(at, filled);
+        tank.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.EXECUTE);
+        return FluidType.BUCKET_VOLUME;
     }
 
     // --- Container ---
@@ -442,6 +493,40 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
         return new CentrifugeMenu(containerId, inventory, this);
     }
 
+    /** Its place, for the client's screen: written on every opening (a spectator's and a machine's too). */
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        buffer.writeBlockPos(worldPosition);
+    }
+
+    // --- Capabilities: droplets and FE in on every face; the tank is only taken from ---
+
+    private final SidedCaps<IItemHandler> itemCaps = new SidedCaps<>(side -> ModCapabilities.items(this, side));
+    private final SidedCaps<IEnergyStorage> energyCaps = new SidedCaps<>(side -> energyHandler());
+    private final SidedCaps<IFluidHandler> fluidCaps = new SidedCaps<>(side -> fluidOutput());
+
+    @Override
+    public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
+        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+            return itemCaps.get(side).cast();
+        }
+        if (capability == ForgeCapabilities.ENERGY) {
+            return energyCaps.get(side).cast();
+        }
+        if (capability == ForgeCapabilities.FLUID_HANDLER) {
+            return fluidCaps.get(side).cast();
+        }
+        return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void invalidateCaps() {
+        super.invalidateCaps();
+        itemCaps.invalidate();
+        energyCaps.invalidate();
+        fluidCaps.invalidate();
+    }
+
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
@@ -456,20 +541,20 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         items = NonNullList.withSize(1, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input, items);
+        ContainerHelper.loadAllItems(input.tag(), items);
         upgrades.clearContent();
         int slot = 0;
-        for (ItemStack stack : input.listOrEmpty("upgrades", ItemStack.OPTIONAL_CODEC)) {
+        for (ItemStack stack : input.listOrEmpty("upgrades", ItemData.OPTIONAL_CODEC)) {
             if (slot < UPGRADE_SLOTS) {
                 upgrades.setItem(slot++, stack);
             }
         }
-        energy.set(Math.clamp(input.getIntOr("energy", 0), 0, energy.getCapacityAsInt()));
-        FluidStack stored = input.read("fluid", FluidStack.OPTIONAL_CODEC).orElse(FluidStack.EMPTY);
+        energy.set(Mth.clamp(input.getIntOr("energy", 0), 0, energy.getCapacityAsInt()));
+        FluidStack stored = input.read("fluid", FluidStack.CODEC).orElse(FluidStack.EMPTY);
         if (stored.isEmpty() || stored.getFluid() == Fluids.EMPTY) {
-            tank.set(0, FluidResource.EMPTY, 0);
+            tank.set(FluidStack.EMPTY);
         } else {
-            tank.set(0, FluidResource.of(stored), Math.min(stored.getAmount(), tankCapacity()));
+            tank.set(new FluidStack(stored, Math.min(stored.getAmount(), tankCapacity())));
         }
         progress = Math.max(0, input.getIntOr("progress", 0));
         spent = Math.max(0, input.getIntOr("spent", 0));
@@ -480,13 +565,13 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        ContainerHelper.saveAllItems(output, items);
-        ValueOutput.TypedOutputList<ItemStack> list = output.list("upgrades", ItemStack.OPTIONAL_CODEC);
+        ContainerHelper.saveAllItems(output.tag(), items);
+        ValueOutput.TypedOutputList<ItemStack> list = output.list("upgrades", ItemData.OPTIONAL_CODEC);
         for (int slot = 0; slot < UPGRADE_SLOTS; slot++) {
             list.add(upgrades.getItem(slot));
         }
         output.putInt("energy", energy.getAmountAsInt());
-        output.store("fluid", FluidStack.OPTIONAL_CODEC, fluid());
+        output.store("fluid", FluidStack.CODEC, fluid());
         output.putInt("progress", progress);
         output.putInt("spent", spent);
         if (running != null) {
@@ -497,7 +582,11 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
     /** Clients draw the fluid in the drum from this. */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveCustomOnly(registries);
+        CompoundTag tag = saveCustomOnly(registries);
+        if (hasCustomName()) {
+            tag.putString("CustomName", Component.Serializer.toJson(getCustomName()));
+        }
+        return tag;
     }
 
     @Override

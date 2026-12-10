@@ -2,9 +2,9 @@
   "material": "mysticalagriculture:inferium_essence",
   "species": "antcolonies:inferium",
   "tier": "basic",
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "mysticalagriculture"
     },
     {

@@ -1,11 +1,7 @@
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.148'
     id 'idea'
-}
-
-tasks.named('wrapper', Wrapper).configure {
-    distributionType = Wrapper.DistributionType.BIN
+    id 'net.minecraftforge.gradle' version '[6.0.54,6.2)'
 }
 
 version = mod_version
@@ -24,13 +20,14 @@ sourceSets {
 }
 
 repositories {
+    mavenCentral()
     maven {
         name = 'BlameJared (JEI)'
         url = 'https://maven.blamejared.com/'
         content { includeGroup 'mezz.jei' }
     }
     maven {
-        name = 'Modrinth (EMI)'
+        name = 'Modrinth (EMI, Jade)'
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
     }
@@ -39,67 +36,83 @@ repositories {
         url = 'https://maven.ftb.dev/releases'
         content { includeGroup 'dev.ftb.mods' }
     }
+    maven {
+        name = 'Architectury (needed by the FTB jars)'
+        url = 'https://maven.architectury.dev/'
+        content { includeGroup 'dev.architectury' }
+    }
 }
 
 base {
     archivesName = mod_id
 }
 
-// Jar naming: <mod_id>-<minecraft_version>.<mod_version>.jar (e.g. antcolonies-26.1.2.0.1.0.jar)
+// Jar naming: <mod_id>-<minecraft_version>.<mod_version>.jar (e.g. antcolonies-1.20.1.1.0.0.jar)
 tasks.withType(Jar).configureEach {
     archiveVersion = "${minecraft_version}.${mod_version}"
 }
 
-// Minecraft 26.1.2 ships Java 25.
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
-
-neoForge {
-    version = project.neo_version
-
-    runs {
-        client {
-            client()
-        }
-        server {
-            server()
-            programArgument '--nogui'
-        }
-        configureEach {
-            systemProperty 'forge.logging.markers', 'REGISTRIES'
-            logLevel = org.slf4j.event.Level.INFO
-        }
-    }
-
-    mods {
-        "${mod_id}" {
-            sourceSet(sourceSets.main)
-        }
-    }
+// The release jar carries the license, as MIT asks.
+tasks.named('jar') {
+    from('LICENSE')
+    finalizedBy('reobfJar')
 }
 
-configurations {
-    runtimeClasspath.extendsFrom localRuntime
+// Minecraft 1.20.1 ships Java 17.
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    copyIdeResources = true
+
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'info'
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
+        }
+        client {
+        }
+        server {
+            args '--nogui'
+        }
+        gameTestServer {
+            property 'forge.enabledGameTestNamespaces', mod_id
+        }
+    }
 }
 
 dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    // The nullness annotations the shared code uses (1.20.1 does not ship them).
+    compileOnly 'org.jspecify:jspecify:1.0.0'
+
     // JEI integration: optional at runtime (the plugin class is only loaded when JEI is installed).
-    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
-    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
     // Jade (look-at tooltips): optional, the plugin only loads when Jade is installed.
-    compileOnly "maven.modrinth:jade:Pr1h4azo" // Jade 26.1.12+neoforge
-    // EMI: compiled against PF-EMI ("EMI - Port Forward"; Modrinth version RHajWT5D = 1.0+26.1.2+neoforge).
-    // Optional at runtime.
-    compileOnly "maven.modrinth:pf-emi:RHajWT5D"
-    // FTB Teams (shared research for parties): optional. Compiled against its API as of 26.1.2.5.
-    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}") { transitive = false }
-    compileOnly("dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}") { transitive = false }
+    compileOnly fg.deobf("maven.modrinth:jade:xJQHCmWJ") // Jade 11.13.3+forge
+    // EMI: optional at runtime.
+    compileOnly fg.deobf("maven.modrinth:emi:Axuu9I9R") // EMI 1.1.24+1.20.1+forge
+    // FTB Teams (shared research for parties): optional.
+    compileOnly(fg.deobf("dev.ftb.mods:ftb-teams-forge:${ftb_teams_version}")) { transitive = false }
+    compileOnly(fg.deobf("dev.ftb.mods:ftb-library-forge:${ftb_library_version}")) { transitive = false }
+    // FTB Teams 2001 sends its events through Architectury.
+    compileOnly(fg.deobf("dev.architectury:architectury-forge:9.2.14")) { transitive = false }
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
     var replaceProperties = [
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
-            neo_version            : neo_version,
+            forge_version          : forge_version,
+            forge_version_range    : forge_version_range,
+            loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,
@@ -111,10 +124,13 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
     into "build/generated/sources/modMetadata"
 }
 sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    // gradlew compileJava -PallErrors: every error at once, for the port's error lists.
+    if (providers.gradleProperty('allErrors').isPresent()) {
+        options.compilerArgs.addAll(['-Xmaxerrs', '100000', '-XDshould-stop.ifError=FLOW'])
+    }
 }
 
 idea {
@@ -125,6 +141,7 @@ idea {
 }
 
 // A local test harness, when there is one (it is not in the repository).
-if (file('gametest/gametest.gradle').exists()) {
+// -PnoGametest leaves it out (runs the mod alone while the tests do not compile).
+if (file('gametest/gametest.gradle').exists() && !providers.gradleProperty('noGametest').isPresent()) {
     apply from: 'gametest/gametest.gradle'
 }

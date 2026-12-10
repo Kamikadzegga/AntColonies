@@ -20,20 +20,20 @@
     "rate": 0.008,
     "outputs": [
       {
-        "tag": "c:nuggets/iesnium",
+        "tag": "forge:nuggets/iesnium",
         "weight": 40
       },
       {
-        "tag": "c:raw_materials/iesnium",
+        "tag": "forge:raw_materials/iesnium",
         "weight": 3
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
-        "tag": "c:ingots/iesnium",
-        "weight": 2,
+        "tag": "forge:ingots/iesnium",
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }
@@ -59,9 +59,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "occultism"
     }
   ]

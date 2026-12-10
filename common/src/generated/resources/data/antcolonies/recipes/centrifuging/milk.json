@@ -1,0 +1,12 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:milk_droplet"
+  },
+  "result": {
+    "id": "minecraft:milk",
+    "amount": 50
+  },
+  "energy": 600,
+  "time": 50
+}

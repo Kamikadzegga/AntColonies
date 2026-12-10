@@ -1,10 +1,10 @@
 {
-  "material": "#c:dusts/salt",
+  "material": "#forge:dusts/salt",
   "species": "antcolonies:salt",
   "tier": "basic",
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "alltheores"
     }
   ]

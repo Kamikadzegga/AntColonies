@@ -1,26 +1,26 @@
 {
   "from": "antcolonies:zinc",
   "to": "antcolonies:brass",
-  "item": "#c:ingots/brass",
+  "item": "#forge:ingots/brass",
   "chance": 0.08,
   "guaranteed_after": 24,
   "min_stage": 2,
   "min_population": 200,
   "lab_amount": 8,
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "create"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "railcraft"
         }
       ]

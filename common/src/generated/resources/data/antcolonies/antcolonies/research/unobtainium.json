@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/unobtainium",
+  "material": "#forge:ingots/unobtainium",
   "species": "antcolonies:unobtainium",
   "tier": "experimental",
   "catalysts": [
@@ -11,9 +11,9 @@
   "requires": [
     "antcolonies:vibranium"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "allthemodium"
     }
   ]

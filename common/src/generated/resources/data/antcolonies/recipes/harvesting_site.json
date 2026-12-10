@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": {
+      "item": "minecraft:brown_mushroom"
+    },
+    "B": {
+      "item": "minecraft:bone_meal"
+    },
+    "D": {
+      "item": "minecraft:dirt"
+    },
+    "M": {
+      "item": "minecraft:packed_mud"
+    }
+  },
+  "pattern": ["RBR", "DMD", "DDD"],
+  "result": {
+    "item": "antcolonies:harvesting_site"
+  }
+}

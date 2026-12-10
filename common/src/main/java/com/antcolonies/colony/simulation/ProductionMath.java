@@ -1,8 +1,12 @@
 package com.antcolonies.colony.simulation;
 
 import com.antcolonies.core.config.AntConfig;
+import net.minecraft.util.Mth;
 
 public final class ProductionMath {
+    /** The most food Food Efficiency saves, all its upgrades together (the Formicarium's, a site's and species upgrades). */
+    public static final double MAX_FOOD_SAVING = 0.75;
+
     /** n ants work like n^exponent ants: twice the ants never quite doubles the output. */
     public static double effective(double assigned) {
         if (assigned <= 0) {
@@ -23,7 +27,7 @@ public final class ProductionMath {
 
     /** Health 0..1 as a work multiplier: a sick colony still works at half speed. */
     public static double healthFactor(double health) {
-        return 0.5 + 0.5 * Math.clamp(health, 0, 1);
+        return 0.5 + 0.5 * Mth.clamp(health, 0, 1);
     }
 
     public static double speed(int tiers) {
@@ -32,7 +36,12 @@ public final class ProductionMath {
 
     /** Food eaten after Food Efficiency tiers (and species efficiency upgrades): at most 75% saved. */
     public static double foodSaving(double tiers) {
-        return 1 - Math.min(0.75, AntConfig.get(AntConfig.FOOD_UPGRADE_SAVING) * tiers);
+        return 1 - Math.min(MAX_FOOD_SAVING, AntConfig.get(AntConfig.FOOD_UPGRADE_SAVING) * tiers);
+    }
+
+    /** Food a site's ants eat after the site's tiers and the Formicarium's: together still at most 75% saved. */
+    public static double foodSaving(double siteTiers, double terrariumTiers) {
+        return Math.max(1 - MAX_FOOD_SAVING, foodSaving(siteTiers) * foodSaving(terrariumTiers));
     }
 
     public static double diminishing(int count, double bonus) {

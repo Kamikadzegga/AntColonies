@@ -1,39 +1,55 @@
 package com.antcolonies.content.blockentity;
 
+import com.antcolonies.AntColonies;
 import com.antcolonies.colony.species.Caste;
 import com.antcolonies.content.block.WildNestBlock;
 import com.antcolonies.content.entity.WildAnt;
 import com.antcolonies.core.config.AntConfig;
 import com.antcolonies.core.registry.ModBlockEntities;
+import com.antcolonies.core.registry.ModCapabilities;
 import com.antcolonies.core.registry.ModEntities;
+import com.antcolonies.port.PortBlockEntity;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import java.util.Random;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.WorldlyContainer;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.items.IItemHandler;
+import com.antcolonies.port.ValueInput;
+import com.antcolonies.port.ValueOutput;
 
 import org.jspecify.annotations.Nullable;
 
 /** A nest a player placed ({@code home=true}): its worker ants go out to farm and carry the harvest into its store. */
-public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer, RaidedNest {
+public class HomeNestBlockEntity extends PortBlockEntity implements WorldlyContainer, RaidedNest {
     public static final int SLOTS = 9;
     private static final int[] ALL_SLOTS = {0, 1, 2, 3, 4, 5, 6, 7, 8};
 
@@ -59,9 +75,8 @@ public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer
     }
 
     /** Only while the nest is a home: a wild nest has a {@link WildNestBlockEntity}. */
-    @Override
     public boolean isValidBlockState(BlockState state) {
-        return super.isValidBlockState(state) && state.getValue(WildNestBlock.HOME);
+        return getType().isValid(state) && state.getValue(WildNestBlock.HOME);
     }
 
     public static int residents() {
@@ -81,8 +96,14 @@ public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer
         return out;
     }
 
-    public static boolean foragingWeather(Level level) {
-        return level.isBrightOutside() && !level.isRaining();
+    /**
+     * Whether a nest's ants go out: by day (always, where the sun never moves: the Nether, the End) and while no rain
+     * or snow falls on the nest's own spot, so a desert's ants work through the rain elsewhere.
+     */
+    public static boolean foragingWeather(Level level, BlockPos nest) {
+        boolean day = level.dimensionType().hasFixedTime() || level.isDay();
+        boolean wet = level.isRaining() && level.getBiome(nest).value().getPrecipitationAt(nest) != Biome.Precipitation.NONE;
+        return day && !wet;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, HomeNestBlockEntity nest) {
@@ -90,13 +111,18 @@ public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer
         if (!(level instanceof ServerLevel server) || level.getGameTime() % 20 != 0) {
             return;
         }
+        int lostAway = Losses.take(server, pos);
+        if (lostAway > 0) {
+            nest.out = Math.max(0, nest.out - lostAway);
+            nest.setChanged();
+        }
         if (nest.inside + nest.out < residents()
                 && (nest.replaceTimer += 20) >= AntConfig.get(AntConfig.HOME_NEST_REFILL_MINUTES) * 1200) {
             nest.replaceTimer = 0;
             nest.inside++;
             nest.setChanged();
         }
-        if (foragingWeather(level) && nest.inside > 0 && nest.out < maxOut() && level.getRandom().nextInt(8) == 0) {
+        if (foragingWeather(level, pos) && nest.inside > 0 && nest.out < maxOut() && level.getRandom().nextInt(8) == 0) {
             nest.release(server);
         }
     }
@@ -146,8 +172,8 @@ public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer
         int maxX = worldPosition.getX() + range;
         int minZ = worldPosition.getZ() - range;
         int maxZ = worldPosition.getZ() + range;
-        int minY = Math.max(level.getMinY(), worldPosition.getY() - 2);
-        int maxY = Math.min(level.getMaxY(), worldPosition.getY() + 2);
+        int minY = Math.max(level.getMinBuildHeight(), worldPosition.getY() - 2);
+        int maxY = Math.min(level.getMaxBuildHeight() - 1, worldPosition.getY() + 2);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int chunkX = minX >> 4; chunkX <= maxX >> 4; chunkX++) {
             for (int chunkZ = minZ >> 4; chunkZ <= maxZ >> 4; chunkZ++) {
@@ -187,13 +213,13 @@ public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer
         if (inside <= 0 || exit == null || !(getBlockState().getBlock() instanceof WildNestBlock block)) {
             return null;
         }
-        WildAnt ant = ModEntities.WILD_ANT.get().create(level, EntitySpawnReason.TRIGGERED);
+        WildAnt ant = ModEntities.WILD_ANT.get().create(level);
         if (ant == null) {
             return null;
         }
         ant.setSpecies(block.species());
         ant.setCaste(Caste.WORKER);
-        ant.snapTo(exit.getX() + 0.5, exit.getY(), exit.getZ() + 0.5, level.getRandom().nextFloat() * 360, 0);
+        ant.moveTo(exit.getX() + 0.5, exit.getY(), exit.getZ() + 0.5, level.getRandom().nextFloat() * 360, 0);
         ant.setNest(worldPosition);
         // An ant the world did not take (another mod refused it) never went out.
         if (!level.addFreshEntity(ant)) {
@@ -236,7 +262,7 @@ public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer
         for (int pass = 0; pass < 2 && !rest.isEmpty(); pass++) {
             for (int slot = 0; slot < SLOTS && !rest.isEmpty(); slot++) {
                 ItemStack here = items.get(slot);
-                if (pass == 0 && !here.isEmpty() && ItemStack.isSameItemSameComponents(here, rest)) {
+                if (pass == 0 && !here.isEmpty() && ItemStack.isSameItemSameTags(here, rest)) {
                     int move = Math.min(rest.getCount(), here.getMaxStackSize() - here.getCount());
                     here.grow(move);
                     rest.shrink(move);
@@ -256,22 +282,92 @@ public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer
         setChanged();
     }
 
+    // --- Ants lost while their nest was unloaded ---
+
+    /** An ant of the nest at {@code pos} died while the nest's chunk was unloaded: the nest counts it off when it ticks again. */
+    public static void lostWhileUnloaded(ServerLevel level, BlockPos pos) {
+        Losses losses = Losses.of(level);
+        losses.counts.merge(pos.immutable(), 1, Integer::sum);
+        losses.setDirty();
+    }
+
+    /** The home nests' ants that died away from an unloaded nest, by nest (per level, saved). */
+    public static final class Losses extends SavedData {
+        private record Entry(BlockPos pos, int count) {
+            static final Codec<Entry> CODEC = RecordCodecBuilder.create(i -> i.group(
+                    BlockPos.CODEC.fieldOf("pos").forGetter(Entry::pos),
+                    Codec.INT.fieldOf("count").forGetter(Entry::count)
+            ).apply(i, Entry::new));
+        }
+
+        static final Codec<Losses> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Entry.CODEC.listOf().optionalFieldOf("losses", List.of()).forGetter(Losses::entries)
+        ).apply(i, Losses::new));
+        /** The saved file's name (data/antcolonies_home_nest_losses.dat). */
+        static final String NAME = AntColonies.MODID + "_home_nest_losses";
+
+        private final Map<BlockPos, Integer> counts = new HashMap<>();
+
+        Losses() {
+        }
+
+        static Losses of(ServerLevel level) {
+            return level.getDataStorage().computeIfAbsent(Losses::load, Losses::new, NAME);
+        }
+
+        private static Losses load(CompoundTag tag) {
+            return CODEC.parse(NbtOps.INSTANCE, tag).resultOrPartial(AntColonies.LOGGER::error).orElseGet(Losses::new);
+        }
+
+        @Override
+        public CompoundTag save(CompoundTag tag) {
+            CODEC.encodeStart(NbtOps.INSTANCE, this).resultOrPartial(AntColonies.LOGGER::error).ifPresent(saved -> tag.merge((CompoundTag) saved));
+            return tag;
+        }
+
+        private Losses(List<Entry> entries) {
+            entries.forEach(entry -> counts.put(entry.pos(), entry.count()));
+        }
+
+        private List<Entry> entries() {
+            List<Entry> list = new ArrayList<>();
+            counts.forEach((pos, count) -> list.add(new Entry(pos, count)));
+            return list;
+        }
+
+        /** Takes the losses counted for one nest: how many of its ants are gone. */
+        static int take(ServerLevel level, BlockPos pos) {
+            Losses losses = Losses.of(level);
+            if (losses.counts.isEmpty()) {
+                return 0;
+            }
+            Integer lost = losses.counts.remove(pos);
+            if (lost == null) {
+                return 0;
+            }
+            losses.setDirty();
+            return lost;
+        }
+    }
+
     /** The nest is broken: the ants inside come out and go wild, and the store drops (as for any container). */
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
         if (level instanceof ServerLevel server && state.getBlock() instanceof WildNestBlock block) {
             for (int i = 0; i < inside; i++) {
-                WildAnt ant = ModEntities.WILD_ANT.get().create(server, EntitySpawnReason.TRIGGERED);
+                WildAnt ant = ModEntities.WILD_ANT.get().create(server);
                 if (ant != null) {
                     ant.setSpecies(block.species());
                     ant.setCaste(Caste.WORKER);
-                    ant.snapTo(pos.getX() + 0.5 + server.getRandom().nextGaussian() * 0.3, pos.getY() + 0.3,
+                    ant.moveTo(pos.getX() + 0.5 + server.getRandom().nextGaussian() * 0.3, pos.getY() + 0.3,
                             pos.getZ() + 0.5 + server.getRandom().nextGaussian() * 0.3, server.getRandom().nextFloat() * 360, 0);
                     server.addFreshEntity(ant);
                 }
             }
             inside = 0;
+            // Ants it lost while unloaded don't carry over to a nest placed here later.
+            Losses.take(server, pos);
         }
     }
 
@@ -282,7 +378,7 @@ public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer
         output.putInt("out", out);
         output.putInt("replace_timer", replaceTimer);
         output.putLong("recovered_at", recoveredAt);
-        ContainerHelper.saveAllItems(output, items);
+        ContainerHelper.saveAllItems(output.tag(), items);
     }
 
     @Override
@@ -293,10 +389,23 @@ public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer
         replaceTimer = input.getIntOr("replace_timer", 0);
         recoveredAt = input.getLongOr("recovered_at", 0);
         items.clear();
-        ContainerHelper.loadAllItems(input, items);
+        ContainerHelper.loadAllItems(input.tag(), items);
     }
 
     // --- The store: hoppers and pipes take from it on any side; nothing goes in from outside ---
+
+    private final SidedCaps<IItemHandler> itemCaps = new SidedCaps<>(side -> ModCapabilities.items(this, side));
+
+    @Override
+    public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
+        return capability == ForgeCapabilities.ITEM_HANDLER ? itemCaps.get(side).cast() : super.getCapability(capability, side);
+    }
+
+    @Override
+    public void invalidateCaps() {
+        super.invalidateCaps();
+        itemCaps.invalidate();
+    }
 
     @Override
     public int[] getSlotsForFace(Direction side) {

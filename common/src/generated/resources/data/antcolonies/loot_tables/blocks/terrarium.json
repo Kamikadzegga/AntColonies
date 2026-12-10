@@ -1,0 +1,37 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "block_entity"
+            },
+            {
+              "function": "minecraft:copy_nbt",
+              "source": "block_entity",
+              "ops": [
+                {
+                  "source": "\"antcolonies:glass_dye\"",
+                  "target": "\"antcolonies:glass_dye\"",
+                  "op": "replace"
+                },
+                {
+                  "source": "\"antcolonies:frame_wood\"",
+                  "target": "\"antcolonies:frame_wood\"",
+                  "op": "replace"
+                }
+              ]
+            }
+          ],
+          "name": "antcolonies:terrarium"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "antcolonies:blocks/terrarium"
+}

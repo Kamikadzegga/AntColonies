@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 
+import com.antcolonies.colony.evolution.SpeciesMutation;
 import com.antcolonies.colony.model.StructureKind;
 import com.antcolonies.colony.simulation.ColonySimulator;
 import com.antcolonies.content.blockentity.StructureBlockEntity;
@@ -35,7 +36,7 @@ public final class UpgradeEffects {
                 list.add(new ItemStack(ModBlocks.STRUCTURES.get(kind).get()));
             }
         }
-        if (type == UpgradeType.SPEED || type == UpgradeType.GENETIC) {
+        if (Host.LAB.types().contains(type)) {
             list.add(new ItemStack(ModItems.GENETIC_LAB.get()));
         }
         if (type == UpgradeType.SPEED) {
@@ -69,6 +70,8 @@ public final class UpgradeEffects {
             }
             case BREEDING -> {
                 effects.add(effect("terrarium_and_nest", value("breeding.eggs", 25 * tier)));
+                int growth = AntConfig.breedingGrowthPercent(Math.min(UpgradeType.MAX_TIER, tier));
+                effects.add(effect("terrarium", value("breeding.growth", growth), value("breeding.stages", growth)));
                 effects.add(effect("queen", value("breeding.queen", 25 * tier)));
             }
             case GENETIC -> {
@@ -78,11 +81,17 @@ public final class UpgradeEffects {
             case HUNTING -> effects.add(effect("hunting", value("hunting", percent(ColonySimulator.HUNTING_UPGRADE_STRENGTH * tier))));
             case AUTOMATION -> effects.add(effect("storage", value("automation", 16 * tier)));
             case POPULATION -> {
-                effects.add(effect("terrarium", value("population.terrarium", thousands((long) AntConfig.get(AntConfig.TERRARIUM_CAPACITY) * tier))));
+                effects.add(effect("terrarium", value("population.terrarium",
+                        thousands((long) AntConfig.get(AntConfig.TERRARIUM_CAPACITY_PER_UPGRADE) * tier))));
                 effects.add(effect("nest", value("population.nest", percent(ColonySimulator.NEST_ROOM_PER_UPGRADE * tier))));
                 effects.add(effect("sites", value("population.sites", AntConfig.get(AntConfig.SITE_CAPACITY_PER_UPGRADE) * tier)));
             }
-            case EVOLUTION -> effects.add(effect("terrarium", value("evolution", 25 * tier)));
+            case EVOLUTION -> {
+                effects.add(effect("terrarium", value("evolution", 25 * tier)));
+                effects.add(effect("lab", value("evolution.lab", percent(SpeciesMutation.upgradeSaving(tier)))));
+            }
+            case RANGE -> effects.add(effect("connector", tier >= UpgradeType.MAX_TIER ? value("range.any")
+                    : value("range", AntConfig.rangeUpgradePercent(tier))));
         }
         return effects;
     }
@@ -122,7 +131,7 @@ public final class UpgradeEffects {
      */
     public record Host(Set<UpgradeType> types, Set<String> places, boolean speciesUpgrades) {
         public static final Host TERRARIUM = new Host(TerrariumAccepts.types(), Set.of("terrarium", "terrarium_or_site", "terrarium_and_nest"), false);
-        public static final Host LAB = new Host(EnumSet.of(UpgradeType.SPEED, UpgradeType.GENETIC), Set.of("lab"), false);
+        public static final Host LAB = new Host(EnumSet.of(UpgradeType.SPEED, UpgradeType.GENETIC, UpgradeType.EVOLUTION), Set.of("lab"), false);
         public static final Host CENTRIFUGE = new Host(EnumSet.of(UpgradeType.SPEED), Set.of("centrifuge"), false);
 
         public static Host of(StructureKind kind) {
@@ -137,6 +146,7 @@ public final class UpgradeEffects {
                 case QUEEN_CHAMBER -> Set.of("queen");
                 case STORAGE -> Set.of("storage");
                 case HUNTING_GROUND -> Set.of("sites", "terrarium_or_site", "hunting");
+                case COLONY_CONNECTOR -> Set.of("connector");
                 default -> Set.of("sites", "terrarium_or_site");
             };
             return new Host(types, places, kind.takesSpeciesUpgrades());

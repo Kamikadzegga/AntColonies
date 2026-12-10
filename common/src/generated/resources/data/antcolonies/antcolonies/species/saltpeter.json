@@ -17,19 +17,19 @@
     "rate": 0.6,
     "outputs": [
       {
-        "tag": "c:dusts/saltpeter",
+        "tag": "forge:dusts/saltpeter",
         "weight": 38
       },
       {
         "item": "minecraft:sand",
-        "weight": 20
+        "weight": 6.667
       },
       {
         "item": "minecraft:gravel",
-        "weight": 8
+        "weight": 2.667
       },
       {
-        "tag": "c:dusts/sulfur",
+        "tag": "forge:dusts/sulfur",
         "weight": 6,
         "min_stage": 2
       }
@@ -55,20 +55,20 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "railcraft"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "neovitae"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "eternal_starlight"
         }
       ]

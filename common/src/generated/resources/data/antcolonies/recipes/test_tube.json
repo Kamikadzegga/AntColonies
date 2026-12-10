@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": {
+      "item": "minecraft:glass_pane"
+    }
+  },
+  "pattern": ["P", "P"],
+  "result": {
+    "item": "antcolonies:test_tube",
+    "count": 3
+  }
+}

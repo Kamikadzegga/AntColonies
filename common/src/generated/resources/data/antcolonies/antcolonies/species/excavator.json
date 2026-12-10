@@ -18,7 +18,7 @@
     "outputs": [
       {
         "item": "minecraft:gravel",
-        "weight": 20
+        "weight": 6.667
       },
       {
         "item": "minecraft:bone",
@@ -48,37 +48,37 @@
       },
       {
         "item": "minecraft:angler_pottery_sherd",
-        "weight": 0.03,
+        "weight": 0.15,
         "min_stage": 2,
         "special": true
       },
       {
         "item": "minecraft:archer_pottery_sherd",
-        "weight": 0.03,
+        "weight": 0.15,
         "min_stage": 2,
         "special": true
       },
       {
         "item": "minecraft:prize_pottery_sherd",
-        "weight": 0.03,
+        "weight": 0.15,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:skull_pottery_sherd",
-        "weight": 0.03,
+        "weight": 0.15,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:miner_pottery_sherd",
-        "weight": 0.03,
+        "weight": 0.15,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:sniffer_egg",
-        "weight": 0.006,
+        "weight": 0.03,
         "min_stage": 4,
         "special": true
       }

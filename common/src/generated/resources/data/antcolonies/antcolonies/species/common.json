@@ -17,7 +17,7 @@
     "outputs": [
       {
         "item": "minecraft:dirt",
-        "weight": 30
+        "weight": 10
       },
       {
         "item": "minecraft:wheat_seeds",
@@ -25,7 +25,7 @@
       },
       {
         "item": "minecraft:stick",
-        "weight": 16
+        "weight": 5.333
       },
       {
         "item": "minecraft:bone_meal",
@@ -43,7 +43,7 @@
       },
       {
         "item": "minecraft:string",
-        "weight": 3,
+        "weight": 6,
         "min_stage": 3,
         "special": true
       }

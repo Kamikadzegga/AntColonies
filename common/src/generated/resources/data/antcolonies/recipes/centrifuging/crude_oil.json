@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:crude_oil_droplet"
+  },
+  "result": {
+    "id": "machinaopus:crude_oil",
+    "amount": 50
+  },
+  "energy": 2400,
+  "time": 120,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "machinaopus"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "machinaopus:crude_oil"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:crude_oil_droplet"
+    }
+  ]
+}

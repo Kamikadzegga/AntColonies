@@ -7,8 +7,7 @@
     "minecraft:grove",
     "minecraft:frozen_peaks",
     "minecraft:snowy_beach",
-    "#c:is_snowy",
-    "#c:is_icy",
+    "#forge:is_snowy",
     {
       "id": "terralith:cold_shrubland",
       "required": false

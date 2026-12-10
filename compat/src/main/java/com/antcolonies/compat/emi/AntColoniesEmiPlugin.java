@@ -16,6 +16,7 @@ import com.antcolonies.core.registry.ModBlocks;
 import com.antcolonies.core.registry.ModDataComponents;
 import com.antcolonies.core.registry.ModDecor;
 import com.antcolonies.core.registry.ModItems;
+import com.antcolonies.port.ItemData;
 
 import dev.emi.emi.api.EmiEntrypoint;
 import dev.emi.emi.api.EmiPlugin;
@@ -98,23 +99,23 @@ public class AntColoniesEmiPlugin implements EmiPlugin {
         registry.setDefaultComparison(ModItems.QUEEN_TEST_TUBE.get(), Comparison.compareData(stack -> queenSpecies(stack.getItemStack())));
         registry.setDefaultComparison(ModItems.GENETIC_SAMPLE.get(), Comparison.compareData(stack -> queenSpecies(stack.getItemStack())));
         registry.setDefaultComparison(ModItems.ANT_TEST_TUBE.get(), Comparison.compareData(stack -> {
-            AntSample ants = stack.getItemStack().get(ModDataComponents.ANTS.get());
+            AntSample ants = ItemData.get(stack.getItemStack(), ModDataComponents.ANTS.get());
             return ants == null ? "" : ants.species() + "/" + ants.caste().getSerializedName();
         }));
         for (ItemLike brood : new ItemLike[] {ModItems.ANT_EGG.get(), ModItems.ANT_LARVA.get()}) {
             registry.setDefaultComparison(brood.asItem(), Comparison.compareData(stack -> {
-                var species = stack.getItemStack().get(ModDataComponents.SPECIES.get());
+                var species = ItemData.get(stack.getItemStack(), ModDataComponents.SPECIES.get());
                 return species == null ? "" : species.toString();
             }));
         }
         registry.setDefaultComparison(ModItems.SPECIES_UPGRADE.get(), Comparison.compareData(stack -> {
-            SpeciesUpgrade upgrade = stack.getItemStack().get(ModDataComponents.SPECIES_UPGRADE.get());
+            SpeciesUpgrade upgrade = ItemData.get(stack.getItemStack(), ModDataComponents.SPECIES_UPGRADE.get());
             return upgrade == null ? "" : upgrade.species() + "/" + upgrade.kind().getSerializedName() + "/" + upgrade.tier();
         }));
     }
 
     private static String queenSpecies(ItemStack stack) {
-        QueenData queen = stack.get(ModDataComponents.QUEEN.get());
+        QueenData queen = ItemData.get(stack, ModDataComponents.QUEEN.get());
         return queen == null ? "" : queen.species().toString();
     }
 }

@@ -10,9 +10,9 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import com.antcolonies.port.ByteBufCodecs;
+import com.antcolonies.port.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 /**
@@ -21,25 +21,28 @@ import net.minecraft.util.Mth;
  * @param locks     traits the Genetic Laboratory has stabilized, one bit per trait: her daughters get them unchanged
  * @param protects  mutations the laboratory has stabilized: they always pass on when her genes are crossed in
  */
-public record Genome(List<Integer> levels, List<Identifier> mutations, Lineage lineage, int locks, List<Identifier> protects) {
+public record Genome(List<Integer> levels, List<ResourceLocation> mutations, Lineage lineage, int locks, List<ResourceLocation> protects) {
     private static final Codec<List<Integer>> LEVELS_CODEC = Codec.intRange(Trait.MIN_LEVEL, Trait.ABSOLUTE_MAX_LEVEL).listOf()
             .comapFlatMap(list -> list.size() == Trait.values().length ? DataResult.success(List.copyOf(list))
                     : DataResult.error(() -> "A genome needs " + Trait.values().length + " levels, got " + list.size()), list -> list);
 
     public static final Codec<Genome> CODEC = RecordCodecBuilder.create(i -> i.group(
             LEVELS_CODEC.fieldOf("levels").forGetter(Genome::levels),
-            Identifier.CODEC.listOf().optionalFieldOf("mutations", List.of()).forGetter(Genome::mutations),
+            ResourceLocation.CODEC.listOf().optionalFieldOf("mutations", List.of()).forGetter(Genome::mutations),
             Lineage.CODEC.fieldOf("lineage").forGetter(Genome::lineage),
             Codec.INT.optionalFieldOf("locked_traits", 0).forGetter(Genome::locks),
-            Identifier.CODEC.listOf().optionalFieldOf("protected_mutations", List.of()).forGetter(Genome::protects)
+            ResourceLocation.CODEC.listOf().optionalFieldOf("protected_mutations", List.of()).forGetter(Genome::protects)
     ).apply(i, Genome::new));
+
+    /** The most mutation ids one genome sends: room for every mutation a pack may add (a longer list would kick the player). */
+    public static final int MAX_SENT_MUTATIONS = 256;
 
     public static final StreamCodec<ByteBuf, Genome> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(Trait.values().length)), Genome::levels,
-            Identifier.STREAM_CODEC.apply(ByteBufCodecs.list(32)), Genome::mutations,
+            ByteBufCodecs.IDENTIFIER.apply(ByteBufCodecs.list(MAX_SENT_MUTATIONS)), Genome::mutations,
             Lineage.STREAM_CODEC, Genome::lineage,
             ByteBufCodecs.VAR_INT, Genome::locks,
-            Identifier.STREAM_CODEC.apply(ByteBufCodecs.list(32)), Genome::protects,
+            ByteBufCodecs.IDENTIFIER.apply(ByteBufCodecs.list(MAX_SENT_MUTATIONS)), Genome::protects,
             Genome::new);
 
     public Genome {
@@ -47,17 +50,17 @@ public record Genome(List<Integer> levels, List<Identifier> mutations, Lineage l
         mutations = List.copyOf(mutations);
         locks &= (1 << Trait.values().length) - 1;
         // Only a mutation she carries can be protected.
-        List<Identifier> carried = mutations;
+        List<ResourceLocation> carried = mutations;
         protects = protects.stream().filter(carried::contains).distinct().toList();
     }
 
     /** A genome nothing has been stabilized in. */
-    public Genome(List<Integer> levels, List<Identifier> mutations, Lineage lineage) {
+    public Genome(List<Integer> levels, List<ResourceLocation> mutations, Lineage lineage) {
         this(levels, mutations, lineage, 0, List.of());
     }
 
     /** Every trait at level 1, for tests and unknown Queens. */
-    public static Genome basic(Identifier species) {
+    public static Genome basic(ResourceLocation species) {
         List<Integer> ones = new ArrayList<>();
         for (int t = 0; t < Trait.values().length; t++) {
             ones.add(Trait.MIN_LEVEL);
@@ -79,17 +82,17 @@ public record Genome(List<Integer> levels, List<Identifier> mutations, Lineage l
         return new Genome(next, mutations, lineage, locks, protects);
     }
 
-    public Genome withMutation(Identifier mutation) {
+    public Genome withMutation(ResourceLocation mutation) {
         if (mutations.contains(mutation)) {
             return this;
         }
-        List<Identifier> next = new ArrayList<>(mutations);
+        List<ResourceLocation> next = new ArrayList<>(mutations);
         next.add(mutation);
         return new Genome(levels, next, lineage, locks, protects);
     }
 
-    public Genome withoutMutation(Identifier mutation) {
-        List<Identifier> next = new ArrayList<>(mutations);
+    public Genome withoutMutation(ResourceLocation mutation) {
+        List<ResourceLocation> next = new ArrayList<>(mutations);
         next.remove(mutation);
         return new Genome(levels, next, lineage, locks, protects);
     }
@@ -109,12 +112,12 @@ public record Genome(List<Integer> levels, List<Identifier> mutations, Lineage l
         return new Genome(levels, mutations, lineage, locked ? locks | bit : locks & ~bit, protects);
     }
 
-    public boolean protects(Identifier mutation) {
+    public boolean protects(ResourceLocation mutation) {
         return protects.contains(mutation);
     }
 
-    public Genome withProtection(Identifier mutation, boolean protect) {
-        List<Identifier> next = new ArrayList<>(protects);
+    public Genome withProtection(ResourceLocation mutation, boolean protect) {
+        List<ResourceLocation> next = new ArrayList<>(protects);
         next.remove(mutation);
         if (protect) {
             next.add(mutation);

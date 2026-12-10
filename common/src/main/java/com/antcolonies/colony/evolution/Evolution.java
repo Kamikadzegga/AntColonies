@@ -1,12 +1,14 @@
 package com.antcolonies.colony.evolution;
 
+import com.antcolonies.colony.PortCodecs;
+
 import java.util.Optional;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
@@ -20,15 +22,15 @@ import net.minecraft.world.level.Level;
  * @param dimension       if set, the Terrarium (or the Genetic Laboratory) must be in this dimension
  * @param labAmount       how many of {@code item} one Genetic Laboratory mutation takes (species with a research entry)
  */
-public record Evolution(Identifier from, Identifier to, Ingredient item, double chance, int guaranteedAfter, int minStage, long minPopulation,
+public record Evolution(ResourceLocation from, ResourceLocation to, Ingredient item, double chance, int guaranteedAfter, int minStage, long minPopulation,
                         Optional<ResourceKey<Level>> dimension, int labAmount) {
     /** What a laboratory mutation takes of the material when the data file doesn't say. */
     public static final int DEFAULT_LAB_AMOUNT = 4;
 
     public static final Codec<Evolution> CODEC = RecordCodecBuilder.create(i -> i.group(
-            Identifier.CODEC.fieldOf("from").forGetter(Evolution::from),
-            Identifier.CODEC.fieldOf("to").forGetter(Evolution::to),
-            Ingredient.CODEC.fieldOf("item").forGetter(Evolution::item),
+            ResourceLocation.CODEC.fieldOf("from").forGetter(Evolution::from),
+            ResourceLocation.CODEC.fieldOf("to").forGetter(Evolution::to),
+            PortCodecs.INGREDIENT.fieldOf("item").forGetter(Evolution::item),
             Codec.doubleRange(0, 1).fieldOf("chance").forGetter(Evolution::chance),
             Codec.intRange(1, 100000).optionalFieldOf("guaranteed_after", 32).forGetter(Evolution::guaranteedAfter),
             Codec.intRange(1, 4).optionalFieldOf("min_stage", 1).forGetter(Evolution::minStage),

@@ -21,7 +21,7 @@
     "outputs": [
       {
         "item": "minecraft:end_stone",
-        "weight": 40
+        "weight": 13.333
       },
       {
         "item": "minecraft:obsidian",
@@ -58,9 +58,9 @@
     "growth": 0.4,
     "lifespan": 3.0
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "allthemodium"
     }
   ]

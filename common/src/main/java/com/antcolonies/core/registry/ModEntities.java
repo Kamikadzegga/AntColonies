@@ -6,20 +6,20 @@ import com.antcolonies.content.entity.WildAnt;
 
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
-import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import com.antcolonies.port.DeferredHolder;
+import com.antcolonies.port.DeferredRegister;
 
-/** The ant entities: wild ants and Guard Ants. Colony ants are numbers, never entities. */
+/** The ant entities: wild ants and Guard Ants (eye height 0.15 is set in each class). Colony ants are numbers, never entities. */
 public final class ModEntities {
     public static final DeferredRegister.Entities ENTITY_TYPES = DeferredRegister.createEntities(AntColonies.MODID);
 
     public static final DeferredHolder<EntityType<?>, EntityType<WildAnt>> WILD_ANT = ENTITY_TYPES.registerEntityType("wild_ant",
-            WildAnt::new, MobCategory.CREATURE, b -> b.sized(0.45F, 0.25F).eyeHeight(0.15F).clientTrackingRange(8));
+            WildAnt::new, MobCategory.CREATURE, b -> b.sized(0.45F, 0.25F).clientTrackingRange(8));
 
     public static final DeferredHolder<EntityType<?>, EntityType<GuardAnt>> GUARD_ANT =
             ENTITY_TYPES.registerEntityType("guard_ant", GuardAnt::new, MobCategory.CREATURE,
-                    b -> b.sized(0.45F, 0.25F).eyeHeight(0.15F).clientTrackingRange(10));
+                    b -> b.sized(0.45F, 0.25F).clientTrackingRange(10));
 
     public static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(WILD_ANT.get(), WildAnt.createAttributes().build());

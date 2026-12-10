@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/lead",
+  "material": "#forge:ingots/lead",
   "species": "antcolonies:lead",
   "tier": "advanced",
   "catalysts": [
@@ -8,36 +8,36 @@
       "count": 1
     }
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "mekanism"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "thermal"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "immersiveengineering"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "machinaopus"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "railcraft"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "modern_industrialization"
         }
       ]

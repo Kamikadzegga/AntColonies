@@ -1,0 +1,66 @@
+{
+  "material": "livingthings:shark_tooth",
+  "species": "antcolonies:safari",
+  "tier": "basic",
+  "forge:conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "livingthings"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "livingthings:shark_tooth"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:ostrich"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:crab"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:giraffe"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:elephant"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:flamingo"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:peacock"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:lion"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:shark"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:snail"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:koala"
+    }
+  ]
+}

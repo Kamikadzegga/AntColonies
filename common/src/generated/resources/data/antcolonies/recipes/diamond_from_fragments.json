@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "antcolonies:diamond_fragment"
+    },
+    {
+      "item": "antcolonies:diamond_fragment"
+    },
+    {
+      "item": "antcolonies:diamond_fragment"
+    },
+    {
+      "item": "antcolonies:diamond_fragment"
+    },
+    {
+      "item": "antcolonies:diamond_fragment"
+    },
+    {
+      "item": "antcolonies:diamond_fragment"
+    },
+    {
+      "item": "antcolonies:diamond_fragment"
+    },
+    {
+      "item": "antcolonies:diamond_fragment"
+    },
+    {
+      "item": "antcolonies:diamond_fragment"
+    }
+  ],
+  "result": {
+    "item": "minecraft:diamond"
+  }
+}

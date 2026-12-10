@@ -13,7 +13,7 @@
     "consumption": 1.6
   },
   "liquid": {
-    "fluid": "enderio:fluid_hootch_still",
+    "fluid": "enderio:hootch",
     "droplet": "antcolonies:hootch_droplet",
     "rate": 0.08
   },
@@ -34,15 +34,15 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "enderio"
     },
     {
       "type": "antcolonies:registered",
       "registry": "minecraft:fluid",
-      "value": "enderio:fluid_hootch_still"
+      "value": "enderio:hootch"
     },
     {
       "type": "antcolonies:registered",

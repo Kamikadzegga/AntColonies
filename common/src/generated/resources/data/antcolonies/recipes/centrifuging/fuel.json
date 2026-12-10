@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:fuel_droplet"
+  },
+  "result": {
+    "id": "stellaris:fuel",
+    "amount": 50
+  },
+  "energy": 2400,
+  "time": 120,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "stellaris"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "stellaris:fuel"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:fuel_droplet"
+    }
+  ]
+}

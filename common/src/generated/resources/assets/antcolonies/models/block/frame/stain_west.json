@@ -1,0 +1,26 @@
+{
+  "render_type": "minecraft:translucent",
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "antcolonies:block/glass_stain",
+    "stain": "antcolonies:block/glass_stain",
+    "rim": "antcolonies:block/glass_stain_rim"
+  },
+  "elements": [
+    {
+      "from": [0.3, 0.0, 0.0],
+      "to": [0.45, 16.0, 16.0],
+      "shade": false,
+      "faces": {
+        "west": {
+          "texture": "#stain",
+          "tintindex": 0
+        },
+        "east": {
+          "texture": "#stain",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

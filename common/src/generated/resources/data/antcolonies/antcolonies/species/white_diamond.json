@@ -19,20 +19,20 @@
     "rate": 0.008,
     "outputs": [
       {
-        "tag": "c:gems/white_diamond",
+        "tag": "forge:gems/white_diamond",
         "weight": 3
       },
       {
-        "tag": "c:dusts/white_diamond",
+        "tag": "forge:dusts/white_diamond",
         "weight": 2
       },
       {
         "item": "minecraft:end_stone",
-        "weight": 40
+        "weight": 13.333
       },
       {
         "item": "minecraft:calcite",
-        "weight": 4,
+        "weight": 1.333,
         "min_stage": 2
       }
     ]
@@ -57,9 +57,9 @@
     "eggs": 0.8,
     "growth": 0.85
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "silentgems"
     }
   ]

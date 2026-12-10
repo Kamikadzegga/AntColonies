@@ -4,9 +4,8 @@
     "minecraft:mushroom_fields",
     "minecraft:swamp",
     "minecraft:mangrove_swamp",
-    "#c:is_jungle",
-    "#c:is_mushroom",
-    "#c:is_swamp",
+    "#forge:is_mushroom",
+    "#forge:is_swamp",
     {
       "id": "terralith:mirage_isles",
       "required": false

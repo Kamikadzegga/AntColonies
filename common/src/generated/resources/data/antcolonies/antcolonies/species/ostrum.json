@@ -9,6 +9,7 @@
     "crystal": "#927880"
   },
   "climate": "any",
+  "soil": "red",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -18,15 +19,15 @@
     "rate": 0.008,
     "outputs": [
       {
-        "tag": "c:nuggets/ostrum",
+        "tag": "forge:nuggets/ostrum",
         "weight": 36
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 10
+        "weight": 3.333
       },
       {
-        "tag": "c:raw_materials/ostrum",
+        "tag": "forge:raw_materials/ostrum",
         "weight": 2
       }
     ]
@@ -51,9 +52,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "ad_astra"
     }
   ]

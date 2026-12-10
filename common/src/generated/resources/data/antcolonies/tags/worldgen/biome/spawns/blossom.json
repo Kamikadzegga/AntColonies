@@ -4,7 +4,6 @@
     "minecraft:flower_forest",
     "minecraft:meadow",
     "minecraft:sunflower_plains",
-    "#c:is_floral",
     {
       "id": "terralith:blooming_plateau",
       "required": false

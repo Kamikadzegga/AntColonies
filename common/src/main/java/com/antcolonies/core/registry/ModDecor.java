@@ -17,13 +17,13 @@ import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.StairBlock;
-import net.minecraft.world.level.block.TransparentBlock;
+import net.minecraft.world.level.block.GlassBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.level.material.MapColor;
-import net.neoforged.neoforge.registries.DeferredBlock;
+import com.antcolonies.port.DeferredBlock;
 
 /** The nest-building palette: decorative blocks made from the mod's own materials, in five families plus fittings. */
 public final class ModDecor {
@@ -64,7 +64,7 @@ public final class ModDecor {
     // --- Amber (Ant Resin, hardened; named so as not to clash with vanilla's Resin Block and Resin Bricks) ---
     public static final DeferredBlock<Block> AMBER_BLOCK = simple("amber_block", RESIN);
     public static final DeferredBlock<Block> AMBER_BRICKS = family("amber_bricks", new Feel(MapColor.COLOR_ORANGE, 1.5F, 3.0F, SoundType.STONE, true), true);
-    public static final DeferredBlock<TransparentBlock> AMBER_GLASS = register("amber_glass", TransparentBlock::new,
+    public static final DeferredBlock<GlassBlock> AMBER_GLASS = register("amber_glass", GlassBlock::new,
             p -> p.mapColor(MapColor.COLOR_ORANGE).strength(0.5F).sound(SoundType.GLASS).noOcclusion()
                     .isValidSpawn((state, level, pos, type) -> false).isRedstoneConductor((state, level, pos) -> false)
                     .isSuffocating((state, level, pos) -> false).isViewBlocking((state, level, pos) -> false));
@@ -81,9 +81,9 @@ public final class ModDecor {
     public static final DeferredBlock<RotatedPillarBlock> ROYAL_CHITIN_PILLAR = pillar("royal_chitin_pillar", ROYAL);
     public static final DeferredBlock<Block> CHISELED_ROYAL_CHITIN = simple("chiseled_royal_chitin", ROYAL);
     // --- Fittings ---
-    public static final DeferredBlock<DoorBlock> NEST_DOOR = register("nest_door", p -> new DoorBlock(BlockSetType.SPRUCE, p),
+    public static final DeferredBlock<DoorBlock> NEST_DOOR = register("nest_door", p -> new DoorBlock(p, BlockSetType.SPRUCE),
             p -> p.mapColor(MapColor.COLOR_BROWN).strength(3.0F).sound(SoundType.WOOD).noOcclusion());
-    public static final DeferredBlock<TrapDoorBlock> NEST_TRAPDOOR = register("nest_trapdoor", p -> new TrapDoorBlock(BlockSetType.SPRUCE, p),
+    public static final DeferredBlock<TrapDoorBlock> NEST_TRAPDOOR = register("nest_trapdoor", p -> new TrapDoorBlock(p, BlockSetType.SPRUCE),
             p -> p.mapColor(MapColor.COLOR_BROWN).strength(3.0F).sound(SoundType.WOOD).noOcclusion()
                     .isValidSpawn((state, level, pos, type) -> false));
     public static final DeferredBlock<Block> PHEROMONE_LAMP = register("pheromone_lamp", Block::new,
@@ -92,7 +92,7 @@ public final class ModDecor {
             p -> p.mapColor(MapColor.TERRACOTTA_WHITE).strength(0.2F).sound(SoundType.FROGSPAWN).noOcclusion());
     public static final DeferredBlock<BroodClusterBlock> LARVA_CLUSTER = register("larva_cluster", BroodClusterBlock::new,
             p -> p.mapColor(MapColor.TERRACOTTA_WHITE).strength(0.2F).sound(SoundType.SLIME_BLOCK).noOcclusion());
-    public static final DeferredBlock<TransparentBlock> TERRARIUM_GLASS = register("terrarium_glass", TransparentBlock::new,
+    public static final DeferredBlock<GlassBlock> TERRARIUM_GLASS = register("terrarium_glass", GlassBlock::new,
             p -> p.mapColor(MapColor.NONE).strength(0.4F).sound(SoundType.GLASS).noOcclusion()
                     .isValidSpawn((state, level, pos, type) -> false).isRedstoneConductor((state, level, pos) -> false)
                     .isSuffocating((state, level, pos) -> false).isViewBlocking((state, level, pos) -> false));

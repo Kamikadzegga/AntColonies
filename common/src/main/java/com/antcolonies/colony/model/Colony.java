@@ -12,10 +12,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import com.antcolonies.port.ValueInput;
+import com.antcolonies.port.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /** One colony: its Queen, population and food, and what its last simulation step worked out. Doubles, so small steps add up. */
@@ -58,11 +59,11 @@ public final class Colony {
      * One colony on a Colony Connector channel, as this colony's Network page shows it. {@code self} marks this colony's
      * own connector; {@code online} is false while the other colony's chunk is unloaded.
      */
-    public record NetworkLink(BlockPos terrarium, Identifier species, String name, int channel, float food, float capacity, int mode,
+    public record NetworkLink(BlockPos terrarium, ResourceLocation species, String name, int channel, float food, float capacity, int mode,
                               int itemMode, float reserve, float target, Flow flow, boolean online, boolean self, boolean paused) {
         public static final Codec<NetworkLink> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("pos").forGetter(NetworkLink::terrarium),
-                Identifier.CODEC.fieldOf("species").forGetter(NetworkLink::species),
+                ResourceLocation.CODEC.fieldOf("species").forGetter(NetworkLink::species),
                 Codec.STRING.optionalFieldOf("name", "").forGetter(NetworkLink::name),
                 Codec.INT.fieldOf("channel").forGetter(NetworkLink::channel),
                 Codec.FLOAT.fieldOf("food").forGetter(NetworkLink::food),
@@ -132,16 +133,18 @@ public final class Colony {
 
     /** A colony changing species a second time counts its adults as the kind at least this share of them are. */
     private static final double MAJORITY = 0.5;
+    /** The special food a colony keeps (for mineral, crystal and nether eggs): this share of its food room. */
+    public static final double SPECIAL_FOOD_ROOM = 0.25;
 
     /** Workers taken out of a colony: all of one species. */
-    public record Taken(Identifier species, int count) {}
+    public record Taken(ResourceLocation species, int count) {}
 
     // --- Saved ---
     UUID id = UUID.randomUUID();
     @Nullable QueenData queen;
-    Identifier species = ModRegistries.COMMON;
+    ResourceLocation species = ModRegistries.COMMON;
     /** The species the colony was before its Queen last evolved, while some of its adults are still of it. */
-    @Nullable Identifier formerSpecies;
+    @Nullable ResourceLocation formerSpecies;
     /** Share of the adults already of the current species (the rest are still of the former one). */
     double conversion = 1;
     double eggs;
@@ -163,12 +166,22 @@ public final class Colony {
     double foundingRaised;
     /** Whether this colony grew from a single Queen through founding (for the advancement). */
     boolean queenFounded;
+    /** A stage earned over time at the colony's limit, short of the adults it needs (0: none). */
+    int earnedStage;
+    /** The adults it had when it earned that stage: it keeps the stage while it keeps nine tenths of them. */
+    double earnedAdults;
+    /** Progress, 0 to 1, towards earning the stage after its present one. */
+    double earnProgress;
+    /** The lineage id of the Queen taken out, while the slot is empty: only she gets the earned stage back. */
+    @Nullable UUID departedQueen;
     final ColonyHistory history = new ColonyHistory();
     /** What it brought in over the last half hour, item by item (saved; sent with the screen open). */
     final ProductionLog production = new ProductionLog();
 
     // --- Results of the last step (synced, not saved) ---
     int stage = 1;
+    /** Minutes until the colony earns its next stage at its present size, or -1 while it is not earning one. */
+    double earnMinutesLeft = -1;
     int status;
     Stats stats = Stats.NONE;
     Activity activity = Activity.NONE;
@@ -182,6 +195,7 @@ public final class Colony {
     List<StoredItem> stored = List.of();
     int storageUsed;
     int storageSlots;
+    private int detailSyncs;
 
     // --- Server only ---
     ColonyLayout layout = ColonyLayout.EMPTY;
@@ -194,11 +208,11 @@ public final class Colony {
         return queen;
     }
 
-    public Identifier species() {
+    public ResourceLocation species() {
         return species;
     }
 
-    public @Nullable Identifier formerSpecies() {
+    public @Nullable ResourceLocation formerSpecies() {
         return formerSpecies;
     }
 
@@ -230,8 +244,14 @@ public final class Colony {
         return food;
     }
 
+    /** Units of its species' special food it holds (synced with the colony). */
     public double specialFood() {
         return specialFood;
+    }
+
+    /** How much special food it keeps at most, from the last step's food room. */
+    public double specialFoodRoom() {
+        return stats.foodCapacity() * SPECIAL_FOOD_ROOM;
     }
 
     public double health() {
@@ -240,6 +260,21 @@ public final class Colony {
 
     public int stage() {
         return stage;
+    }
+
+    /** The stage it earned over time short of the adults it needs, 0 for none. */
+    public int earnedStage() {
+        return earnedStage;
+    }
+
+    /** Progress, 0 to 1, towards earning its next stage over time. */
+    public double earnProgress() {
+        return earnProgress;
+    }
+
+    /** Minutes until it earns its next stage at its present size, or -1 while it is not earning one. */
+    public double earnMinutesLeft() {
+        return earnMinutesLeft;
     }
 
     public int status() {
@@ -298,6 +333,11 @@ public final class Colony {
         return history;
     }
 
+    /** On a client: how many syncs brought the screen's details. Not saved. */
+    public int detailSyncs() {
+        return detailSyncs;
+    }
+
     public ProductionLog production() {
         return production;
     }
@@ -338,6 +378,17 @@ public final class Colony {
         if (queen == null) {
             endFounding();
         }
+        if (queen != this.queen) {
+            if (queen == null) {
+                // She may come back from the Genetic Laboratory: her stage waits for her, and for no other Queen.
+                departedQueen = this.queen.genome().lineage().id();
+            } else if (this.queen != null || !queen.genome().lineage().id().equals(departedQueen)) {
+                forgetEarnedStage();
+            }
+            if (queen != null) {
+                departedQueen = null;
+            }
+        }
         this.queen = queen;
         if (queen != null && !queen.species().equals(species)) {
             turnInto(queen.species());
@@ -346,7 +397,7 @@ public final class Colony {
     }
 
     /** The colony becomes another species. Its adults stay what they are: of the two kinds it tracks, the one most of them are. */
-    private void turnInto(Identifier next) {
+    private void turnInto(ResourceLocation next) {
         if (next.equals(species)) {
             return;
         }
@@ -373,12 +424,22 @@ public final class Colony {
     /** The Queen evolved: her new eggs and larvae are the new species at once, adults change as they are replaced. */
     public void evolve(QueenData evolved) {
         queen = evolved;
+        forgetEarnedStage();
         turnInto(evolved.species());
         evolutionAttempts = 0;
     }
 
+    /** A stage earned over time was earned with its Queen: a new Queen, an evolved one or none starts again without it. */
+    void forgetEarnedStage() {
+        earnedStage = 0;
+        earnedAdults = 0;
+        earnProgress = 0;
+        earnMinutesLeft = -1;
+        departedQueen = null;
+    }
+
     /** An empty colony without a Queen takes on a species (the first ants put into a new Terrarium). */
-    public void adoptSpecies(Identifier species) {
+    public void adoptSpecies(ResourceLocation species) {
         if (queen == null && exactAdults() < 1 && !species.equals(this.species)) {
             this.species = species;
             formerSpecies = null;
@@ -409,7 +470,7 @@ public final class Colony {
         if (formerSpecies != null && count > 0) {
             // New arrivals are the current species. Ants taken out are a fair share of both, so the share stays as it is.
             double adults = exactAdults();
-            conversion = adults <= 0 ? 1 : Math.clamp((conversion * (adults - count) + count) / adults, 0, 1);
+            conversion = adults <= 0 ? 1 : Mth.clamp((conversion * (adults - count) + count) / adults, 0, 1);
         }
     }
 
@@ -468,7 +529,7 @@ public final class Colony {
         }
         workers = Math.max(0, workers - taken.count());
         if (formerSpecies != null) {
-            conversion = workers <= 0 ? 1 : Math.clamp(1 - former / workers, 0, 1);
+            conversion = workers <= 0 ? 1 : Mth.clamp(1 - former / workers, 0, 1);
         }
     }
 
@@ -479,7 +540,7 @@ public final class Colony {
         }
         double former = formerAdults() + count;
         workers += count;
-        conversion = Math.clamp(1 - former / workers, 0, 1);
+        conversion = Mth.clamp(1 - former / workers, 0, 1);
     }
 
     /** Takes workers away (a Guard Ant leaving); false, and nothing taken, when the colony has fewer. */
@@ -511,8 +572,8 @@ public final class Colony {
     public void save(ValueOutput output, boolean sync) {
         output.store("id", UUIDUtil.CODEC, id);
         output.storeNullable("queen", QueenData.CODEC, queen);
-        output.store("species", Identifier.CODEC, species);
-        output.storeNullable("former_species", Identifier.CODEC, formerSpecies);
+        output.store("species", ResourceLocation.CODEC, species);
+        output.storeNullable("former_species", ResourceLocation.CODEC, formerSpecies);
         output.putDouble("conversion", conversion);
         output.putDouble("eggs", eggs);
         output.putDouble("larvae", larvae);
@@ -533,9 +594,19 @@ public final class Colony {
         if (queenFounded) {
             output.putBoolean("queen_founded", true);
         }
+        if (earnedStage > 0) {
+            output.putInt("earned_stage", earnedStage);
+            output.putDouble("earned_adults", earnedAdults);
+        }
+        if (earnProgress > 0) {
+            output.putDouble("earn_progress", earnProgress);
+        }
+        if (departedQueen != null && !sync) {
+            output.store("departed_queen", UUIDUtil.CODEC, departedQueen);
+        }
         if (!sync) {
             history.save(output);
-            production.save(output);
+            production.save(output, false);
         }
         // Saved as well: the first step after loading reads it before it works the stage out again.
         output.putInt("stage", stage);
@@ -545,6 +616,7 @@ public final class Colony {
             output.store("stats", Stats.CODEC, stats);
             output.store("activity", Activity.CODEC, activity);
             output.putInt("maintenance", maintenanceWorkers);
+            output.putDouble("earn_left", earnMinutesLeft);
             ValueOutput.TypedOutputList<Assignment> list = output.list("assignments", Assignment.CODEC);
             // The GUI lists at most 64 sites; the rest still work, they just aren't listed.
             assignments.stream().limit(64).forEach(list::add);
@@ -554,7 +626,7 @@ public final class Colony {
     /** What only a player with the Terrarium's screen open needs: the history, the Storage's contents and the network. */
     public void saveDetails(ValueOutput output) {
         history.save(output);
-        production.save(output);
+        production.save(output, true);
         ValueOutput.TypedOutputList<NetworkLink> links = output.list("network", NetworkLink.CODEC);
         network.stream().limit(48).forEach(links::add);
         ValueOutput.TypedOutputList<StoredItem> items = output.list("stored", StoredItem.CODEC);
@@ -577,7 +649,7 @@ public final class Colony {
         workers += Math.max(0, input.getDoubleOr("soldiers", 0));
         food = Math.max(0, input.getDoubleOr("food", 0));
         specialFood = Math.max(0, input.getDoubleOr("special_food", 0));
-        health = Math.clamp(input.getDoubleOr("health", 1), 0, 1);
+        health = Mth.clamp(input.getDoubleOr("health", 1), 0, 1);
         starvedMinutes = input.getDoubleOr("starved", 0);
         evolutionAttempts = input.getIntOr("evolution_attempts", 0);
         catalystCharges = input.getIntOr("catalyst", 0);
@@ -588,11 +660,16 @@ public final class Colony {
         founding = Founding.byName(input.getStringOr("founding", "none"));
         foundingRaised = founding.active() ? input.getDoubleOr("founding_raised", 0) : 0;
         queenFounded = input.getBooleanOr("queen_founded", false);
+        earnedStage = Mth.clamp(input.getIntOr("earned_stage", 0), 0, 4);
+        earnedAdults = Math.max(0, input.getDoubleOr("earned_adults", 0));
+        earnProgress = Mth.clamp(input.getDoubleOr("earn_progress", 0), 0, 1);
+        departedQueen = input.read("departed_queen", UUIDUtil.CODEC).orElse(null);
         // Saved, or synced with the screen open; a sync without it keeps the client's copy.
         history.load(input);
         production.load(input);
         foodFactor = input.getDoubleOr("food_factor", foodFactor);
         if (input.getBooleanOr("details", false)) {
+            detailSyncs++;
             List<NetworkLink> links = new ArrayList<>();
             input.listOrEmpty("network", NetworkLink.CODEC).forEach(links::add);
             network = List.copyOf(links);
@@ -607,6 +684,7 @@ public final class Colony {
         stats = input.read("stats", Stats.CODEC).orElse(stats);
         activity = input.read("activity", Activity.CODEC).orElse(activity);
         maintenanceWorkers = input.getIntOr("maintenance", maintenanceWorkers);
+        earnMinutesLeft = input.getDoubleOr("earn_left", earnMinutesLeft);
         List<Assignment> list = new ArrayList<>();
         input.listOrEmpty("assignments", Assignment.CODEC).forEach(list::add);
         if (!list.isEmpty() || input.getInt("stage").isPresent()) {

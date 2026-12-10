@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:copy_nbt",
+              "source": "block_entity",
+              "ops": [
+                {
+                  "source": "\"antcolonies:glass_dye\"",
+                  "target": "\"antcolonies:glass_dye\"",
+                  "op": "replace"
+                },
+                {
+                  "source": "\"antcolonies:frame_wood\"",
+                  "target": "\"antcolonies:frame_wood\"",
+                  "op": "replace"
+                }
+              ]
+            }
+          ],
+          "name": "antcolonies:liquid_chamber"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "antcolonies:blocks/liquid_chamber"
+}

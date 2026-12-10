@@ -1,10 +1,10 @@
 {
-  "material": "#c:gems/lignite_coal",
+  "material": "#forge:gems/lignite_coal",
   "species": "antcolonies:lignite",
   "tier": "basic",
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "modern_industrialization"
     }
   ]

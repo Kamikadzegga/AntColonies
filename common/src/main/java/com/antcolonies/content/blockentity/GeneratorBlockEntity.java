@@ -5,12 +5,19 @@ import com.antcolonies.content.block.GeneratorBlock;
 import com.antcolonies.core.config.AntConfig;
 import com.antcolonies.content.menu.GeneratorMenu;
 import com.antcolonies.core.registry.ModBlockEntities;
+import com.antcolonies.core.registry.ModCapabilities;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.NonNullList;
+import com.antcolonies.port.Menus;
+import com.antcolonies.port.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Containers;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.WorldlyContainer;
@@ -18,22 +25,21 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import com.antcolonies.port.ValueInput;
+import com.antcolonies.port.ValueOutput;
+import net.minecraftforge.common.ForgeHooks;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.items.IItemHandler;
 import org.jspecify.annotations.Nullable;
 
 /** The Generator: burns furnace fuel into FE and gives it to every neighbour that takes energy. */
-public class GeneratorBlockEntity extends BaseContainerBlockEntity implements WorldlyContainer, ComparatorSource {
+public class GeneratorBlockEntity extends PortContainerBlockEntity implements Menus.ClientSideData, WorldlyContainer, ComparatorSource {
     @Override
     public int comparatorSignal() {
         return ComparatorSource.fill(energy.getAmountAsInt(), energy.getCapacityAsInt());
@@ -51,7 +57,7 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
     private static final int[] SLOTS = {0};
 
     private NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
-    private final SimpleEnergyHandler energy = new SimpleEnergyHandler(capacity(), 0, Integer.MAX_VALUE) {
+    private final EnergyBuffer energy = new EnergyBuffer(capacity(), 0, Integer.MAX_VALUE) {
         @Override
         protected void onEnergyChanged(int previous) {
             GeneratorBlockEntity.this.setChanged();
@@ -61,7 +67,13 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
     private int burnTotal;
     /** FE made in the last tick: shown in the GUI. */
     private int output;
-    private final BlockCapabilityCache<EnergyHandler, Direction>[] neighbours = createCacheArray();
+    /**
+     * The item last found to be no fuel here, and the server's resources it was asked against (new ones after /reload):
+     * one item per Generator, replaced when another lies in the slot.
+     */
+    private ItemStack notFuel = ItemStack.EMPTY;
+    private @Nullable ResourceManager notFuelIn;
+    private final SidedCaps.Neighbours<IEnergyStorage> neighbours = new SidedCaps.Neighbours<>(ForgeCapabilities.ENERGY);
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -89,17 +101,12 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
         super(ModBlockEntities.GENERATOR.get(), pos, state);
     }
 
-    @SuppressWarnings("unchecked")
-    private static BlockCapabilityCache<EnergyHandler, Direction>[] createCacheArray() {
-        return new BlockCapabilityCache[Direction.values().length];
-    }
-
     public ContainerData data() {
         return data;
     }
 
     /** The FE output: other mods' cables may pull from it; nothing can be put in. */
-    public EnergyHandler energyHandler() {
+    public IEnergyStorage energyHandler() {
         return energy;
     }
 
@@ -109,7 +116,7 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
 
     /** Ticks one item of this fuel burns for here (as long as in a furnace), 0 if it isn't fuel. */
     public int burnDuration(ServerLevel level, ItemStack stack) {
-        return stack.isEmpty() ? 0 : stack.getBurnTime(null, level.fuelValues());
+        return stack.isEmpty() ? 0 : ForgeHooks.getBurnTime(stack, null);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, GeneratorBlockEntity generator) {
@@ -125,11 +132,16 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
         output = 0;
         if (burn <= 0 && room) {
             ItemStack fuel = items.get(0);
-            int duration = fuel.isEmpty() ? 0 : burnDuration(level, fuel);
+            // What is known to be no fuel is not asked again: each ask fires an event, every tick for an empty bucket left there.
+            boolean knownNoFuel = notFuelIn == level.getServer().getResourceManager() && ItemStack.isSameItemSameTags(fuel, notFuel);
+            int duration = fuel.isEmpty() || knownNoFuel ? 0 : burnDuration(level, fuel);
             if (duration > 0) {
                 burn = duration;
                 burnTotal = duration;
                 consumeFuel(level, pos, fuel);
+            } else if (!fuel.isEmpty() && !knownNoFuel) {
+                notFuel = fuel.copyWithCount(1);
+                notFuelIn = level.getServer().getResourceManager();
             }
         }
         if (burn > 0 && room) {
@@ -146,13 +158,13 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
 
     /** Uses up one item, leaving what a furnace would leave (a lava bucket leaves its bucket). */
     private void consumeFuel(ServerLevel level, BlockPos pos, ItemStack fuel) {
-        ItemStackTemplate remainder = fuel.getCraftingRemainder();
+        ItemStack remainder = fuel.hasCraftingRemainingItem() ? fuel.getCraftingRemainingItem() : null;
         fuel.shrink(1);
         if (remainder != null) {
             if (fuel.isEmpty()) {
-                items.set(0, remainder.create());
+                items.set(0, remainder.copy());
             } else {
-                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), remainder.create());
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), remainder.copy());
             }
         }
         setChanged();
@@ -164,22 +176,14 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
             if (budget <= 0) {
                 break;
             }
-            BlockCapabilityCache<EnergyHandler, Direction> cache = neighbours[side.ordinal()];
-            if (cache == null) {
-                cache = BlockCapabilityCache.create(Capabilities.Energy.BLOCK, level, pos.relative(side), side.getOpposite());
-                neighbours[side.ordinal()] = cache;
-            }
-            EnergyHandler target = cache.getCapability();
-            if (target == null) {
+            IEnergyStorage target = neighbours.get(level, pos, side);
+            if (target == null || !target.canReceive()) {
                 continue;
             }
-            try (Transaction transaction = Transaction.openRoot()) {
-                int given = target.insert(budget, transaction);
-                if (given > 0) {
-                    transaction.commit();
-                    budget -= given;
-                    energy.set(energy.getAmountAsInt() - given);
-                }
+            int given = target.receiveEnergy(budget, false);
+            if (given > 0) {
+                budget -= given;
+                energy.set(energy.getAmountAsInt() - given);
             }
         }
     }
@@ -203,7 +207,7 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return level != null && stack.getBurnTime(null, level.fuelValues()) > 0;
+        return level != null && ForgeHooks.getBurnTime(stack, null) > 0;
     }
 
     @Override
@@ -219,7 +223,30 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
     /** Only what fuel leaves behind (an empty bucket) can be taken out by hoppers. */
     @Override
     public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
-        return level == null || stack.getBurnTime(null, level.fuelValues()) <= 0;
+        return level == null || ForgeHooks.getBurnTime(stack, null) <= 0;
+    }
+
+    // --- Capabilities: items by the slot rules, FE out on every face ---
+
+    private final SidedCaps<IItemHandler> itemCaps = new SidedCaps<>(side -> ModCapabilities.items(this, side));
+    private final SidedCaps<IEnergyStorage> energyCaps = new SidedCaps<>(side -> energy);
+
+    @Override
+    public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
+        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+            return itemCaps.get(side).cast();
+        }
+        if (capability == ForgeCapabilities.ENERGY) {
+            return energyCaps.get(side).cast();
+        }
+        return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void invalidateCaps() {
+        super.invalidateCaps();
+        itemCaps.invalidate();
+        energyCaps.invalidate();
     }
 
     @Override
@@ -232,12 +259,18 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
         return new GeneratorMenu(containerId, inventory, this);
     }
 
+    /** Its place, for the client's screen: written on every opening (a spectator's and a machine's too). */
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        buffer.writeBlockPos(worldPosition);
+    }
+
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         items = NonNullList.withSize(1, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input, items);
-        energy.set(Math.clamp(input.getIntOr("energy", 0), 0, energy.getCapacityAsInt()));
+        ContainerHelper.loadAllItems(input.tag(), items);
+        energy.set(Mth.clamp(input.getIntOr("energy", 0), 0, energy.getCapacityAsInt()));
         burn = input.getIntOr("burn", 0);
         burnTotal = input.getIntOr("burn_total", 0);
     }
@@ -245,9 +278,19 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        ContainerHelper.saveAllItems(output, items);
+        ContainerHelper.saveAllItems(output.tag(), items);
         output.putInt("energy", energy.getAmountAsInt());
         output.putInt("burn", burn);
         output.putInt("burn_total", burnTotal);
+    }
+
+    /** Clients get the custom name only; the rest is read from the menu. */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        if (hasCustomName()) {
+            tag.putString("CustomName", Component.Serializer.toJson(getCustomName()));
+        }
+        return tag;
     }
 }

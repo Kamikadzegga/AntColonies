@@ -5,9 +5,7 @@
     "minecraft:dark_forest",
     "minecraft:old_growth_pine_taiga",
     "minecraft:old_growth_spruce_taiga",
-    "#c:is_taiga",
-    "#c:is_old_growth",
-    "#c:is_tree/coniferous",
+    "#forge:is_coniferous",
     {
       "id": "terralith:yosemite_cliffs",
       "required": false

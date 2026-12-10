@@ -1,21 +1,21 @@
 {
-  "material": "#c:dusts/saltpeter",
+  "material": "#forge:dusts/saltpeter",
   "species": "antcolonies:saltpeter",
   "tier": "basic",
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "railcraft"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "neovitae"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "eternal_starlight"
         }
       ]

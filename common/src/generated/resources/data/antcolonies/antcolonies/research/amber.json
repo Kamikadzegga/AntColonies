@@ -1,5 +1,5 @@
 {
-  "material": "#c:gems/amber",
+  "material": "#forge:gems/amber",
   "species": "antcolonies:amber",
   "tier": "advanced",
   "catalysts": [
@@ -8,9 +8,9 @@
       "count": 1
     }
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "thaumaturge"
     }
   ]

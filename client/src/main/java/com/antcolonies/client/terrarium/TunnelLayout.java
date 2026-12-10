@@ -2,6 +2,7 @@ package com.antcolonies.client.terrarium;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.util.Mth;
 
 import net.minecraft.util.RandomSource;
 
@@ -87,7 +88,7 @@ public final class TunnelLayout {
     private int node(float u, float v, float radiusU, float radiusV, ChamberType type) {
         float rv = radiusV * (0.5F + SQUEEZE * 0.5F);
         float sv = 1 + (v - 1) * SQUEEZE;
-        nodes.add(new Node(Math.clamp(u, MIN_U + radiusU * 0.5F, MAX_U - radiusU * 0.5F), Math.clamp(sv, 1.2F + rv * 0.65F, SURFACE - 0.3F), radiusU,
+        nodes.add(new Node(Mth.clamp(u, MIN_U + radiusU * 0.5F, MAX_U - radiusU * 0.5F), Mth.clamp(sv, 1.2F + rv * 0.65F, SURFACE - 0.3F), radiusU,
                 rv, type));
         return nodes.size() - 1;
     }
@@ -97,7 +98,7 @@ public final class TunnelLayout {
         Node to = nodes.get(b);
         float midU = (from.u() + to.u()) / 2 + (random.nextFloat() - 0.5F) * 2 * jitter;
         float midV = (from.v() + to.v()) / 2 + (random.nextFloat() - 0.5F) * jitter * SQUEEZE;
-        edges.add(new Edge(a, b, Math.clamp(midU, MIN_U, MAX_U), Math.clamp(midV, 1.5F, SURFACE - 0.5F)));
+        edges.add(new Edge(a, b, Mth.clamp(midU, MIN_U, MAX_U), Mth.clamp(midV, 1.5F, SURFACE - 0.5F)));
     }
 
     private static int nearest(TunnelLayout layout, int to) {

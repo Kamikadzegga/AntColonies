@@ -1,28 +1,30 @@
 package com.antcolonies.content.blockentity;
 
+import com.antcolonies.colony.species.RetiredSpecies;
 import com.antcolonies.core.registry.ModBlockEntities;
 import com.antcolonies.core.registry.ModDataComponents;
+import com.antcolonies.port.ItemData;
+import com.antcolonies.port.PortBlockEntity;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponentGetter;
-import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import com.antcolonies.port.ValueInput;
+import com.antcolonies.port.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /** An Egg or Larva Cluster's species and the anthill its ants will belong to; the species travels with the item. */
-public class BroodClusterBlockEntity extends BlockEntity {
-    private @Nullable Identifier species;
+public class BroodClusterBlockEntity extends PortBlockEntity implements ItemComponents {
+    private @Nullable ResourceLocation species;
     private @Nullable BlockPos anthill;
 
     public BroodClusterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.BROOD_CLUSTER.get(), pos, state);
     }
 
-    public @Nullable Identifier species() {
+    public @Nullable ResourceLocation species() {
         return species;
     }
 
@@ -30,7 +32,7 @@ public class BroodClusterBlockEntity extends BlockEntity {
         return anthill;
     }
 
-    public void set(@Nullable Identifier species, @Nullable BlockPos anthill) {
+    public void set(@Nullable ResourceLocation species, @Nullable BlockPos anthill) {
         this.species = species;
         this.anthill = anthill == null ? null : anthill.immutable();
         setChanged();
@@ -50,27 +52,20 @@ public class BroodClusterBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        species = input.getString("species").map(Identifier::tryParse).orElse(null);
+        // A retired species hatches as the one that replaced it.
+        species = input.getString("species").map(ResourceLocation::tryParse).map(RetiredSpecies::current).orElse(null);
         anthill = input.getLong("anthill").map(BlockPos::of).orElse(null);
     }
 
     @Override
-    protected void collectImplicitComponents(DataComponentMap.Builder components) {
-        super.collectImplicitComponents(components);
+    public void collectImplicitComponents(ItemStack components) {
         if (species != null) {
-            components.set(ModDataComponents.SPECIES.get(), species);
+            ItemData.set(components, ModDataComponents.SPECIES.get(), species);
         }
     }
 
     @Override
-    protected void applyImplicitComponents(DataComponentGetter components) {
-        super.applyImplicitComponents(components);
-        species = components.get(ModDataComponents.SPECIES.get());
-    }
-
-    @Override
-    public void removeComponentsFromTag(ValueOutput output) {
-        super.removeComponentsFromTag(output);
-        output.discard("species");
+    public void applyImplicitComponents(ItemStack components) {
+        species = ItemData.get(components, ModDataComponents.SPECIES.get());
     }
 }

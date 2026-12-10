@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:plant_oil_droplet"
+  },
+  "result": {
+    "id": "immersiveengineering:plantoil",
+    "amount": 50
+  },
+  "energy": 1200,
+  "time": 80,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "immersiveengineering"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "immersiveengineering:plantoil"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:plant_oil_droplet"
+    }
+  ]
+}

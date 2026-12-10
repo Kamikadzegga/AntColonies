@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/calorite",
+  "material": "#forge:ingots/calorite",
   "species": "antcolonies:calorite",
   "tier": "experimental",
   "catalysts": [
@@ -11,9 +11,9 @@
   "requires": [
     "antcolonies:ostrum"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "ad_astra"
     }
   ]

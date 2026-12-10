@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "item": "antcolonies:infernal_chitin"
+    },
+    "P": {
+      "item": "antcolonies:nether_trail_pheromone"
+    },
+    "B": {
+      "item": "minecraft:blaze_rod"
+    },
+    "M": {
+      "item": "minecraft:magma_block"
+    },
+    "T": {
+      "item": "antcolonies:test_tube"
+    }
+  },
+  "pattern": ["IPI", "BTB", "IMI"],
+  "result": {
+    "item": "antcolonies:colony_connector"
+  }
+}

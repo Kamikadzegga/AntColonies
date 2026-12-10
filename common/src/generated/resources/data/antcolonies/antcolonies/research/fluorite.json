@@ -1,5 +1,5 @@
 {
-  "material": "#c:gems/fluorite",
+  "material": "#forge:gems/fluorite",
   "species": "antcolonies:fluorite",
   "tier": "advanced",
   "catalysts": [
@@ -8,20 +8,20 @@
       "count": 1
     }
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "mekanism"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "machinaopus"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         }
       ]

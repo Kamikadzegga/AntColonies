@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "X": {
+      "item": "antcolonies:evolution_catalyst"
+    },
+    "B": {
+      "item": "antcolonies:upgrade_base"
+    }
+  },
+  "pattern": [" X ", "XBX", " X "],
+  "result": {
+    "item": "antcolonies:evolution_upgrade_1"
+  }
+}

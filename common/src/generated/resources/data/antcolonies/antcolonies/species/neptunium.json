@@ -24,15 +24,15 @@
       },
       {
         "item": "minecraft:sand",
-        "weight": 20
+        "weight": 6.667
       },
       {
         "item": "minecraft:kelp",
         "weight": 10
       },
       {
-        "tag": "c:nuggets/neptunium",
-        "weight": 0.25,
+        "tag": "forge:nuggets/neptunium",
+        "weight": 1.25,
         "min_stage": 3,
         "special": true
       }
@@ -58,9 +58,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "aquaculture"
     }
   ]

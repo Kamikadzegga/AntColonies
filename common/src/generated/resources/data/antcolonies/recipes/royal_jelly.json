@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "antcolonies:drinks/honey"
+    },
+    {
+      "item": "minecraft:sugar"
+    },
+    {
+      "item": "antcolonies:ant_food"
+    }
+  ],
+  "result": {
+    "item": "antcolonies:royal_jelly",
+    "count": 2
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/desh",
+  "material": "#forge:ingots/desh",
   "species": "antcolonies:desh",
   "tier": "advanced",
   "catalysts": [
@@ -8,16 +8,16 @@
       "count": 1
     }
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "stellaris"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "ad_astra"
         }
       ]

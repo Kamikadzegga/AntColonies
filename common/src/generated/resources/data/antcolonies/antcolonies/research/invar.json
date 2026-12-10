@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/invar",
+  "material": "#forge:ingots/invar",
   "species": "antcolonies:invar",
   "tier": "advanced",
   "catalysts": [
@@ -11,24 +11,24 @@
   "requires": [
     "antcolonies:nickel"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "thermal"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "railcraft"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "modern_industrialization"
         }
       ]

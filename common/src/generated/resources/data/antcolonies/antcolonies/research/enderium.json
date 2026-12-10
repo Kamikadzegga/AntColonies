@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/enderium",
+  "material": "#forge:ingots/enderium",
   "species": "antcolonies:enderium",
   "tier": "advanced",
   "catalysts": [
@@ -11,9 +11,9 @@
   "requires": [
     "antcolonies:platinum"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "alltheores"
     }
   ]

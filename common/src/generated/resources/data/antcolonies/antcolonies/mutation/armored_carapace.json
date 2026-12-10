@@ -5,7 +5,7 @@
   },
   "random_weight": 5,
   "catalyst": {
-    "ingredient": "minecraft:armadillo_scute",
+    "ingredient": "minecraft:scute",
     "count": 4
   }
 }

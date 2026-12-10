@@ -68,7 +68,6 @@ public class StorageWindow implements Container {
         return storage.getMaxStackSize();
     }
 
-    @Override
     public int getMaxStackSize(ItemStack stack) {
         return storage.slotLimit(stack);
     }

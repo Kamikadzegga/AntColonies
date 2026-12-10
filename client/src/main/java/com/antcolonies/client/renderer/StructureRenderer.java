@@ -1,18 +1,15 @@
 package com.antcolonies.client.renderer;
 
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import com.antcolonies.client.ClientHooks;
 import com.antcolonies.client.nest.NestVisuals;
 import com.antcolonies.client.terrarium.HuntVisuals;
 import com.antcolonies.client.terrarium.SiteVisuals;
-import com.antcolonies.colony.species.Climate;
 import com.antcolonies.content.block.ColonyEntityBlock;
 import com.antcolonies.content.block.ColonyPartBlock;
+import com.antcolonies.content.block.ColonySoil;
 import com.antcolonies.content.block.ExpeditionSiteBlock;
 import com.antcolonies.content.blockentity.StructureBlockEntity;
 import com.antcolonies.content.blockentity.TerrariumBlockEntity;
@@ -27,35 +24,34 @@ import com.antcolonies.colony.species.Caste;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
 /** Draws a colony chamber: its soil or upright nest, the ants at work on it, and the Storage's heap of the items it holds. */
-public class StructureRenderer implements BlockEntityRenderer<StructureBlockEntity, StructureRenderer.State> {
+public class StructureRenderer implements BlockEntityRenderer<StructureBlockEntity> {
     private static final float LENGTH = 3.2F / 16;
     /** Height of every chamber's floor inside its glass, in pixels: the colony's one ground height (DataGen.FLOOR). */
     public static final float FLOOR = FlatGround.GROUND;
+    /** The soil and tunnels of a chamber on the ground. */
+    private static final RenderType SOLID = RenderTypes.entityCutout(FlatGround.TEXTURE);
+    /** The game's own reach for block entity drawing, in blocks. */
+    private static final int VIEW_DISTANCE = 64;
     private final AntDrawer drawer;
     private final AntPose pose = new AntPose();
-    private final ItemModelResolver items;
     private final EntityRenderDispatcher entities;
     /** Pixels between a mob's side and the hunter facing it, and how far a lunge closes that. */
     private static final float HUNTER_REACH = 1.9F;
@@ -68,13 +64,15 @@ public class StructureRenderer implements BlockEntityRenderer<StructureBlockEnti
     /**
      * The mob the hunters fight (HuntVisuals).
      *
-     * @param mob       its drawing state, or null when the game cannot make that mob
+     * @param mob       its stand-in, posed for this frame, or null when the game cannot make that mob
+     * @param type      its kind, left out of later bouts if drawing it fails
      * @param scale     how large it is drawn
      * @param halfWidth how far from the middle its hunters stand off, in pixels
      * @param into      ticks into its bout
      * @param facing    the side it faces, in radians round its spot
+     * @param partialTicks how far into its tick it is drawn
      */
-    record Prey(@Nullable EntityRenderState mob, float scale, float halfWidth, float into, float facing) {}
+    record Prey(@Nullable Entity mob, @Nullable EntityType<?> type, float scale, float halfWidth, float into, float facing, float partialTicks) {}
 
     public static class State extends BlockEntityRenderState {
         StructureKind kind = StructureKind.STORAGE;
@@ -91,48 +89,91 @@ public class StructureRenderer implements BlockEntityRenderer<StructureBlockEnti
         /** The site's working ants (ClientHooks ticks them), and how far this frame is into the tick. */
         @Nullable SiteVisuals site;
         float partialTicks;
-        final List<ItemStackRenderState> heap = new ArrayList<>();
-        final List<Integer> heapCounts = new ArrayList<>();
+        /** A near Storage's heap items and their totals (made only for a Storage: a state is new every frame). */
+        List<ItemStackRenderState> heap = List.of();
+        List<Integer> heapCounts = List.of();
         /** In a stack: drawn as an upright nest, from {@link #nest}. */
         boolean upright;
-        final NestRenderer.State nest = new NestRenderer.State();
-        /** On the ground: the colony's soil under the chamber, run on into the blocks it joins (FlatGround). */
-        final FlatGround.Shape shape = new FlatGround.Shape();
+        private NestRenderer.@Nullable State nest;
         final boolean[] facing = new boolean[4];
-        int soil = FlatGround.soilColor(Climate.TEMPERATE);
-        int top = FlatGround.topColor(Climate.TEMPERATE);
+        int soil = FlatGround.soilColor(ColonySoil.EARTH);
+        int top = FlatGround.topColor(ColonySoil.EARTH);
         /** Ants walking the tunnels behind the glass: the chamber belongs to a colony with ants. */
         boolean wallAnts;
         AntLook wallLook = AntLook.UNKNOWN;
         /** The mob its hunters stand round. */
         @Nullable Prey prey;
+        /** On the ground: the block's soil, tunnels and trails and its shape, made once and kept until they change. */
+        @Nullable FlatGroundCache ground;
+        /** Far from the player: its trails are drawn with fewer bends. */
+        boolean trailsFar;
+
+        // A state is made new every frame: the upright nest's half is made only for a stacked block.
+        NestRenderer.State nest() {
+            if (nest == null) {
+                nest = new NestRenderer.State();
+            }
+            return nest;
+        }
     }
+
+    /** Each chamber's kept ground, for as long as its block entity is around. */
+    private final KeptPerBlock<FlatGroundCache> grounds = new KeptPerBlock<>();
 
     /** A stacked Storage's shelves hold this many kinds of item. */
     private static final int SHELF_ITEMS = 6;
 
+    /** A Storage's heap items as drawn, from one synced heap and for so many spots. */
+    private static final class Heap {
+        List<ItemStack> source = List.of();
+        int spots = -1;
+        final List<ItemStackRenderState> items = new ArrayList<>();
+    }
+
+    /** Each Storage's heap items, kept until a sync brings a new heap; gone with the block entity, or with this renderer on a reload. */
+    private final KeptPerBlock<Heap> heaps = new KeptPerBlock<>();
+
+    /** The items a Storage's heap is drawn with: made again only when the synced heap or the number of spots changes. */
+    private List<ItemStackRenderState> heapItems(StructureBlockEntity structure, int spots) {
+        List<ItemStack> heap = structure.storageHeap();
+        Heap kept = heaps.get(structure, Heap::new);
+        if (kept.source != heap || kept.spots != spots) {
+            kept.source = heap;
+            kept.spots = spots;
+            kept.items.clear();
+            int seed = (int) structure.getBlockPos().asLong();
+            for (int i = 0; i < Math.min(spots, heap.size()); i++) {
+                ItemStackRenderState item = new ItemStackRenderState();
+                item.update(heap.get(i), structure.getLevel(), seed + i);
+                kept.items.add(item);
+            }
+        }
+        return kept.items;
+    }
+
     public StructureRenderer(BlockEntityRendererProvider.Context context) {
-        this.drawer = new AntDrawer(context.entityModelSet());
-        this.items = context.itemModelResolver();
-        this.entities = context.entityRenderer();
+        this.drawer = new AntDrawer(context.getModelSet());
+        this.entities = context.getEntityRenderer();
     }
 
-    @Override
-    public State createRenderState() {
-        return new State();
-    }
+    private final State state = new State();
 
     @Override
-    public void extractRenderState(StructureBlockEntity structure, State state, float partialTicks, Vec3 camera,
-                                   ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
-        BlockEntityRenderer.super.extractRenderState(structure, state, partialTicks, camera, breakProgress);
+    public void render(StructureBlockEntity structure, float partialTicks, PoseStack poseStack, MultiBufferSource buffers, int light, int overlay) {
+        extractRenderState(structure, state, partialTicks, BlockEntityRenderState.camera(), light);
+        submit(state, poseStack, buffers);
+    }
+
+    public void extractRenderState(StructureBlockEntity structure, State state, float partialTicks, Vec3 camera, int light) {
+        BlockEntityRenderState.extractBase(structure, state, light);
         state.upright = ColonyPartBlock.upright(structure.getBlockState());
         if (state.upright) {
-            extractNest(structure, state.nest, partialTicks, camera);
+            extractNest(structure, state.nest(), partialTicks, camera);
             return;
         }
         state.kind = structure.kind();
-        state.time = structure.getLevel() == null ? 0 : ClientHooks.animationTime(structure.getLevel().getGameTime(), partialTicks);
+        state.time = structure.getLevel() == null ? 0
+                : ClientHooks.animationTime(structure.getLevel().getGameTime(), partialTicks);
         state.seed = structure.getBlockPos().asLong();
         state.turn = (structure.getBlockState().getValue(ColonyEntityBlock.FACING).toYRot() + 180) % 360;
         state.site = structure.clientVisuals instanceof SiteVisuals site ? site : null;
@@ -142,16 +183,20 @@ public class StructureRenderer implements BlockEntityRenderer<StructureBlockEnti
         state.ants = 0;
         state.soldiers = 0;
         state.prey = null;
-        // The ground: the colony's soil in its climate's colours (the Formicarium's), its shape from the blocks around.
-        if (structure.getLevel() != null) {
-            FlatGround.extract(state.shape, structure.getLevel(), structure.getBlockPos(), structure.getBlockState());
-        }
         FlatGround.facing(state.facing, (camera.x - structure.getBlockPos().getX()) * 16, (camera.z - structure.getBlockPos().getZ()) * 16);
         var colony = structure.clientLinked() ? ClientHooks.colonyOf(structure) : null;
         AntSpecies colonySpecies = colony == null ? null : ClientSpecies.get(colony.species());
-        Climate climate = colonySpecies == null ? Climate.TEMPERATE : colonySpecies.climate();
-        state.soil = FlatGround.soilColor(climate);
-        state.top = FlatGround.topColor(climate);
+        ColonySoil soil = ColonySoil.of(colonySpecies);
+        state.soil = FlatGround.soilColor(soil);
+        state.top = FlatGround.topColor(soil);
+        // The ground: the colony's soil by its species (the Formicarium's), its shape from the blocks around.
+        state.ground = null;
+        if (structure.getLevel() != null) {
+            FlatGroundCache ground = grounds.get(structure, FlatGroundCache::new);
+            ground.chamber(structure.getLevel(), structure.getBlockPos(), structure.getBlockState(), state.soil, state.top);
+            state.ground = ground;
+            state.trailsFar = ground.far(structure.getBlockPos(), playerCamera());
+        }
         state.wallAnts = state.near && colony != null && colony.adults() > 0 && AntConfig.client(AntConfig.STRUCTURE_ANTS);
         state.wallLook = colonySpecies == null ? AntLook.UNKNOWN : colonySpecies.look();
         // The working ants are 3D models, so only up close and with 3D ants on: many busy chambers cost a lot of models.
@@ -160,7 +205,7 @@ public class StructureRenderer implements BlockEntityRenderer<StructureBlockEnti
                 && Vec3.atCenterOf(structure.getBlockPos()).distanceToSqr(camera) < detail * detail;
         if (detailed && structure.kind().job().any() && structure.clientLinked() && structure.assigned() > 0
                 && AntConfig.client(AntConfig.STRUCTURE_ANTS)) {
-            int shown = (int) Math.min(6, 1 + Math.floor(Math.log(structure.assigned()) / Math.log(2.5)));
+            int shown = SiteVisuals.shown(structure.assigned());
             // Hunters stand round a mob they hunt, lunging at it in turn; everyone else goes about its site's work (SiteVisuals).
             if (structure.kind() == StructureKind.HUNTING_GROUND) {
                 state.soldiers = Math.max(2, shown / 2 * 2);
@@ -186,26 +231,17 @@ public class StructureRenderer implements BlockEntityRenderer<StructureBlockEnti
                     : state.kind == StructureKind.HARVESTING_SITE ? 0xFF5DAA3C
                     : state.look.crystal().map(c -> 0xFF000000 | c).orElse(0xFFD9B26A);
         }
-        state.heap.clear();
-        state.heapCounts.clear();
+        state.heap = List.of();
+        state.heapCounts = List.of();
         if (structure.kind() == StructureKind.STORAGE && state.near) {
-            Map<Item, Integer> totals = new HashMap<>();
-            Map<Item, ItemStack> samples = new HashMap<>();
-            for (int slot = 0; slot < structure.getContainerSize(); slot++) {
-                ItemStack stack = structure.getItem(slot);
-                if (!stack.isEmpty()) {
-                    totals.merge(stack.getItem(), stack.getCount(), Integer::sum);
-                    samples.putIfAbsent(stack.getItem(), stack);
-                }
-            }
-            List<Map.Entry<Item, Integer>> sorted = new ArrayList<>(totals.entrySet());
-            sorted.sort(Map.Entry.<Item, Integer>comparingByValue(Comparator.reverseOrder()));
-            int seed = (int) state.seed;
-            for (int i = 0; i < Math.min(5, sorted.size()); i++) {
-                ItemStackRenderState item = new ItemStackRenderState();
-                items.updateForTopItem(item, samples.get(sorted.get(i).getKey()), ItemDisplayContext.FIXED, structure.getLevel(), null, seed + i);
-                state.heap.add(item);
-                state.heapCounts.add(sorted.get(i).getValue());
+            state.heap = new ArrayList<>();
+            state.heapCounts = new ArrayList<>();
+            // The server sends the kinds it holds most of, biggest first, each with its total.
+            List<ItemStack> heap = structure.storageHeap();
+            List<ItemStackRenderState> kept = heapItems(structure, HEAP_SPOTS.length);
+            for (int i = 0; i < kept.size(); i++) {
+                state.heap.add(kept.get(i));
+                state.heapCounts.add(heap.get(i).getCount());
             }
         }
     }
@@ -217,37 +253,47 @@ public class StructureRenderer implements BlockEntityRenderer<StructureBlockEnti
         long bout = (long) (clock / HuntVisuals.BOUT);
         float into = clock % HuntVisuals.BOUT;
         float facing = HuntVisuals.facing(state.time, state.soldiers);
-        Entity mob = HuntVisuals.standIn(structure.getLevel(), HuntVisuals.target(species, state.seed * 31 + bout));
+        Entity mob = HuntVisuals.prey(structure.getLevel(), species, state.seed * 31 + bout);
         if (mob == null) {
-            state.prey = new Prey(null, 0, 1, into, facing);
+            state.prey = new Prey(null, null, 0, 1, into, facing, 0);
             return;
         }
+        // The stand-in is shared by every site that fights its kind: it is set up here and drawn right after.
         mob.setPos(Vec3.atCenterOf(structure.getBlockPos()));
-        EntityRenderState drawn = entities.extractEntity(mob, partialTicks);
-        drawn.lightCoords = state.lightCoords;
-        drawn.ageInTicks = state.time;
-        drawn.shadowPieces.clear();
-        drawn.nameTag = null;
-        drawn.displayFireAnimation = false;
-        if (drawn instanceof LivingEntityRenderState living) {
-            living.bodyRot = 0;
-            living.yRot = 0;
-            living.xRot = 0;
-            living.deathTime = Math.max(0, into - (HuntVisuals.BOUT - HuntVisuals.FALL));
+        int ticks = Mth.floor(state.time);
+        float partial = state.time - ticks;
+        mob.tickCount = ticks;
+        mob.setYRot(0);
+        mob.yRotO = 0;
+        mob.setXRot(0);
+        mob.xRotO = 0;
+        if (mob instanceof LivingEntity living) {
+            living.yBodyRot = 0;
+            living.yBodyRotO = 0;
+            living.yHeadRot = 0;
+            living.yHeadRotO = 0;
+            // The renderer adds the partial tick to whole death ticks.
+            float death = Math.max(0, into - (HuntVisuals.BOUT - HuntVisuals.FALL));
+            living.deathTime = death > 0 ? Math.max(1, Mth.floor(death)) : 0;
             boolean bitten = false;
             for (int hunter = 0; hunter < state.soldiers; hunter++) {
                 bitten |= HuntVisuals.lunge(state.time, into, hunter, state.soldiers) > BITE;
             }
-            living.hasRedOverlay = bitten || living.deathTime > 0;
+            living.hurtTime = bitten ? 1 : 0;
         }
-        float scale = HuntVisuals.scale(mob);
-        state.prey = new Prey(drawn, scale, mob.getBbWidth() * scale * 8 * BODY_ROOM, into, facing);
+        HuntVisuals.Extent extent = HuntVisuals.extent(entities, mob.getType(), mob, partial);
+        // A model that fails to pose is caught here, before anything of it is drawn.
+        if (!HuntVisuals.poses(entities, mob.getType(), mob, partial)) {
+            state.prey = new Prey(null, null, 0, 1, into, facing, 0);
+            return;
+        }
+        float scale = HuntVisuals.scale(mob, extent);
+        state.prey = new Prey(mob, mob.getType(), scale, HuntVisuals.width(mob) * scale * 8 * BODY_ROOM, into, facing, partial);
     }
 
-    @Override
-    public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+    public void submit(State state, PoseStack poseStack, MultiBufferSource collector) {
         if (state.upright) {
-            NestRenderer.submit(state.nest, poseStack, collector);
+            NestRenderer.submit(state.nest(), poseStack, collector);
             return;
         }
         drawGround(state, poseStack, collector);
@@ -299,12 +345,12 @@ public class StructureRenderer implements BlockEntityRenderer<StructureBlockEnti
                 float pt = state.partialTicks;
                 x = Mth.lerp(pt, ant.prevX, ant.x);
                 z = Mth.lerp(pt, ant.prevZ, ant.z);
-                yaw = Mth.rotLerpRad(pt, ant.prevYaw, ant.yaw);
+                yaw = Geometry.rotLerpRad(pt, ant.prevYaw, ant.yaw);
                 pose.seed = ant.seed;
-                if (ant.moving) {
-                    pose.walkPhase = Mth.lerp(pt, ant.prevPhase, ant.phase);
-                    pose.walkAmount = 1;
-                } else {
+                // The legs ease into and out of the walk; a stopped ant goes about its work.
+                pose.walkPhase = Mth.lerp(pt, ant.prevPhase, ant.phase);
+                pose.walkAmount = Mth.lerp(pt, ant.prevWalk, ant.walk);
+                if (!ant.moving) {
                     workPose(ant, pose, state.time);
                 }
                 carry = ant.loaded ? state.carry : 0;
@@ -325,7 +371,17 @@ public class StructureRenderer implements BlockEntityRenderer<StructureBlockEnti
             poseStack.translate(HuntVisuals.SPOT / 16, top / 16, HuntVisuals.SPOT / 16);
             poseStack.mulPose(Axis.YP.rotation(Mth.HALF_PI - prey.facing()));
             poseStack.scale(size, size, size);
-            entities.submit(prey.mob(), camera, 0, 0, 0, poseStack, collector);
+            // A stack of its own, so a renderer that fails halfway leaves ours in order.
+            PoseStack own = new PoseStack();
+            own.last().pose().set(poseStack.last().pose());
+            own.last().normal().set(poseStack.last().normal());
+            try {
+                entities.getRenderer(prey.mob()).render(prey.mob(), 0, prey.partialTicks(), own, collector, state.lightCoords);
+            } catch (RuntimeException e) {
+                if (prey.type() != null) {
+                    HuntVisuals.undrawable(prey.type(), e);
+                }
+            }
             poseStack.popPose();
         }
         poseStack.popPose();
@@ -358,88 +414,77 @@ public class StructureRenderer implements BlockEntityRenderer<StructureBlockEnti
         }
     }
 
-    private static void drawGround(State state, PoseStack poseStack, SubmitNodeCollector collector) {
-        FlatGround.Shape shape = state.shape;
-        @SuppressWarnings("unchecked")
-        List<float[][]>[] paths = new List[4];
-        @SuppressWarnings("unchecked")
-        List<float[]>[] hollows = new List[4];
-        for (int side = 0; side < 4; side++) {
-            hollows[side] = new ArrayList<>();
-            paths[side] = shape.outer(side) && state.facing[side] ? FlatGround.chamberPaths(shape, side, hollows[side]) : List.of();
+    private static void drawGround(State state, PoseStack poseStack, MultiBufferSource collector) {
+        FlatGroundCache ground = state.ground;
+        if (ground == null) {
+            return;
         }
+        long seed = ground.shape().seed;
         int light = state.lightCoords;
-        collector.submitCustomGeometry(poseStack, FlatGround.SOLID, (pose, buffer) -> {
-            Geometry g = new Geometry(pose, buffer, FlatGround.TEX, light);
-            FlatGround.soil(g, shape, state.soil, state.top, state.facing);
-            int dark = Geometry.shade(state.soil, 0.42F);
-            for (int side = 0; side < 4; side++) {
-                if (!paths[side].isEmpty() || !hollows[side].isEmpty()) {
-                    FlatGround.tunnels(g, side, shape, paths[side], hollows[side], dark);
-                }
-            }
-            FlatGround.trails(g, shape, FlatGround.trailColor(state.soil, state.top));
-        });
+        // The soil, the tunnels behind the outer glasses facing the camera and the trails, as FlatGroundCache keeps them.
+        Geometry g = Geometry.drawing(poseStack.last(), collector.getBuffer(SOLID), FlatGround.TEX, light);
+        ground.drawSoil(g, state.facing);
+        ground.drawTunnels(g, state.facing);
+        ground.drawTrails(g, state.trailsFar);
         if (state.wallAnts) {
-            collector.submitCustomGeometry(poseStack, TerrariumRenderer.SIDE, (pose, buffer) -> {
-                Geometry g = new Geometry(pose, buffer, FlatGround.TEX, light);
-                for (int side = 0; side < 4; side++) {
-                    FlatGround.walkers(g, side, paths[side], state.wallLook, state.time, shape.seed, 0xFFD9B26A);
-                }
-            });
+            Geometry walls = Geometry.drawing(poseStack.last(), collector.getBuffer(TerrariumRenderer.SIDE), FlatGround.TEX, light);
+            for (int side = 0; side < 4; side++) {
+                FlatGround.walkers(walls, side, ground.paths(side, state.facing), state.wallLook, state.time, seed, 0xFFD9B26A);
+            }
         }
     }
 
     private void extractNest(StructureBlockEntity structure, NestRenderer.State nest, float partialTicks, Vec3 camera) {
         var block = structure.getBlockState();
-        NestRenderer.extract(nest, structure.getBlockPos(), structure.getLevel(), block.getValue(ColonyEntityBlock.FACING), camera,
-                partialTicks, AntConfig.client(AntConfig.VISUAL_DISTANCE));
+        NestRenderer.extract(nest, structure.getBlockPos(), structure.getLevel(),
+                block.getValue(ColonyEntityBlock.FACING), camera, partialTicks,
+                AntConfig.client(AntConfig.VISUAL_DISTANCE));
         nest.visuals = structure.clientVisuals instanceof NestVisuals visuals ? visuals : null;
         nest.layout = nest.visuals == null ? null : nest.visuals.layout;
         var colony = ClientHooks.colonyOf(structure);
         AntSpecies species = colony == null ? null : ClientSpecies.get(colony.species());
         AntSpecies former = colony == null ? null : ClientSpecies.get(colony.formerSpecies());
-        nest.climate = species == null ? Climate.TEMPERATE : species.climate();
+        nest.soil = ColonySoil.of(species);
         nest.look = species == null ? AntLook.UNKNOWN : species.look();
         nest.former = former == null ? nest.look : former.look();
         nest.queen = false;
         nest.stage = 1;
         nest.linked = structure.clientLinked();
-        nest.lit = block.hasProperty(ExpeditionSiteBlock.ACTIVE) && block.getValue(ExpeditionSiteBlock.ACTIVE);
+        nest.lit = block.hasProperty(ExpeditionSiteBlock.ACTIVE)
+                && block.getValue(ExpeditionSiteBlock.ACTIVE);
         nest.shown = nest.linked && structure.kind().job().any() && structure.assigned() > 0
                 ? (int) Math.min(6, 1 + Math.floor(Math.log(structure.assigned()) / Math.log(2.5))) : 0;
         nest.items.clear();
         if (structure.kind() == StructureKind.STORAGE && nest.near && nest.front) {
-            Map<Item, Integer> totals = new HashMap<>();
-            Map<Item, ItemStack> samples = new HashMap<>();
-            for (int slot = 0; slot < structure.getContainerSize(); slot++) {
-                ItemStack stack = structure.getItem(slot);
-                if (!stack.isEmpty()) {
-                    totals.merge(stack.getItem(), stack.getCount(), Integer::sum);
-                    samples.putIfAbsent(stack.getItem(), stack);
-                }
-            }
-            List<Map.Entry<Item, Integer>> sorted = new ArrayList<>(totals.entrySet());
-            sorted.sort(Map.Entry.<Item, Integer>comparingByValue(Comparator.reverseOrder()));
-            int seed = (int) structure.getBlockPos().asLong();
-            for (int i = 0; i < Math.min(SHELF_ITEMS, sorted.size()); i++) {
-                ItemStackRenderState item = new ItemStackRenderState();
-                items.updateForTopItem(item, samples.get(sorted.get(i).getKey()), ItemDisplayContext.FIXED, structure.getLevel(), null, seed + i);
-                nest.items.add(item);
+            // The same synced heap as a flat Storage's: the kinds it holds most of.
+            nest.items.addAll(heapItems(structure, SHELF_ITEMS));
+        }
+    }
+
+    /** Where the heap's piles lie on the Storage's floor, in pixels: the biggest in the middle. */
+    private static final float[][] HEAP_SPOTS = {{8, 8}, {5, 5}, {11, 5}, {5, 11}, {11, 11}};
+    private static final int HEAP_LAYERS = 4;
+    /** Each pile's layers turned their own way, and laid flat (made once; PoseStack.mulPose only reads them). */
+    private static final Quaternionf[][] HEAP_TURNS = new Quaternionf[HEAP_SPOTS.length][HEAP_LAYERS];
+    private static final Quaternionf LAID_FLAT = Axis.XP.rotationDegrees(90);
+
+    static {
+        for (int i = 0; i < HEAP_SPOTS.length; i++) {
+            for (int layer = 0; layer < HEAP_LAYERS; layer++) {
+                HEAP_TURNS[i][layer] = Axis.YP.rotationDegrees((i * 67 + layer * 41) % 360);
             }
         }
     }
 
-    private static void drawHeap(State state, PoseStack poseStack, SubmitNodeCollector collector) {
-        float[][] spots = {{8, 8}, {5, 5}, {11, 5}, {5, 11}, {11, 11}};
-        for (int i = 0; i < state.heap.size(); i++) {
+    private static void drawHeap(State state, PoseStack poseStack, MultiBufferSource collector) {
+        for (int i = 0; i < Math.min(HEAP_SPOTS.length, state.heap.size()); i++) {
             ItemStackRenderState item = state.heap.get(i);
-            int layers = Math.min(4, 1 + state.heapCounts.get(i) / 48);
+            int layers = Math.min(HEAP_LAYERS, 1 + state.heapCounts.get(i) / 48);
             for (int layer = 0; layer < layers; layer++) {
                 poseStack.pushPose();
-                poseStack.translate(spots[i][0] / 16, (FLOOR + 1.1F + layer * 0.5F + (i == 0 ? 0.4F : 0)) / 16, spots[i][1] / 16);
-                poseStack.mulPose(Axis.YP.rotationDegrees((i * 67 + layer * 41) % 360));
-                poseStack.mulPose(Axis.XP.rotationDegrees(90));
+                poseStack.translate(HEAP_SPOTS[i][0] / 16, (FLOOR + 1.1F + layer * 0.5F + (i == 0 ? 0.4F : 0)) / 16, HEAP_SPOTS[i][1] / 16);
+                poseStack.mulPose(HEAP_TURNS[i][layer]);
+                poseStack.mulPose(LAID_FLAT);
                 // About 4 px across: a load the ants could carry in, not a block-sized item.
                 poseStack.scale(0.24F, 0.24F, 0.24F);
                 item.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
@@ -450,6 +495,17 @@ public class StructureRenderer implements BlockEntityRenderer<StructureBlockEnti
 
     @Override
     public int getViewDistance() {
-        return 64;
+        return viewDistance();
+    }
+
+    /** Where the player's own camera is (a shadow pass draws from elsewhere, and should pick the same detail). */
+    static Vec3 playerCamera() {
+        return Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+    }
+
+    /** How far the colony blocks are drawn: the game's 64 blocks, or as far as the ants' own distances are set beyond that. */
+    public static int viewDistance() {
+        double ants = Math.max(AntConfig.client(AntConfig.VISUAL_DISTANCE), AntConfig.client(AntConfig.ANT_DETAIL_DISTANCE));
+        return Math.max(VIEW_DISTANCE, Mth.ceil(ants));
     }
 }

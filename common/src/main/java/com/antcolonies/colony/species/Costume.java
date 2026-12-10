@@ -21,7 +21,8 @@ public enum Costume implements StringRepresentable {
     FISHER("fisher"),
     CARPENTER("carpenter"),
     LEAFCUTTER("leafcutter"),
-    WEAVER("weaver");
+    WEAVER("weaver"),
+    DYE("dye");
 
     public static final Codec<Costume> CODEC = StringRepresentable.fromEnum(Costume::values);
 

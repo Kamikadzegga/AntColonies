@@ -6,16 +6,16 @@
   "guaranteed_after": 24,
   "min_stage": 2,
   "min_population": 300,
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "mekanismgenerators"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "createaddition"
         }
       ]

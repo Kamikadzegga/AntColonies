@@ -2,7 +2,6 @@ package com.antcolonies.content.block;
 
 import com.antcolonies.colony.model.StructureKind;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -54,11 +53,5 @@ public class ExpeditionSiteBlock extends StructureBlock {
         double z = pos.getZ() + 0.5 + front.getStepZ() * 0.3 + front.getStepX() * across;
         level.addParticle(nether ? ParticleTypes.PORTAL : ParticleTypes.REVERSE_PORTAL, x, pos.getY() + 0.35 + random.nextDouble() * 0.4, z,
                 -front.getStepX() * 0.15, 0.02, -front.getStepZ() * 0.15);
-    }
-
-    // 26.1.2: every block still names its codec.
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return simpleCodec(properties -> new ExpeditionSiteBlock(structureKind(), properties));
     }
 }

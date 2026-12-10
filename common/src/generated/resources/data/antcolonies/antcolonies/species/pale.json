@@ -9,6 +9,7 @@
   },
   "climate": "temperate",
   "spawn_biomes": "antcolonies:spawns/pale",
+  "soil": "pale",
   "diet": {
     "consumption": 1.0
   },
@@ -16,34 +17,34 @@
     "rate": 0.85,
     "outputs": [
       {
-        "item": "minecraft:pale_oak_log",
+        "item": "minecraft:dark_oak_log",
         "weight": 22
       },
       {
-        "item": "minecraft:pale_moss_block",
+        "item": "minecraft:moss_block",
         "weight": 14
       },
       {
-        "item": "minecraft:pale_hanging_moss",
+        "item": "minecraft:hanging_roots",
         "weight": 10
       },
       {
         "item": "minecraft:stick",
-        "weight": 10
+        "weight": 3.333
       },
       {
-        "item": "minecraft:pale_oak_sapling",
+        "item": "minecraft:dark_oak_sapling",
         "weight": 5
       },
       {
-        "item": "minecraft:resin_clump",
-        "weight": 6,
+        "item": "minecraft:honeycomb",
+        "weight": 12,
         "min_stage": 2,
         "special": true
       },
       {
-        "item": "minecraft:open_eyeblossom",
-        "weight": 3,
+        "item": "minecraft:wither_rose",
+        "weight": 6,
         "min_stage": 3,
         "special": true
       }
@@ -59,7 +60,7 @@
         "count": 1
       },
       {
-        "ingredient": "minecraft:pale_moss_block",
+        "ingredient": "minecraft:moss_block",
         "count": 4
       }
     ],
@@ -69,5 +70,5 @@
     "eggs": 0.95,
     "growth": 1.0
   },
-  "signature_item": "minecraft:resin_clump"
+  "signature_item": "minecraft:honeycomb"
 }

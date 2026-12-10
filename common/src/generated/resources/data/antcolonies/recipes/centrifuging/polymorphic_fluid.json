@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:polymorphic_fluid_droplet"
+  },
+  "result": {
+    "id": "justdirethings:polymorphic_fluid_source",
+    "amount": 50
+  },
+  "energy": 1600,
+  "time": 100,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "justdirethings"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "justdirethings:polymorphic_fluid_source"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:polymorphic_fluid_droplet"
+    }
+  ]
+}

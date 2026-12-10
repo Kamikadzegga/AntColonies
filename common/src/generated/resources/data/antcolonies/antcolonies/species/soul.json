@@ -11,6 +11,7 @@
     "size": 1.05
   },
   "climate": "nether",
+  "soil": "dark",
   "diet": {
     "consumption": 1.8,
     "special_food": "nether",
@@ -21,11 +22,11 @@
     "outputs": [
       {
         "item": "minecraft:soul_sand",
-        "weight": 22
+        "weight": 7.333
       },
       {
         "item": "minecraft:soul_soil",
-        "weight": 16
+        "weight": 5.333
       },
       {
         "item": "minecraft:bone",
@@ -33,11 +34,11 @@
       },
       {
         "item": "minecraft:basalt",
-        "weight": 10
+        "weight": 3.333
       },
       {
         "item": "minecraft:blackstone",
-        "weight": 10
+        "weight": 3.333
       },
       {
         "item": "minecraft:quartz",
@@ -45,13 +46,13 @@
       },
       {
         "item": "minecraft:ghast_tear",
-        "weight": 0.05,
+        "weight": 0.25,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:gilded_blackstone",
-        "weight": 0.05,
+        "weight": 0.25,
         "min_stage": 4,
         "special": true
       }

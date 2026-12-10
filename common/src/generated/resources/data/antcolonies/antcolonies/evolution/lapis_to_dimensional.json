@@ -7,9 +7,9 @@
   "min_stage": 2,
   "min_population": 400,
   "lab_amount": 8,
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "rftoolsbase"
     },
     {

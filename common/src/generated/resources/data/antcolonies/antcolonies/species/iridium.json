@@ -20,20 +20,20 @@
     "rate": 0.008,
     "outputs": [
       {
-        "tag": "c:nuggets/iridium",
+        "tag": "forge:nuggets/iridium",
         "weight": 40
       },
       {
-        "tag": "c:raw_materials/iridium",
+        "tag": "forge:raw_materials/iridium",
         "weight": 3
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
-        "tag": "c:ingots/iridium",
-        "weight": 2,
+        "tag": "forge:ingots/iridium",
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }
@@ -59,9 +59,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "alltheores"
     }
   ]

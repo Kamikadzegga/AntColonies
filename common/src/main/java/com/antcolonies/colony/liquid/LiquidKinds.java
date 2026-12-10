@@ -12,11 +12,10 @@ import com.antcolonies.content.item.DropletItem;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.minecraftforge.registries.RegisterEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -27,7 +26,7 @@ public final class LiquidKinds {
     private static final Map<String, LiquidKind> OFFERED = new LinkedHashMap<>();
     /** The kinds that exist in this game, by name; filled when items are registered. */
     private static final Map<String, LiquidKind> AVAILABLE = new LinkedHashMap<>();
-    private static final Map<Identifier, LiquidKind> BY_FLUID = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, LiquidKind> BY_FLUID = new LinkedHashMap<>();
     private static boolean closed;
 
     public static final LiquidKind WATER = LiquidKind.of("water", "minecraft", "minecraft:water");
@@ -65,7 +64,7 @@ public final class LiquidKinds {
     }
 
     /** The kind (offered, available or not) whose species this is, e.g. to say which mod a missing species needs. */
-    public static synchronized @Nullable LiquidKind bySpecies(@Nullable Identifier species) {
+    public static synchronized @Nullable LiquidKind bySpecies(@Nullable ResourceLocation species) {
         if (species == null || !species.getNamespace().equals(AntColonies.MODID)) {
             return null;
         }
@@ -113,8 +112,7 @@ public final class LiquidKinds {
         }
         event.register(Registries.ITEM, helper -> {
             for (LiquidKind kind : available()) {
-                ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, kind.dropletId());
-                helper.register(kind.dropletId(), new DropletItem(kind, new Item.Properties().setId(key)));
+                helper.register(kind.dropletId(), new DropletItem(kind, new Item.Properties()));
             }
         });
     }

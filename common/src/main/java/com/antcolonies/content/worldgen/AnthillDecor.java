@@ -3,9 +3,10 @@ package com.antcolonies.content.worldgen;
 import com.antcolonies.core.registry.ModDecor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CaveVines;
@@ -332,13 +333,18 @@ final class AnthillDecor {
                 continue;
             }
             BlockPos pos = center.offset(cx, cy, cz);
-            return layout.shell(cx, cy, cz) && chunkBB.isInside(pos) && solid(level.getBlockState(pos)) ? pos : null;
+            return layout.shell(cx, cy, cz) && chunkBB.isInside(pos) && rebuildable(level.getBlockState(pos)) ? pos : null;
         }
         return null;
     }
 
     private static boolean solid(BlockState state) {
-        return !AnthillPiece.free(state) && !state.hasBlockEntity() && state.getFluidState().isEmpty() && state.isSolidRender();
+        return !AnthillPiece.free(state) && !state.hasBlockEntity() && state.getFluidState().isEmpty() && state.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    }
+
+    /** A wall or ceiling block decoration may take the place of: not bedrock nor a block world generation must leave alone. */
+    private static boolean rebuildable(BlockState state) {
+        return solid(state) && !AnthillPiece.kept(state);
     }
 
     /** Small things strewn on the floor: what grows or gathers in this look's ground. */
@@ -394,7 +400,7 @@ final class AnthillDecor {
             return;
         }
         BlockPos pos = center.offset(x, top + 1, z);
-        if (chunkBB.isInside(pos) && solid(level.getBlockState(pos))) {
+        if (chunkBB.isInside(pos) && rebuildable(level.getBlockState(pos))) {
             level.setBlock(pos, state, Block.UPDATE_CLIENTS);
         }
     }
@@ -432,7 +438,7 @@ final class AnthillDecor {
             double dy = tunnel.y1() - tunnel.y0();
             double dz = tunnel.z1() - tunnel.z0();
             double length = dx * dx + dy * dy + dz * dz;
-            double t = length == 0 ? 0 : Math.clamp(((x - tunnel.x0()) * dx + (y - tunnel.y0()) * dy + (z - tunnel.z0()) * dz) / length, 0, 1);
+            double t = length == 0 ? 0 : Mth.clamp(((x - tunnel.x0()) * dx + (y - tunnel.y0()) * dy + (z - tunnel.z0()) * dz) / length, 0, 1);
             double px = tunnel.x0() + dx * t - x;
             double py = tunnel.y0() + dy * t - y;
             double pz = tunnel.z0() + dz * t - z;

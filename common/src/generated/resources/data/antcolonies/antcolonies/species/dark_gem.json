@@ -9,6 +9,7 @@
     "crystal": "#4A4A6A"
   },
   "climate": "underground",
+  "soil": "dark",
   "diet": {
     "consumption": 1.4,
     "special_food": "crystal",
@@ -31,7 +32,7 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 12
+        "weight": 4
       }
     ]
   },
@@ -55,9 +56,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "evilcraft"
     },
     {

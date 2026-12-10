@@ -19,16 +19,16 @@
     "rate": 0.03,
     "outputs": [
       {
-        "tag": "c:gems/arcane_crystal",
+        "tag": "forge:gems/arcane_crystal",
         "weight": 36
       },
       {
-        "tag": "c:dusts/arcane_crystal",
+        "tag": "forge:dusts/arcane_crystal",
         "weight": 10
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 12
+        "weight": 4
       },
       {
         "item": "forbidden_arcanus:rune",
@@ -37,7 +37,7 @@
       },
       {
         "item": "forbidden_arcanus:stellarite_piece",
-        "weight": 0.3,
+        "weight": 1.5,
         "min_stage": 4,
         "special": true
       }
@@ -63,9 +63,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "forbidden_arcanus"
     },
     {

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "antcolonies:hardened_chitin"
+    },
+    "X": {
+      "item": "minecraft:comparator"
+    },
+    "U": {
+      "item": "antcolonies:simulation_upgrade_1"
+    }
+  },
+  "pattern": ["GXG", "XUX", "GXG"],
+  "result": {
+    "item": "antcolonies:simulation_upgrade_2"
+  }
+}

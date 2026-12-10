@@ -1,11 +1,9 @@
 {
+  "render_type": "minecraft:translucent",
   "parent": "minecraft:block/block",
   "textures": {
     "particle": "antcolonies:block/terrarium_glass",
-    "glass": {
-      "force_translucent": true,
-      "sprite": "antcolonies:block/terrarium_glass"
-    }
+    "glass": "antcolonies:block/terrarium_glass"
   },
   "elements": [
     {

@@ -37,12 +37,59 @@ public abstract class BaseMenu extends AbstractContainerMenu {
     /** Call after adding the block's slots. */
     protected void addPlayerInventory(Inventory inventory, int x, int y) {
         blockSlots = slots.size();
-        addStandardInventorySlots(inventory, x, y);
+        for (int row = 0; row < 3; row++) {
+            for (int column = 0; column < 9; column++) {
+                addSlot(new Slot(inventory, column + row * 9 + 9, x + column * 18, y + row * 18));
+            }
+        }
+        for (int column = 0; column < 9; column++) {
+            addSlot(new Slot(inventory, column, x + column * 18, y + 58));
+        }
     }
 
     /** Whether shift-clicking may put this stack into the block slot {@code slot} (which must accept it as well). */
     protected boolean quickMovesInto(int slot, ItemStack stack) {
         return true;
+    }
+
+    /**
+     * The newer game's moveItemStackTo: an empty slot takes at most the item's own stack size. 1.20.1's takes up to the
+     * slot's size, so an over-full Storage slot (four swords in one) would land whole in one player slot.
+     */
+    @Override
+    protected boolean moveItemStackTo(ItemStack stack, int start, int end, boolean backwards) {
+        boolean moved = false;
+        if (stack.isStackable()) {
+            for (int i = backwards ? end - 1 : start; !stack.isEmpty() && (backwards ? i >= start : i < end); i += backwards ? -1 : 1) {
+                Slot slot = slots.get(i);
+                ItemStack there = slot.getItem();
+                if (!there.isEmpty() && ItemStack.isSameItemSameTags(stack, there)) {
+                    int max = slot.getMaxStackSize(there);
+                    int total = there.getCount() + stack.getCount();
+                    if (total <= max) {
+                        stack.setCount(0);
+                        there.setCount(total);
+                        slot.setChanged();
+                        moved = true;
+                    } else if (there.getCount() < max) {
+                        stack.shrink(max - there.getCount());
+                        there.setCount(max);
+                        slot.setChanged();
+                        moved = true;
+                    }
+                }
+            }
+        }
+        for (int i = backwards ? end - 1 : start; !stack.isEmpty() && (backwards ? i >= start : i < end); i += backwards ? -1 : 1) {
+            Slot slot = slots.get(i);
+            if (slot.getItem().isEmpty() && slot.mayPlace(stack)) {
+                slot.setByPlayer(stack.split(Math.min(stack.getCount(), slot.getMaxStackSize(stack))));
+                slot.setChanged();
+                moved = true;
+                break;
+            }
+        }
+        return moved;
     }
 
     @Override

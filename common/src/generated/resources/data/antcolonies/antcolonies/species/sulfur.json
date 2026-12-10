@@ -18,12 +18,12 @@
     "rate": 0.5,
     "outputs": [
       {
-        "tag": "c:dusts/sulfur",
+        "tag": "forge:dusts/sulfur",
         "weight": 36
       },
       {
         "item": "minecraft:netherrack",
-        "weight": 14
+        "weight": 4.667
       },
       {
         "item": "minecraft:magma_block",
@@ -31,7 +31,7 @@
       },
       {
         "item": "minecraft:basalt",
-        "weight": 6
+        "weight": 2
       },
       {
         "item": "minecraft:gunpowder",
@@ -40,7 +40,7 @@
       },
       {
         "tag": "antcolonies:foraging/sulfur_vents",
-        "weight": 0.5,
+        "weight": 2.5,
         "min_stage": 3,
         "special": true
       }
@@ -66,24 +66,24 @@
     "eggs": 0.9,
     "growth": 1.0
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "machinaopus"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "railcraft"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "neovitae"
         }
       ]

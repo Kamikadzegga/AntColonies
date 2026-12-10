@@ -1,10 +1,10 @@
 package com.antcolonies.client.model;
 
 import com.antcolonies.AntColonies;
+import com.antcolonies.core.registry.ModItems;
 
 import java.util.function.Supplier;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.model.geom.LayerDefinitions;
 import net.minecraft.client.model.geom.ModelLayerLocation;
@@ -14,10 +14,11 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
-import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
-import net.minecraft.client.resources.model.EquipmentClientInfo;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 
 import org.jspecify.annotations.Nullable;
 
@@ -27,17 +28,17 @@ public final class ChitinHelmetModel {
     public static final ModelLayerLocation SPINES = new ModelLayerLocation(AntColonies.id("chitin_chestplate_spines"), "main");
     public static final ModelLayerLocation WINGS = new ModelLayerLocation(AntColonies.id("chitin_chestplate_wings"), "main");
 
-    private static @Nullable HumanoidModel<HumanoidRenderState> helmet;
-    private static @Nullable HumanoidModel<HumanoidRenderState> spines;
-    private static @Nullable HumanoidModel<HumanoidRenderState> wings;
+    private static @Nullable HumanoidModel<LivingEntity> helmet;
+    private static @Nullable HumanoidModel<LivingEntity> spines;
+    private static @Nullable HumanoidModel<LivingEntity> wings;
 
     private ChitinHelmetModel() {}
 
     public static LayerDefinition create() {
-        MeshDefinition mesh = HumanoidModel.createArmorMeshSet(LayerDefinitions.INNER_ARMOR_DEFORMATION,
-                LayerDefinitions.OUTER_ARMOR_DEFORMATION).head();
+        MeshDefinition mesh = HumanoidModel.createMesh(LayerDefinitions.OUTER_ARMOR_DEFORMATION, 0.0F);
         PartDefinition head = mesh.getRoot().getChild("head");
-        head.addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.ZERO);
+        // The hat layer's corner of the texture holds the antennae.
+        mesh.getRoot().addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.ZERO);
         for (int side : new int[] {-1, 1}) {
             String name = side < 0 ? "right" : "left";
             // The scape: from the top of the helmet (y -9 with the armor's 1-pixel swell), near the front, up and outward.
@@ -59,8 +60,7 @@ public final class ChitinHelmetModel {
     }
 
     public static LayerDefinition createSpines() {
-        MeshDefinition mesh = HumanoidModel.createArmorMeshSet(LayerDefinitions.INNER_ARMOR_DEFORMATION,
-                LayerDefinitions.OUTER_ARMOR_DEFORMATION).chest();
+        MeshDefinition mesh = HumanoidModel.createMesh(LayerDefinitions.OUTER_ARMOR_DEFORMATION, 0.0F);
         PartDefinition body = mesh.getRoot().getChild("body");
         for (int side : new int[] {-1, 1}) {
             body.addOrReplaceChild((side < 0 ? "right" : "left") + "_spine",
@@ -71,8 +71,7 @@ public final class ChitinHelmetModel {
     }
 
     public static LayerDefinition createWings() {
-        MeshDefinition mesh = HumanoidModel.createArmorMeshSet(LayerDefinitions.INNER_ARMOR_DEFORMATION,
-                LayerDefinitions.OUTER_ARMOR_DEFORMATION).chest();
+        MeshDefinition mesh = HumanoidModel.createMesh(LayerDefinitions.OUTER_ARMOR_DEFORMATION, 0.0F);
         PartDefinition body = mesh.getRoot().getChild("body");
         for (int side : new int[] {-1, 1}) {
             // A flat wing 4 wide and 13 long, from the shoulders down past the waist, its tip a little out and back.
@@ -90,17 +89,51 @@ public final class ChitinHelmetModel {
         wings = new HumanoidModel<>(models.bakeLayer(WINGS));
     }
 
-    private static IClientItemExtensions extensions(Supplier<@Nullable HumanoidModel<HumanoidRenderState>> model) {
+    private static IClientItemExtensions extensions(Supplier<@Nullable HumanoidModel<LivingEntity>> model) {
         return new IClientItemExtensions() {
             @Override
-            public Model getHumanoidArmorModel(ItemStack stack, EquipmentClientInfo.LayerType layerType, Model original) {
-                HumanoidModel<HumanoidRenderState> replacement = model.get();
-                if (replacement == null || layerType != EquipmentClientInfo.LayerType.HUMANOID || !(original instanceof HumanoidModel<?>)) {
+            public HumanoidModel<?> getHumanoidArmorModel(LivingEntity entity, ItemStack stack, EquipmentSlot slot, HumanoidModel<?> original) {
+                HumanoidModel<LivingEntity> replacement = model.get();
+                // Babies keep the plain armor, as on the newer game (its baby armor is a model of its own).
+                if (replacement == null || entity.isBaby() || slot == EquipmentSlot.LEGS) {
                     return original;
                 }
                 return replacement;
             }
         };
+    }
+
+    /**
+     * The worn look of a chitin armor piece, for its item's initializeClient: picked when it is drawn (the item is
+     * made before the registry can say which one it is).
+     */
+    public static IClientItemExtensions extensionsFor(Item item) {
+        return new IClientItemExtensions() {
+            @Override
+            public HumanoidModel<?> getHumanoidArmorModel(LivingEntity entity, ItemStack stack, EquipmentSlot slot, HumanoidModel<?> original) {
+                return of(item).getHumanoidArmorModel(entity, stack, slot, original);
+            }
+        };
+    }
+
+    /** Every tier's helmet is the same ant's head, in its own skin; spines on the Hardened and Infernal chestplates, wings on the Void one. */
+    private static IClientItemExtensions of(Item item) {
+        if (item == ModItems.CHITIN_HELMET.get()) {
+            return EXTENSIONS;
+        }
+        for (var tier : ModItems.CHITIN_TIERS.entrySet()) {
+            if (tier.getValue().get("helmet").get() == item) {
+                return EXTENSIONS;
+            }
+            if (tier.getValue().get("chestplate").get() == item) {
+                return switch (tier.getKey()) {
+                    case HARDENED, INFERNAL -> SPINE_EXTENSIONS;
+                    case VOID -> WING_EXTENSIONS;
+                    default -> IClientItemExtensions.DEFAULT;
+                };
+            }
+        }
+        return IClientItemExtensions.DEFAULT;
     }
 
     /** Every chitin helmet on adult humanoids and armor stands: the antennae and jaws. */

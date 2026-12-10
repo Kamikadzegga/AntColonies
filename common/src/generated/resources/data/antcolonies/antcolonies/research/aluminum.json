@@ -1,17 +1,17 @@
 {
-  "material": "#c:ingots/aluminum",
+  "material": "#forge:ingots/aluminum",
   "species": "antcolonies:aluminum",
   "tier": "basic",
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "immersiveengineering"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         }
       ]

@@ -1,16 +1,21 @@
 {
   "from": "antcolonies:deepslate",
   "to": "antcolonies:mithril",
-  "item": "#c:ingots/mithril",
+  "item": "#forge:ingots/mithril",
   "chance": 0.02,
   "guaranteed_after": 48,
   "min_stage": 4,
   "min_population": 5000,
   "lab_amount": 4,
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "irons_spellbooks"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "irons_spellbooks:raw_mithril"
     }
   ]
 }

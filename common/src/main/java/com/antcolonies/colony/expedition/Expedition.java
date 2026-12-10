@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.antcolonies.colony.PortCodecs;
 import com.antcolonies.colony.model.StructureKind;
 import com.antcolonies.colony.species.AntSpecies;
 import com.antcolonies.colony.species.SpeciesOutput;
@@ -14,9 +15,10 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
@@ -52,22 +54,30 @@ public record Expedition(StructureKind site, TagKey<AntSpecies> adapted, double 
     }
 
     /** One find: a species output (item or tag, weight, stage, rare...), and the species that make it (empty: every adapted one). */
-    public record Find(SpeciesOutput output, List<Identifier> species) {
-        public static final Codec<Find> CODEC = RecordCodecBuilder.<Find>create(i -> i.group(
+    public record Find(SpeciesOutput output, List<ResourceLocation> species) {
+        public static final Codec<Find> CODEC = PortCodecs.validate(RecordCodecBuilder.<Find>create(i -> i.group(
                 SpeciesOutput.MAP_CODEC.forGetter(Find::output),
-                Identifier.CODEC.listOf().optionalFieldOf("species", List.of()).forGetter(Find::species)
-        ).apply(i, Find::new)).validate(find -> SpeciesOutput.validate(find.output()).map(output -> find));
+                ResourceLocation.CODEC.listOf().optionalFieldOf("species", List.of()).forGetter(Find::species)
+        ).apply(i, Find::new)), find -> SpeciesOutput.validate(find.output()).map(output -> find));
 
-        public boolean foundBy(Identifier speciesId) {
+        public boolean foundBy(ResourceLocation speciesId) {
             return species.isEmpty() || species.contains(speciesId);
         }
     }
 
-    public List<SpeciesOutput> outputsFor(Identifier speciesId) {
+    /** Expedition pace by species tier, 0 to 4: weak ants bring back less of the dimension's loot. */
+    private static final double[] PACE = {0.3, 0.3, 0.6, 0.8, 1.0};
+
+    /** The share of an expedition's finds ants of this species bring home, by their tier. */
+    public static double pace(AntSpecies species) {
+        return PACE[Mth.clamp(species.tier(), 0, PACE.length - 1)];
+    }
+
+    public List<SpeciesOutput> outputsFor(ResourceLocation speciesId) {
         return outputs.stream().filter(find -> find.foundBy(speciesId)).map(Find::output).toList();
     }
 
-    public boolean adapted(HolderLookup.@Nullable Provider registries, Identifier speciesId) {
+    public boolean adapted(HolderLookup.@Nullable Provider registries, ResourceLocation speciesId) {
         if (registries == null) {
             return false;
         }
@@ -77,13 +87,13 @@ public record Expedition(StructureKind site, TagKey<AntSpecies> adapted, double 
                 .orElse(false);
     }
 
-    public List<Identifier> adaptedSpecies(HolderLookup.@Nullable Provider registries) {
+    public List<ResourceLocation> adaptedSpecies(HolderLookup.@Nullable Provider registries) {
         if (registries == null) {
             return List.of();
         }
         return registries.lookup(ModRegistries.SPECIES)
                 .flatMap(lookup -> lookup.get(adapted))
-                .map(set -> set.stream().map(holder -> holder.unwrapKey().map(ResourceKey::identifier).orElse(null))
+                .map(set -> set.stream().map(holder -> holder.unwrapKey().map(ResourceKey::location).orElse(null))
                         .filter(Objects::nonNull).toList())
                 .orElse(List.of());
     }

@@ -1,0 +1,35 @@
+{
+  "parent": "antcolonies:end_colony",
+  "criteria": {
+    "end_anthill": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "structure": "antcolonies:end_anthill"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "minecraft:end_stone_bricks"
+    },
+    "title": {
+      "translate": "advancements.antcolonies.end_anthill.title"
+    },
+    "description": {
+      "translate": "advancements.antcolonies.end_anthill.description"
+    }
+  },
+  "requirements": [
+    ["end_anthill"]
+  ]
+}

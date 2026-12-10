@@ -1,0 +1,14 @@
+{
+  "loader": "forge:separate_transforms",
+  "textures": {
+    "particle": "antcolonies:block/generator_side"
+  },
+  "base": {
+    "parent": "antcolonies:block/generator"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "antcolonies:block/generator_on"
+    }
+  }
+}

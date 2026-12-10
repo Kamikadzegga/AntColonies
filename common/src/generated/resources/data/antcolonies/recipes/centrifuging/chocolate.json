@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:chocolate_droplet"
+  },
+  "result": {
+    "id": "create:chocolate",
+    "amount": 50
+  },
+  "energy": 800,
+  "time": 60,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "create"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "create:chocolate"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:chocolate_droplet"
+    }
+  ]
+}

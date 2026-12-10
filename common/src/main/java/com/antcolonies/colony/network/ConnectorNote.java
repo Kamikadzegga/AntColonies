@@ -1,6 +1,7 @@
 package com.antcolonies.colony.network;
 
 import java.util.Locale;
+import net.minecraft.util.Mth;
 
 /** Why a Colony Connector moves food or items, or doesn't: one line on its screen. */
 public enum ConnectorNote {
@@ -50,6 +51,6 @@ public enum ConnectorNote {
 
     public static ConnectorNote byId(int id) {
         ConnectorNote[] all = values();
-        return all[Math.clamp(id, 0, all.length - 1)];
+        return all[Mth.clamp(id, 0, all.length - 1)];
     }
 }

@@ -1,6 +1,7 @@
 package com.antcolonies.client.screen;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +24,7 @@ import com.antcolonies.colony.research.Knowledge;
 import com.antcolonies.colony.research.Research;
 import com.antcolonies.colony.research.Researches;
 import com.antcolonies.colony.species.AntLook;
+import com.antcolonies.colony.species.AntSpecies;
 import com.antcolonies.colony.species.Cost;
 import com.antcolonies.content.blockentity.GeneticLabBlockEntity;
 import com.antcolonies.content.item.Tooltips;
@@ -32,14 +34,14 @@ import com.antcolonies.core.registry.ModDataComponents;
 import com.antcolonies.core.registry.ModItems;
 import com.antcolonies.core.registry.ModRegistries;
 import com.antcolonies.colony.upgrade.UpgradeEffects;
+import com.antcolonies.port.ItemData;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
@@ -114,11 +116,16 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     private final int[] chosen = new int[GeneticLabMenu.TABS];
     private final ScrollBar listBar = new ScrollBar();
     /** The species an analysis was last asked for, so the request goes out once. */
-    private @Nullable Identifier analysisAsked;
+    private @Nullable ResourceLocation analysisAsked;
     /** On the Analysis page: the detail panel shows the Queen's own genes (the list's first row), not a change. */
     private boolean analysisQueen = true;
     /** The scanner's last answer the list has already jumped to. */
     private int scanShown;
+    /** The Stability page's beneficial mutations: where their rows start, how many show, and how far they are scrolled. */
+    private static final int MUTATION_Y = 44;
+    private static final int MUTATION_ROWS = 3;
+    private int mutationScroll;
+    private final ScrollBar mutationBar = new ScrollBar();
 
     public GeneticLabScreen(GeneticLabMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, GeneticLabMenu.WIDTH, GeneticLabMenu.HEIGHT);
@@ -126,7 +133,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
 
     /** The page the next laboratory screen opens on (for the dev showcase). */
     public static void showPage(int page) {
-        lastPage = Math.clamp(page, 0, GeneticLabMenu.TABS - 1);
+        lastPage = Mth.clamp(page, 0, GeneticLabMenu.TABS - 1);
     }
 
     /** The list entry the next laboratory screen opens with chosen (for the dev showcase). */
@@ -153,21 +160,21 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         minecraft.gameMode.handleInventoryButtonClick(menu.containerId, GeneticLabMenu.BUTTON_TAB + page);
     }
 
-    private void panelSprite(GuiGraphicsExtractor graphics, String name, int x, int y, int w, int h) {
+    private void panelSprite(GuiGraphics graphics, String name, int x, int y, int w, int h) {
         sprite(graphics, name, leftPos + x, topPos + y, w, h);
     }
 
     private float time() {
         return minecraft.level == null ? 0 : ClientHooks.animationTime(minecraft.level.getGameTime(),
-                minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+                minecraft.getFrameTime());
     }
 
     private @Nullable QueenData queen() {
-        return menu.queenStack().get(ModDataComponents.QUEEN.get());
+        return ItemData.get(menu.queenStack(), ModDataComponents.QUEEN.get());
     }
 
     private Trait selected() {
-        return Trait.values()[Math.clamp(menu.data(GeneticLabBlockEntity.DATA_TRAIT), 0, Trait.values().length - 1)];
+        return Trait.values()[Mth.clamp(menu.data(GeneticLabBlockEntity.DATA_TRAIT), 0, Trait.values().length - 1)];
     }
 
     private boolean idle() {
@@ -213,7 +220,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     // --- The frame, slots and buttons in the console's look ---
 
     @Override
-    protected void drawFrame(GuiGraphicsExtractor graphics) {
+    protected void drawFrame(GuiGraphics graphics) {
         panelSprite(graphics, "frame", 0, 0, imageWidth, imageHeight);
         panelSprite(graphics, "glass", LEFT_X, PANEL_Y, LEFT_W, PANEL_H);
         panelSprite(graphics, "glass", LIST_X, PANEL_Y, listW(), PANEL_H);
@@ -223,15 +230,26 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     }
 
     @Override
-    protected void drawSlotBackground(GuiGraphicsExtractor graphics, Slot slot, int x, int y) {
+    protected void drawSlotBackground(GuiGraphics graphics, Slot slot, int x, int y) {
         super.drawSlotBackground(graphics, slot, x, y);
-        if (slot.container == menu.lab() && !slot.hasItem()) {
+        if (slot.hasItem()) {
+            return;
+        }
+        // A faint picture in each empty slot of what goes in, as the other machines have.
+        if (slot.container == menu.lab().upgrades()) {
+            drawGlyph(graphics, "upgrade", x, y);
+        } else if (slot.container == menu.lab()) {
             int index = slot.getContainerSlot();
-            if (index == GeneticLabBlockEntity.SLOT_MUTATION_OUTPUT || index == GeneticLabBlockEntity.SLOT_SAMPLE_OUTPUT) {
-                drawGlyph(graphics, "output", x, y);
-            } else if (index == GeneticLabBlockEntity.SLOT_QUEEN) {
-                drawGlyph(graphics, "queen", x, y);
-            }
+            String glyph = switch (index) {
+                case GeneticLabBlockEntity.SLOT_QUEEN -> "queen";
+                case GeneticLabBlockEntity.SLOT_MUTATION_OUTPUT, GeneticLabBlockEntity.SLOT_SAMPLE_OUTPUT -> "output";
+                case GeneticLabBlockEntity.SLOT_CATALYST -> "catalyst";
+                case GeneticLabBlockEntity.SLOT_TUBE -> "tube";
+                case GeneticLabBlockEntity.SLOT_STABILIZER -> "jelly";
+                case GeneticLabBlockEntity.SLOT_SCAN -> "scan";
+                default -> "material";
+            };
+            drawGlyph(graphics, glyph, x, y);
         }
     }
 
@@ -252,7 +270,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
 
     /** The title bar is the row of page tabs: nothing else is written there. */
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
+    protected void renderLabels(GuiGraphics graphics, int xm, int ym) {
     }
 
     private static int scaleAlpha(int color, float alpha) {
@@ -262,9 +280,10 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     // --- The pages ---
 
     @Override
-    protected void extractPage(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractPage(GuiGraphics graphics, int mouseX, int mouseY) {
         QueenData queen = queen();
         listBar.hide();
+        mutationBar.hide();
         tabs();
         specimen(graphics, queen);
         switch (menu.tab()) {
@@ -279,7 +298,18 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
                 tools(queen);
             }
         }
+        drawPanelLines(graphics);
         strip(graphics, queen);
+    }
+
+    @Override
+    protected int contentTop() {
+        return 3; // the page tabs
+    }
+
+    @Override
+    protected int contentBottom() {
+        return GeneticLabMenu.INVENTORY_Y + 58 + 17; // under the hotbar's slots: the frame's edge may run off a short window
     }
 
     /** The six page tabs along the top, each with its name; hovering one says what the page is for. */
@@ -302,7 +332,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         return lines;
     }
 
-    private void specimen(GuiGraphicsExtractor graphics, @Nullable QueenData queen) {
+    private void specimen(GuiGraphics graphics, @Nullable QueenData queen) {
         int center = LEFT_X + LEFT_W / 2;
         if (queen == null) {
             centered(graphics, fit(Component.translatable("gui.antcolonies.lab.no_queen").getString(), LEFT_W - 6), center, 66, TEXT_FAINT);
@@ -327,7 +357,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         int y0 = topPos + 107;
         int w = LEFT_W - 8;
         graphics.fill(x0, y0, x0 + w, y0 + 7, 0xFF06121A);
-        int filled = (int) Math.round((w - 2) * Math.clamp(energy / (double) GeneticLabBlockEntity.energyCapacity(), 0, 1));
+        int filled = (int) Math.round((w - 2) * Mth.clamp(energy / (double) GeneticLabBlockEntity.energyCapacity(), 0, 1));
         if (filled > 0) {
             graphics.fillGradient(x0 + 1, y0 + 1, x0 + 1 + filled, y0 + 6, 0xFF7FF0FF, 0xFF1F8FB8);
             float t = time();
@@ -336,7 +366,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
                 graphics.fill(bx, y0 + 2 + i % 2, bx + 1, y0 + 3 + i % 2, 0xCCFFFFFF);
             }
         }
-        graphics.outline(x0 - 1, y0 - 1, w + 2, 9, 0xFF2B6E86);
+        graphics.renderOutline(x0 - 1, y0 - 1, w + 2, 9, 0xFF2B6E86);
         if (energy > 0) {
             centered(graphics, fe(energy), LEFT_X + LEFT_W / 2, 116, TEXT_DIM);
         } else {
@@ -355,7 +385,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     }
 
     /** The band behind one list row: lit when chosen, faint under the mouse, striped otherwise. */
-    private void rowBand(GuiGraphicsExtractor graphics, int row, boolean lit, boolean hovered) {
+    private void rowBand(GuiGraphics graphics, int row, boolean lit, boolean hovered) {
         int x0 = leftPos + LIST_X + 2;
         int x1 = leftPos + LIST_X + listW() - 8;
         int y0 = topPos + rowY(row) - 1;
@@ -373,17 +403,17 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
      * Keeps the open page's list scrolled and chosen within its {@code size}, and draws its scroll bar beside the
      * {@code rows} rows it shows from {@code firstRow} on.
      */
-    private void listScroll(GuiGraphicsExtractor graphics, int size, int rows, int firstRow, int mouseX, int mouseY) {
+    private void listScroll(GuiGraphics graphics, int size, int rows, int firstRow, int mouseX, int mouseY) {
         int page = menu.tab();
         int max = Math.max(0, size - rows);
-        scroll[page] = Math.clamp(scroll[page], 0, max);
-        chosen[page] = Math.clamp(chosen[page], 0, Math.max(0, size - 1));
+        scroll[page] = Mth.clamp(scroll[page], 0, max);
+        chosen[page] = Mth.clamp(chosen[page], 0, Math.max(0, size - 1));
         listBar.draw(graphics, leftPos + LIST_X + listW() - 7, topPos + rowY(firstRow) - 1, rows * ROW_H, scroll[page], max,
                 size == 0 ? 1 : rows / (double) size, mouseX, mouseY);
     }
 
     /** A seven-pixel mark with its top-left corner at a panel position. */
-    private void mark(GuiGraphicsExtractor graphics, Mark mark, int x, int y, int color) {
+    private void mark(GuiGraphics graphics, Mark mark, int x, int y, int color) {
         int x0 = leftPos + x;
         int y0 = topPos + y;
         switch (mark) {
@@ -415,32 +445,64 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     }
 
     /** One line of a checklist in the detail panel: a mark, then text cut to the panel. Returns the next line's y. */
-    private int check(GuiGraphicsExtractor graphics, boolean ok, String text, int y) {
-        mark(graphics, ok ? Mark.CHECK : Mark.CROSS, textX(), y, ok ? GREEN : RED);
-        label(graphics, fit(text, textW() - 10), textX() + 10, y, ok ? TEXT : RED);
+    private int check(GuiGraphics graphics, boolean ok, String text, int y) {
+        if (y <= LAST_LINE_Y) {
+            mark(graphics, ok ? Mark.CHECK : Mark.CROSS, textX(), y, ok ? GREEN : RED);
+        }
+        panelLines.add(new PanelLine(text, textX() + 10, y, textW() - 10, ok ? TEXT : RED));
         return y + 9;
     }
 
     /** One line of the detail panel, cut to fit (whole on hover). Returns the next line's y. */
-    private int line(GuiGraphicsExtractor graphics, String text, int y, int color) {
-        label(graphics, fit(text, textW()), textX(), y, color);
+    private int line(GuiGraphics graphics, String text, int y, int color) {
+        panelLines.add(new PanelLine(text, textX(), y, textW(), color));
         return y + 9;
     }
 
-    /** A paragraph in the detail panel, wrapped, as far as the panel has room. Returns the y under it. */
-    private int paragraph(GuiGraphicsExtractor graphics, Component text, int y, int color) {
+    /** A paragraph in the detail panel, wrapped. Returns the y under it; what runs past the panel is shown on hover. */
+    private int paragraph(GuiGraphics graphics, Component text, int y, int color) {
         for (String line : wrap(text.getString(), textW())) {
-            if (y > LAST_LINE_Y) {
-                break;
-            }
-            label(graphics, line, textX(), y, color);
+            panelLines.add(new PanelLine(line, textX(), y, textW(), color));
             y += 9;
         }
         return y;
     }
 
+    // --- The detail panel's text: drawn after the page, so the last line that fits can say more follows ---
+
+    /** A line of the detail panel: its text whole, where it goes and how wide it may be. */
+    private record PanelLine(String text, int x, int y, int width, int color) {}
+
+    private final List<PanelLine> panelLines = new ArrayList<>();
+
+    /** Draws the detail panel's lines down to its last; when more follow, that one ends in "..." and the rest shows on hover. */
+    private void drawPanelLines(GuiGraphics graphics) {
+        int last = -1;
+        List<String> rest = new ArrayList<>();
+        for (int i = 0; i < panelLines.size(); i++) {
+            if (panelLines.get(i).y() <= LAST_LINE_Y) {
+                last = i;
+            } else {
+                rest.add(panelLines.get(i).text());
+            }
+        }
+        for (int i = 0; i <= last; i++) {
+            PanelLine line = panelLines.get(i);
+            if (line.y() > LAST_LINE_Y) {
+                continue;
+            }
+            if (i == last && !rest.isEmpty()) {
+                label(graphics, cutMore(font, line.text(), line.width()), line.x(), line.y(), line.color());
+                hoverText(line.x(), line.y() - 1, line.width(), 10, line.text() + "\n" + String.join("\n", rest));
+            } else {
+                label(graphics, fit(line.text(), line.width()), line.x(), line.y(), line.color());
+            }
+        }
+        panelLines.clear();
+    }
+
     /** A note in the list panel, wrapped, from a row down: why the list is empty and what to do about it. */
-    private void listNote(GuiGraphicsExtractor graphics, int row, String key, Object... args) {
+    private void listNote(GuiGraphics graphics, int row, String key, Object... args) {
         int y = rowY(row);
         for (String line : wrap(Component.translatable(key, args).getString(), listW() - 12)) {
             label(graphics, line, LIST_X + 6, y, TEXT_DIM);
@@ -449,7 +511,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     }
 
     private static ItemStack shown(Cost cost) {
-        return cost.ingredient().items().findFirst().map(item -> new ItemStack(item)).orElse(ItemStack.EMPTY);
+        return Arrays.stream(cost.ingredient().getItems()).findFirst().orElse(ItemStack.EMPTY);
     }
 
     private static String costText(List<Cost> costs) {
@@ -472,16 +534,15 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     }
 
     /** The cost card: what an operation takes, set apart from the material slots under it. */
-    private void costCard(GuiGraphicsExtractor graphics, List<Cost> costs, int energy, GeneticLabBlockEntity.Bay bay, int y) {
+    private void costCard(GuiGraphics graphics, List<Cost> costs, int energy, GeneticLabBlockEntity.Bay bay, int y) {
         graphics.fill(leftPos + detailX() + 3, topPos + y - 2, leftPos + detailX() + detailW() - 3, topPos + y + 17, 0x66000000);
-        graphics.outline(leftPos + detailX() + 3, topPos + y - 2, detailW() - 6, 19, 0x553FB8E0);
+        graphics.renderOutline(leftPos + detailX() + 3, topPos + y - 2, detailW() - 6, 19, 0x553FB8E0);
         int cx = textX();
         for (Cost cost : costs) {
-            graphics.item(shown(cost), leftPos + cx, topPos + y);
+            graphics.renderItem(shown(cost), leftPos + cx, topPos + y);
             String count = String.valueOf(cost.count());
             boolean enough = have(cost, bay) >= cost.count();
-            graphics.nextStratum();
-            graphics.text(font, count, leftPos + cx + 17 - font.width(count), topPos + y + 9, enough ? GREEN : RED, true);
+            itemCount(graphics, count, leftPos + cx + 17 - font.width(count), topPos + y + 9, enough ? GREEN : RED);
             cx += 20;
         }
         // The energy it takes, with a small bolt.
@@ -492,18 +553,17 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         graphics.fill(bx + 2, by, bx + 4, by + 4, bolt);
         graphics.fill(bx, by + 4, bx + 5, by + 5, bolt);
         graphics.fill(bx + 1, by + 5, bx + 3, by + 9, bolt);
-        graphics.text(font, fe(energy).replace(" FE", ""), bx + 7, by + 1, enough ? TEXT : RED, false);
+        graphics.drawString(font, fe(energy).replace(" FE", ""), bx + 7, by + 1, enough ? TEXT : RED, false);
     }
 
     /** A row of what something takes, as item icons with their counts and the FE after them. Returns the y under the row. */
-    private int costIcons(GuiGraphicsExtractor graphics, List<Cost> costs, int energy, int y) {
+    private int costIcons(GuiGraphics graphics, List<Cost> costs, int energy, int y) {
         int cx = textX() + 4;
         for (Cost cost : costs) {
             ItemStack stack = shown(cost);
-            graphics.item(stack, leftPos + cx, topPos + y);
+            graphics.renderItem(stack, leftPos + cx, topPos + y);
             String count = String.valueOf(cost.count());
-            graphics.nextStratum();
-            graphics.text(font, count, leftPos + cx + 17 - font.width(count), topPos + y + 9, TEXT, true);
+            itemCount(graphics, count, leftPos + cx + 17 - font.width(count), topPos + y + 9, TEXT);
             hoverText(cx, y, 16, 16, cost.count() + "x " + stack.getHoverName().getString());
             cx += 20;
         }
@@ -512,12 +572,12 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     }
 
     /** The tooltip of a cost card's icon under the mouse, if any. */
-    private boolean costTooltip(GuiGraphicsExtractor graphics, List<Cost> costs, GeneticLabBlockEntity.Bay bay, int y, int mouseX, int mouseY) {
+    private boolean costTooltip(GuiGraphics graphics, List<Cost> costs, GeneticLabBlockEntity.Bay bay, int y, int mouseX, int mouseY) {
         for (int i = 0; i < costs.size(); i++) {
             if (over(mouseX, mouseY, textX() + i * 20, y, 16, 16)) {
                 Cost cost = costs.get(i);
                 int have = have(cost, bay);
-                graphics.setComponentTooltipForNextFrame(font, List.of(shown(cost).getHoverName(),
+                graphics.renderComponentTooltip(font, List.of(shown(cost).getHoverName(),
                         Component.translatable("gui.antcolonies.lab.have", have, cost.count())
                                 .withStyle(have >= cost.count() ? ChatFormatting.GREEN : ChatFormatting.RED),
                         Component.translatable("gui.antcolonies.lab.materials_hint").withStyle(ChatFormatting.DARK_GRAY)), mouseX, mouseY);
@@ -550,7 +610,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
                 : Component.translatable(Mutation.translationKey(research.mutation().get())).getString();
     }
 
-    private void research(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    private void research(GuiGraphics graphics, int mouseX, int mouseY) {
         List<Researches.Entry> entries = researched();
         listScroll(graphics, entries.size(), ROWS, 0, mouseX, mouseY);
         int page = GeneticLabMenu.TAB_RESEARCH;
@@ -573,7 +633,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     }
 
     /** The scanner in the row under the panels: its slot, its button, and beside them what to do or what the scan found. */
-    private void scanner(GuiGraphicsExtractor graphics) {
+    private void scanner(GuiGraphics graphics) {
         ItemStack inScanner = menu.getSlot(GeneticLabBlockEntity.SLOT_SCAN).getItem();
         boolean enough = menu.data(GeneticLabBlockEntity.DATA_ENERGY) >= GeneticLabBlockEntity.SCAN_ENERGY;
         List<Component> tip = new ArrayList<>(List.of(Component.translatable("gui.antcolonies.lab.scan.hint"),
@@ -626,7 +686,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     }
 
     /** One researched entry, in sentences: what was scanned, what that makes possible, and where in the lab it is done. */
-    private void researchDetail(GuiGraphicsExtractor graphics, Researches.Entry entry) {
+    private void researchDetail(GuiGraphics graphics, Researches.Entry entry) {
         Research research = entry.research();
         int y = 24;
         List<String> title = wrap(research.title().getString(), textW());
@@ -636,27 +696,33 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         boolean team = ClientResearch.owner(Knowledge.Kind.RESEARCH, entry.id()) == ClientResearch.Owner.TEAM;
         y = line(graphics, Component.translatable(team ? "gui.antcolonies.lab.research.team" : "gui.antcolonies.lab.research.personal",
                 Component.translatable(research.tier().translationKey() + ".short")).getString(), y, tierColor(research.tier())) + 3;
-        ItemStack material = research.material().items().findFirst().map(ItemStack::new).orElse(ItemStack.EMPTY);
+        ItemStack material = Arrays.stream(research.material().getItems()).findFirst().orElse(ItemStack.EMPTY);
         y = line(graphics, Component.translatable("gui.antcolonies.lab.research.scanned", material.getHoverName()).getString(), y, TEXT_DIM);
         if (research.unlocksSpecies()) {
-            Identifier species = research.species().get();
+            ResourceLocation species = research.species().get();
             // Each Queen it can be made from, and under her what that takes.
             for (Holder.Reference<Evolution> holder : ModRegistries.lookup(registries(), ModRegistries.EVOLUTION)
                     .map(lookup -> lookup.listElements().toList()).orElse(List.of())) {
                 Evolution evolution = holder.value();
-                if (evolution.to().equals(species) && y + 27 <= LAST_LINE_Y + 9) {
-                    List<Cost> costs = new ArrayList<>(List.of(new Cost(evolution.item(), evolution.labAmount())));
-                    costs.addAll(research.catalysts());
-                    y = line(graphics, Component.translatable("gui.antcolonies.lab.research.source", Tooltips.species(evolution.from()),
-                            evolution.minStage()).getString(), y, TEXT);
+                if (!evolution.to().equals(species)) {
+                    continue;
+                }
+                List<Cost> costs = new ArrayList<>(List.of(new Cost(evolution.item(), evolution.labAmount())));
+                costs.addAll(research.catalysts());
+                String source = Component.translatable("gui.antcolonies.lab.research.source", Tooltips.species(evolution.from()),
+                        evolution.minStage()).getString();
+                if (y + 27 <= LAST_LINE_Y + 9) {
+                    y = line(graphics, source, y, TEXT);
                     y = costIcons(graphics, costs, research.energyCost(), y);
+                } else {
+                    // No room for its icons: past the panel, so it shows on hover with its costs in words.
+                    y = Math.max(y, LAST_LINE_Y + 9);
+                    y = line(graphics, source + " " + costText(costs), y, TEXT);
                 }
             }
-            if (y <= LAST_LINE_Y) {
-                line(graphics, Component.translatable("gui.antcolonies.lab.research.on_mutation").getString(), y + 1, TEXT_FAINT);
-            }
+            line(graphics, Component.translatable("gui.antcolonies.lab.research.on_mutation").getString(), y + 1, TEXT_FAINT);
         } else {
-            Identifier id = research.mutation().get();
+            ResourceLocation id = research.mutation().get();
             y = line(graphics, Component.translatable("gui.antcolonies.lab.research.gives").getString(), y, TEXT);
             for (Component effect : Tooltips.mutationEffects(registries(), id)) {
                 y = paragraph(graphics, Component.literal(" ").append(effect), y, MAGENTA);
@@ -674,7 +740,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
 
     /** One thing a Queen's species can turn into: a researched laboratory mutation, or an evolution by feeding. */
     private record Change(SpeciesMutation.@Nullable Option option, @Nullable Evolution natural) {
-        Identifier target() {
+        ResourceLocation target() {
             return option != null ? option.evolution().to() : natural.to();
         }
     }
@@ -696,7 +762,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         return changes;
     }
 
-    private void analysis(GuiGraphicsExtractor graphics, @Nullable QueenData queen, int mouseX, int mouseY) {
+    private void analysis(GuiGraphics graphics, @Nullable QueenData queen, int mouseX, int mouseY) {
         if (queen == null) {
             listNote(graphics, 0, "gui.antcolonies.lab.analysis.insert");
             paragraph(graphics, Component.translatable("gui.antcolonies.lab.analysis.intro"), 24, TEXT_DIM);
@@ -741,7 +807,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     }
 
     /** The Queen's own genes: how far she has grown, then each of her mutations with what it does. */
-    private void genesDetail(GuiGraphicsExtractor graphics, QueenData queen) {
+    private void genesDetail(GuiGraphics graphics, QueenData queen) {
         int y = line(graphics, Component.translatable("gui.antcolonies.lab.analysis.growth", Math.max(1, queen.grown()),
                 String.format(Locale.ROOT, "%.1f", queen.genome().averageLevel())).getString(), 24, TEXT) + 3;
         if (queen.genome().mutations().isEmpty()) {
@@ -749,12 +815,10 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
             return;
         }
         // Her strengths first, then her flaws.
-        List<Identifier> mutations = new ArrayList<>(queen.genome().mutations());
+        List<ResourceLocation> mutations = new ArrayList<>(queen.genome().mutations());
         mutations.sort(Comparator.comparing(id -> registries() != null && Genetics.isFlaw(id, registries())));
-        for (Identifier mutation : mutations) {
-            if (y > LAST_LINE_Y) {
-                break;
-            }
+        // All of them: what runs past the panel shows on hover.
+        for (ResourceLocation mutation : mutations) {
             boolean flaw = registries() != null && Genetics.isFlaw(mutation, registries());
             y = line(graphics, Component.translatable(flaw ? "gui.antcolonies.lab.analysis.flaw" : "gui.antcolonies.lab.analysis.strength",
                     Component.translatable(Mutation.translationKey(mutation))).getString(), y, flaw ? RED : MAGENTA);
@@ -765,11 +829,11 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         }
     }
 
-    private void changeDetail(GuiGraphicsExtractor graphics, Change change, QueenData queen, Knowledge knowledge, int y) {
+    private void changeDetail(GuiGraphics graphics, Change change, QueenData queen, Knowledge knowledge, int y) {
         y = line(graphics, Tooltips.species(change.target()).getString(), y, CYAN);
         if (change.option() == null) {
             Evolution evolution = change.natural();
-            ItemStack item = evolution.item().items().findFirst().map(ItemStack::new).orElse(ItemStack.EMPTY);
+            ItemStack item = Arrays.stream(evolution.item().getItems()).findFirst().orElse(ItemStack.EMPTY);
             y = line(graphics, Component.translatable("gui.antcolonies.lab.analysis.natural").getString(), y, LEAF);
             y = paragraph(graphics, Component.translatable("gui.antcolonies.lab.analysis.natural.how", item.getHoverName(), evolution.minStage()),
                     y, TEXT_DIM);
@@ -787,7 +851,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
             y = check(graphics, !missing.contains(SpeciesMutation.Missing.DIMENSION), Component.translatable("gui.antcolonies.lab.need.dimension",
                     Tooltips.dimension(option.evolution().dimension().get())).getString(), y);
         }
-        y = costIcons(graphics, option.costs(menu.lab().costMultiplier()), option.energy(menu.lab().costMultiplier()), y + 1) + 1;
+        y = costIcons(graphics, menu.lab().mutationCosts(option), menu.lab().mutationEnergy(option), y + 1) + 1;
         line(graphics, Component.translatable(missing.isEmpty() ? "gui.antcolonies.lab.need.ready" : "gui.antcolonies.lab.need.waits").getString(),
                 y, missing.isEmpty() ? GREEN : GOLD);
     }
@@ -808,10 +872,10 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
                 return option;
             }
         }
-        return shown.isEmpty() ? null : shown.getFirst();
+        return shown.isEmpty() ? null : shown.get(0);
     }
 
-    private void mutation(GuiGraphicsExtractor graphics, @Nullable QueenData queen, int mouseX, int mouseY) {
+    private void mutation(GuiGraphics graphics, @Nullable QueenData queen, int mouseX, int mouseY) {
         // The arrow from the materials to the Queen's way out.
         int ax = leftPos + GeneticLabMenu.MATERIAL_X + 40;
         int ay = topPos + GeneticLabMenu.MATERIAL_Y + 7;
@@ -867,7 +931,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
                     GeneticLabMenu.BUTTON_TRANSFORM, List.of(
                             Component.translatable("gui.antcolonies.lab.mutation.start.hint", Tooltips.species(picked.evolution().to())),
                             Component.translatable("gui.antcolonies.lab.mutation.keeps").withStyle(ChatFormatting.GRAY),
-                            Component.translatable("gui.antcolonies.lab.time", picked.research().research().ticks() / 20)
+                            Component.translatable("gui.antcolonies.lab.time", menu.lab().mutationTicks(picked) / 20)
                                     .withStyle(ChatFormatting.DARK_GRAY)));
         }
     }
@@ -877,7 +941,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         List<SpeciesMutation.Option> shown = options(queen);
         int index = scroll[GeneticLabMenu.TAB_MUTATION] + row;
         if (index >= 0 && index < shown.size()) {
-            List<Identifier> all = SpeciesMutation.options(registries(), queen.species()).stream().map(SpeciesMutation.Option::id).toList();
+            List<ResourceLocation> all = SpeciesMutation.options(registries(), queen.species()).stream().map(SpeciesMutation.Option::id).toList();
             onButton(GeneticLabMenu.BUTTON_MUTATION + all.indexOf(shown.get(index).id()));
         }
     }
@@ -885,7 +949,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     // --- Genetic Editing: the Queen's traits, one at a time ---
 
     /** The ten traits as rows. On the Stabilization page they show their locks, and the chosen gene is the lit row. */
-    private void genome(GuiGraphicsExtractor graphics, @Nullable QueenData queen, int mouseX, int mouseY, boolean locks) {
+    private void genome(GuiGraphics graphics, @Nullable QueenData queen, int mouseX, int mouseY, boolean locks) {
         int max = Trait.maxLevel();
         int gene = menu.data(GeneticLabBlockEntity.DATA_GENE);
         for (Trait trait : Trait.values()) {
@@ -914,7 +978,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
                 mark(graphics, Mark.LOCK, LIST_X + listW() - 13, y, locked ? GOLD : PIP_EMPTY);
             } else {
                 String number = queen == null ? "-" : String.valueOf(level);
-                graphics.text(font, number, leftPos + LIST_X + listW() - 6 - font.width(number), topPos + y, level >= max ? GOLD : TEXT_DIM, false);
+                graphics.drawString(font, number, leftPos + LIST_X + listW() - 6 - font.width(number), topPos + y, level >= max ? GOLD : TEXT_DIM, false);
             }
         }
     }
@@ -924,7 +988,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         return over(mouseX, mouseY, LIST_X + 2, rowY(row) - 1, listW() - 4, ROW_H);
     }
 
-    private void detail(GuiGraphicsExtractor graphics, @Nullable QueenData queen) {
+    private void detail(GuiGraphics graphics, @Nullable QueenData queen) {
         Trait trait = selected();
         int x = textX();
         List<String> name = wrap(Component.translatable(trait.translationKey()).getString(), textW());
@@ -1006,7 +1070,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         List<Hybrid> list = new ArrayList<>();
         ModRegistries.lookup(registries(), ModRegistries.HYBRID).ifPresent(lookup -> lookup.listElements().forEach(holder -> {
             Hybrid hybrid = holder.value();
-            if (knowledge.knowsSpecies(hybrid.first()) && knowledge.knowsSpecies(hybrid.second())) {
+            if (knowledge.knowsSpecies(registries(), hybrid.first()) && knowledge.knowsSpecies(registries(), hybrid.second())) {
                 list.add(hybrid);
             }
         }));
@@ -1015,15 +1079,15 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         return list;
     }
 
-    private static boolean parent(Hybrid hybrid, Identifier species) {
+    private static boolean parent(Hybrid hybrid, ResourceLocation species) {
         return hybrid.first().equals(species) || hybrid.second().equals(species);
     }
 
-    private static Identifier partner(Hybrid hybrid, Identifier species) {
+    private static ResourceLocation partner(Hybrid hybrid, ResourceLocation species) {
         return hybrid.first().equals(species) ? hybrid.second() : hybrid.first();
     }
 
-    private void hybrids(GuiGraphicsExtractor graphics, @Nullable QueenData queen, int mouseX, int mouseY) {
+    private void hybrids(GuiGraphics graphics, @Nullable QueenData queen, int mouseX, int mouseY) {
         List<Hybrid> crosses = crosses(queen);
         int page = GeneticLabMenu.TAB_HYBRID;
         listScroll(graphics, crosses.size(), ROWS - 1, 1, mouseX, mouseY);
@@ -1069,15 +1133,43 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         label(graphics, fit(step, RIGHT_EDGE - 224), 224, GeneticLabMenu.TOOLS_Y + 5, TEXT_DIM);
     }
 
+    /** "Name: Wild in: biomes", or that the species is not found in the wild; and the nest it lives in. */
+    private static String whereToFind(ResourceLocation species) {
+        AntSpecies data = ClientSpecies.get(species);
+        StringBuilder text = new StringBuilder(Tooltips.species(species).getString()).append(": ")
+                .append(data == null ? Component.translatable("book.antcolonies.not_wild").getString() : InfoPanel.wildIn(data));
+        ItemStack nest = InfoPanel.nestBlock(species);
+        if (!nest.isEmpty()) {
+            text.append(". ").append(Component.translatable("book.antcolonies.nest_block", nest.getHoverName()).getString());
+        }
+        return text.toString();
+    }
+
+    /** The cross the parents' hover was last made for, and that hover. */
+    private @Nullable Hybrid parentsFor;
+    private String parentsText = "";
+
+    /** Where to find both parents of a cross, worked out again only when another cross is chosen. */
+    private String parentsText(Hybrid hybrid) {
+        if (!hybrid.equals(parentsFor)) {
+            parentsFor = hybrid;
+            parentsText = whereToFind(hybrid.first()) + "\n" + whereToFind(hybrid.second());
+        }
+        return parentsText;
+    }
+
     /** One cross, in sentences: what it gives, from whom, how likely, and what to do with the Queen in the lab. */
-    private void crossDetail(GuiGraphicsExtractor graphics, Hybrid hybrid, @Nullable QueenData queen) {
+    private void crossDetail(GuiGraphics graphics, Hybrid hybrid, @Nullable QueenData queen) {
         int y = 24;
         List<String> title = wrap(Tooltips.species(hybrid.result()).getString(), textW());
         for (int i = 0; i < Math.min(2, title.size()); i++) {
             y = line(graphics, title.get(i), y, MAGENTA);
         }
+        int parentsY = y;
         y = paragraph(graphics, Component.translatable("gui.antcolonies.lab.hybrid.parents", Tooltips.species(hybrid.first()),
                 Tooltips.species(hybrid.second())), y, TEXT);
+        // Where to find the parents: on hover over their names.
+        hoverText(textX(), parentsY - 1, textW(), y - parentsY, parentsText(hybrid));
         double chance = Math.min(1, hybrid.chance() * AntConfig.get(AntConfig.HYBRID_CHANCE_MULTIPLIER));
         String level = String.format(Locale.ROOT, "%.1f", hybrid.minAverageLevel());
         y = paragraph(graphics, Component.translatable("gui.antcolonies.lab.hybrid.odds", Math.round(chance * 100), level), y, TEXT_DIM);
@@ -1098,7 +1190,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
 
     // --- Stabilization: locking traits and protecting mutations ---
 
-    private void stability(GuiGraphicsExtractor graphics, @Nullable QueenData queen, int mouseX, int mouseY) {
+    private void stability(GuiGraphics graphics, @Nullable QueenData queen, int mouseX, int mouseY) {
         genome(graphics, queen, mouseX, mouseY, true);
         // What the page is for, always in view in the free row under the panels.
         List<String> purpose = wrap(Component.translatable("gui.antcolonies.lab.stability.purpose").getString(), RIGHT_EDGE - PURPOSE_X);
@@ -1113,18 +1205,25 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
             return;
         }
         int gene = menu.data(GeneticLabBlockEntity.DATA_GENE);
-        // Her beneficial mutations, each with its shield.
-        List<Identifier> mutations = GeneticLabBlockEntity.beneficial(queen.genome(), registries());
-        for (int i = 0; i < Math.min(3, mutations.size()); i++) {
-            int y = 44 + i * 10;
-            boolean lit = gene == Trait.values().length + i;
+        // Her beneficial mutations, each with its shield: three rows at a time, every one of them reached with the wheel or the bar.
+        List<ResourceLocation> mutations = GeneticLabBlockEntity.beneficial(queen.genome(), registries());
+        int max = Math.max(0, mutations.size() - MUTATION_ROWS);
+        mutationScroll = Mth.clamp(mutationScroll, 0, max);
+        int barW = max > 0 ? ScrollBar.WIDTH + 1 : 0;
+        mutationBar.draw(graphics, leftPos + detailX() + detailW() - 3 - ScrollBar.WIDTH, topPos + MUTATION_Y - 1, MUTATION_ROWS * 10, mutationScroll,
+                max, MUTATION_ROWS / (double) Math.max(1, mutations.size()), mouseX, mouseY);
+        for (int row = 0; row < MUTATION_ROWS && mutationScroll + row < mutations.size(); row++) {
+            int index = mutationScroll + row;
+            ResourceLocation mutation = mutations.get(index);
+            int y = MUTATION_Y + row * 10;
+            boolean lit = gene == Trait.values().length + index;
             if (lit) {
-                graphics.fill(leftPos + detailX() + 3, topPos + y - 1, leftPos + detailX() + detailW() - 3, topPos + y + 9, 0x553FB8E0);
+                graphics.fill(leftPos + detailX() + 3, topPos + y - 1, leftPos + detailX() + detailW() - 3 - barW, topPos + y + 9, 0x553FB8E0);
             }
-            mark(graphics, Mark.SHIELD, textX(), y, queen.genome().protects(mutations.get(i)) ? GOLD : PIP_EMPTY);
-            hoverText(detailX() + 3, y - 1, detailW() - 6, 10, Component.translatable(Mutation.translationKey(mutations.get(i))).getString() + ": "
-                    + Tooltips.mutationEffectLine(registries(), mutations.get(i)));
-            label(graphics, fit(Component.translatable(Mutation.translationKey(mutations.get(i))).getString(), textW() - 10), textX() + 10, y,
+            mark(graphics, Mark.SHIELD, textX(), y, queen.genome().protects(mutation) ? GOLD : PIP_EMPTY);
+            hoverText(detailX() + 3, y - 1, detailW() - 6 - barW, 10, Component.translatable(Mutation.translationKey(mutation)).getString() + ": "
+                    + Tooltips.mutationEffectLine(registries(), mutation));
+            label(graphics, fit(Component.translatable(Mutation.translationKey(mutation)).getString(), textW() - 10 - barW), textX() + 10, y,
                     lit ? 0xFFFFFFFF : MAGENTA);
         }
         if (mutations.isEmpty()) {
@@ -1159,7 +1258,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
             return Component.translatable("gui.antcolonies.lab.stability.pick");
         }
         String state = GeneticLabBlockEntity.geneStabilized(gene, queen.genome(), registries()) ? "held" : "will";
-        Identifier mutation = GeneticLabBlockEntity.geneMutation(gene, queen.genome(), registries());
+        ResourceLocation mutation = GeneticLabBlockEntity.geneMutation(gene, queen.genome(), registries());
         if (mutation != null) {
             return Component.translatable("gui.antcolonies.lab.stability.mutation." + state, Component.translatable(Mutation.translationKey(mutation)),
                     Tooltips.mutationEffectLine(registries(), mutation));
@@ -1183,7 +1282,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     // --- The strip at the bottom ---
 
     /** The work in progress as a running helix, or what is wrong, or what this page is for; the "?" at its end explains the page in full. */
-    private void strip(GuiGraphicsExtractor graphics, @Nullable QueenData queen) {
+    private void strip(GuiGraphics graphics, @Nullable QueenData queen) {
         int x0 = leftPos + LEFT_X + 2;
         int x1 = leftPos + imageWidth - LEFT_X - 14;
         int y0 = topPos + STRIP_Y;
@@ -1191,7 +1290,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         button(imageWidth - LEFT_X - 12, STRIP_Y, 10, 9, "?", BUTTON_HELP, help(page), true);
         if (!idle()) {
             int time = Math.max(1, menu.data(GeneticLabBlockEntity.DATA_TIME));
-            double progress = Math.clamp(menu.data(GeneticLabBlockEntity.DATA_PROGRESS) / (double) time, 0, 1);
+            double progress = Mth.clamp(menu.data(GeneticLabBlockEntity.DATA_PROGRESS) / (double) time, 0, 1);
             int filled = (int) ((x1 - x0) * progress);
             graphics.fill(x0, y0 + 1, x0 + filled, y0 + 8, 0x40B04FE0);
             float t = time();
@@ -1240,23 +1339,23 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         }
         if (operation == GeneticLabBlockEntity.Operation.STABILIZE && queen != null && registries() != null) {
             int gene = menu.data(GeneticLabBlockEntity.DATA_GENE);
-            Identifier mutation = GeneticLabBlockEntity.geneMutation(gene, queen.genome(), registries());
+            ResourceLocation mutation = GeneticLabBlockEntity.geneMutation(gene, queen.genome(), registries());
             return mutation != null ? Component.translatable(Mutation.translationKey(mutation))
-                    : Component.translatable(Trait.values()[Math.clamp(gene, 0, Trait.values().length - 1)].translationKey());
+                    : Component.translatable(Trait.values()[Mth.clamp(gene, 0, Trait.values().length - 1)].translationKey());
         }
         return Component.translatable(selected().translationKey());
     }
 
     // --- Text helpers ---
 
-    private void centered(GuiGraphicsExtractor graphics, String text, int centerX, int y, int color) {
-        graphics.text(font, text, leftPos + centerX - font.width(text) / 2, topPos + y, color, false);
+    private void centered(GuiGraphics graphics, String text, int centerX, int y, int color) {
+        graphics.drawString(font, text, leftPos + centerX - font.width(text) / 2, topPos + y, color, false);
         noteDrawn(text, leftPos + centerX - font.width(text) / 2, topPos + y);
     }
 
     /** Text centered on a screen x (absolute coordinates), whole on hover when cut. */
-    private void centeredAt(GuiGraphicsExtractor graphics, String text, int centerX, int y, int color) {
-        graphics.text(font, text, centerX - font.width(text) / 2, y, color, false);
+    private void centeredAt(GuiGraphics graphics, String text, int centerX, int y, int color) {
+        graphics.drawString(font, text, centerX - font.width(text) / 2, y, color, false);
         noteDrawn(text, centerX - font.width(text) / 2, y);
     }
 
@@ -1320,9 +1419,9 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         for (var entry : lookup.get().listElements().toList()) {
             Mutation mutation = entry.value();
             if (!mutation.negative() && mutation.catalyst().isPresent() && mutation.catalyst().get().test(catalyst)
-                    && !queen.genome().mutations().contains(entry.key().identifier())) {
-                String effects = Tooltips.mutationEffectLine(registries, entry.key().identifier());
-                return Component.translatable(Mutation.translationKey(entry.key().identifier())).append(effects.isEmpty() ? "" : " (" + effects + ")");
+                    && !queen.genome().mutations().contains(entry.key().location())) {
+                String effects = Tooltips.mutationEffectLine(registries, entry.key().location());
+                return Component.translatable(Mutation.translationKey(entry.key().location())).append(effects.isEmpty() ? "" : " (" + effects + ")");
             }
         }
         return null;
@@ -1377,11 +1476,15 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
             }
             return true;
         }
+        if (page == GeneticLabMenu.TAB_STABILITY && mutationBar.press(mouseX, mouseY)) {
+            mutationScroll = mutationBar.offsetAt(mouseY);
+            return true;
+        }
         if (page == GeneticLabMenu.TAB_STABILITY && idle() && queen != null && registries() != null) {
-            int mutations = Math.min(3, GeneticLabBlockEntity.beneficial(queen.genome(), registries()).size());
-            for (int i = 0; i < mutations; i++) {
-                if (over(mouseX, mouseY, detailX() + 3, 43 + i * 10, detailW() - 6, 10)) {
-                    onButton(GeneticLabMenu.BUTTON_GENE + Trait.values().length + i);
+            int mutations = GeneticLabBlockEntity.beneficial(queen.genome(), registries()).size();
+            for (int row = 0; row < MUTATION_ROWS && mutationScroll + row < mutations; row++) {
+                if (over(mouseX, mouseY, detailX() + 3, MUTATION_Y - 1 + row * 10, detailW() - 6, 10)) {
+                    onButton(GeneticLabMenu.BUTTON_GENE + Trait.values().length + mutationScroll + row);
                     return true;
                 }
             }
@@ -1398,32 +1501,41 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+    public boolean mouseDragged(double eventX, double eventY, int eventButton, double dx, double dy) {
         if (listBar.dragging()) {
-            scroll[menu.tab()] = listBar.offsetAt(event.y());
+            scroll[menu.tab()] = listBar.offsetAt(eventY);
             return true;
         }
-        return super.mouseDragged(event, dx, dy);
+        if (mutationBar.dragging()) {
+            mutationScroll = mutationBar.offsetAt(eventY);
+            return true;
+        }
+        return super.mouseDragged(eventX, eventY, eventButton, dx, dy);
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
+    public boolean mouseReleased(double eventX, double eventY, int eventButton) {
         listBar.release();
-        return super.mouseReleased(event);
+        mutationBar.release();
+        return super.mouseReleased(eventX, eventY, eventButton);
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        if (menu.tab() == GeneticLabMenu.TAB_STABILITY && over(mouseX, mouseY, detailX(), MUTATION_Y - 1, detailW(), MUTATION_ROWS * 10)) {
+            mutationScroll = Math.max(0, mutationScroll - (int) Math.signum(scrollY));
+            return true;
+        }
         if (over(mouseX, mouseY, LIST_X, PANEL_Y, listW(), PANEL_H)) {
             // A page with a list keeps its scroll within it when drawn; a page showing none never goes above the top.
             scroll[menu.tab()] = Math.max(0, scroll[menu.tab()] - (int) Math.signum(scrollY));
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     @Override
-    protected void extractPageTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractPageTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         QueenData queen = queen();
         int page = menu.tab();
         if (page == GeneticLabMenu.TAB_EDITING || page == GeneticLabMenu.TAB_STABILITY) {
@@ -1440,7 +1552,7 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
                             lines.add(Component.translatable("gui.antcolonies.lab.stability.locked").withStyle(ChatFormatting.GOLD));
                         }
                     }
-                    graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+                    graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
                     return;
                 }
             }
@@ -1448,13 +1560,13 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
         if (queen != null && !queen.genome().mutations().isEmpty() && over(mouseX, mouseY, LEFT_X, 62, LEFT_W, 34)) {
             List<Component> lines = new ArrayList<>();
             lines.add(Component.translatable("gui.antcolonies.mutations").withStyle(ChatFormatting.LIGHT_PURPLE));
-            for (Identifier mutation : queen.genome().mutations()) {
+            for (ResourceLocation mutation : queen.genome().mutations()) {
                 boolean flaw = registries() != null && Genetics.isFlaw(mutation, registries());
                 lines.add(Component.translatable(Mutation.translationKey(mutation)).withStyle(flaw ? ChatFormatting.RED : ChatFormatting.LIGHT_PURPLE));
                 Tooltips.mutationEffects(registries(), mutation)
                         .forEach(effect -> lines.add(Component.literal(" ").append(effect).withStyle(ChatFormatting.GRAY)));
             }
-            graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+            graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
             return;
         }
         if (page == GeneticLabMenu.TAB_EDITING && queen != null && queen.genome().level(selected()) < Trait.maxLevel()) {
@@ -1478,14 +1590,14 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
                 return;
             }
             if (over(mouseX, mouseY, textX(), 22, textW(), 20)) {
-                graphics.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.antcolonies.lab.stability.hint.1"),
+                graphics.renderComponentTooltip(font, List.of(Component.translatable("gui.antcolonies.lab.stability.hint.1"),
                         Component.translatable("gui.antcolonies.lab.stability.hint.2").withStyle(ChatFormatting.GRAY),
                         Component.translatable("gui.antcolonies.lab.stability.hint.3").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
                 return;
             }
         }
         if (over(mouseX, mouseY, LEFT_X + 3, 96, LEFT_W - 6, 19)) {
-            graphics.setComponentTooltipForNextFrame(font, List.of(
+            graphics.renderComponentTooltip(font, List.of(
                     Component.translatable("gui.antcolonies.lab.energy_stored",
                             String.format(Locale.ROOT, "%,d", menu.data(GeneticLabBlockEntity.DATA_ENERGY)),
                             String.format(Locale.ROOT, "%,d", GeneticLabBlockEntity.energyCapacity())),
@@ -1493,11 +1605,11 @@ public class GeneticLabScreen extends AntScreen<GeneticLabMenu> {
             return;
         }
         if (hoveredSlot != null && !hoveredSlot.hasItem() && hoveredSlot.container == menu.lab().upgrades()) {
-            graphics.setComponentTooltipForNextFrame(font, UpgradeEffects.Host.LAB.slotLines(), mouseX, mouseY);
+            graphics.renderComponentTooltip(font, UpgradeEffects.Host.LAB.slotLines(), mouseX, mouseY);
         } else if (hoveredSlot != null && !hoveredSlot.hasItem()) {
             String hint = slotHint(hoveredSlot);
             if (hint != null) {
-                graphics.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.antcolonies.lab." + hint)), mouseX, mouseY);
+                graphics.renderComponentTooltip(font, List.of(Component.translatable("gui.antcolonies.lab." + hint)), mouseX, mouseY);
             }
         }
     }

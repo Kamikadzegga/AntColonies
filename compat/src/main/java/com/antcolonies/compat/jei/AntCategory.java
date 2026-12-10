@@ -7,17 +7,20 @@ import com.antcolonies.compat.recipes.AntRecipe;
 import com.antcolonies.AntColonies;
 
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
+import mezz.jei.api.gui.builder.IIngredientAcceptor;
 import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
+import mezz.jei.api.gui.placement.IPlaceable;
+import mezz.jei.api.gui.widgets.ITextWidget;
 import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.category.AbstractRecipeCategory;
-import mezz.jei.api.recipe.types.IRecipeType;
+import mezz.jei.api.recipe.RecipeType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
 import org.jspecify.annotations.Nullable;
@@ -35,15 +38,24 @@ public class AntCategory extends AbstractRecipeCategory<AntRecipe> {
     private final int textLines;
     private final int rows;
 
-    public AntCategory(IRecipeType<AntRecipe> type, String key, ItemLike icon, IGuiHelper guiHelper, int rows, int textLines) {
+    public AntCategory(RecipeType<AntRecipe> type, String key, ItemLike icon, IGuiHelper guiHelper, int rows, int textLines) {
         super(type, Component.translatable("jei.antcolonies." + key), guiHelper.createDrawableItemLike(icon), WIDTH,
                 rows * STEP + 4 + textLines * 10);
         this.textLines = textLines;
         this.rows = rows;
     }
 
-    public static IRecipeType<AntRecipe> type(String name) {
-        return IRecipeType.create(AntColonies.id(name), AntRecipe.class);
+    public static RecipeType<AntRecipe> type(String name) {
+        return new RecipeType<>(AntColonies.id(name), AntRecipe.class);
+    }
+
+    /** The slot rows a category needs: its usual rows, or more when an entry has more inputs than they hold (a JEI category is one height). */
+    public static int rowsFor(List<AntRecipe> recipes, int rows) {
+        int needed = rows;
+        for (AntRecipe recipe : recipes) {
+            needed = Math.max(needed, (recipe.inputs().size() + INPUT_COLUMNS - 1) / INPUT_COLUMNS);
+        }
+        return needed;
     }
 
     @Override
@@ -63,7 +75,7 @@ public class AntCategory extends AbstractRecipeCategory<AntRecipe> {
                     .setStandardSlotBackground()
                     .addItemStacks(stacks)
                     .addRichTooltipCallback((view, tooltip) -> view.getDisplayedItemStack().ifPresent(item -> rest.stream()
-                            .filter(o -> o.stacks().stream().anyMatch(s -> ItemStack.isSameItemSameComponents(s, item)))
+                            .filter(o -> o.stacks().stream().anyMatch(s -> ItemStack.isSameItemSameTags(s, item)))
                             .findFirst().ifPresent(o -> o.tooltip().forEach(tooltip::add))));
         }
         for (int i = 0; i < shown; i++) {
@@ -72,7 +84,9 @@ public class AntCategory extends AbstractRecipeCategory<AntRecipe> {
                     .setStandardSlotBackground();
             if (output.fluid() != null) {
                 // A fluid (the Droplet Centrifuge's result): shown as the fluid itself.
-                slot.setFluidRenderer(output.fluid().getAmount(), false, 16, 16).add(output.fluid().getFluid(), output.fluid().getAmount());
+                slot.setFluidRenderer(output.fluid().getAmount(), false, 16, 16);
+                // Through the parent interface: JEI 15.20 has no covariant override on IRecipeSlotBuilder.
+                ((IIngredientAcceptor<?>) slot).addFluidStack(output.fluid().getFluid(), output.fluid().getAmount());
             } else {
                 slot.addItemStacks(output.stacks());
             }
@@ -84,7 +98,7 @@ public class AntCategory extends AbstractRecipeCategory<AntRecipe> {
 
     @Override
     public void createRecipeExtras(IRecipeExtrasBuilder builder, AntRecipe recipe, IFocusGroup focuses) {
-        builder.addRecipeArrow().setPosition(ARROW_X, 1);
+        builder.addRecipeArrow().setPosition(ARROW_X, 1); // IPlaceable's own method, as in JEI 15.20
         // Text starts under the category's slot rows, so entries line up. What does not fit is cut; a tooltip has the whole text.
         int y = rows * STEP + 4;
         var font = Minecraft.getInstance().font;
@@ -93,15 +107,29 @@ public class AntCategory extends AbstractRecipeCategory<AntRecipe> {
             wrapped.addAll(font.getSplitter().splitLines(line, WIDTH, Style.EMPTY));
         }
         for (int i = 0; i < Math.min(textLines, wrapped.size()); i++) {
-            var text = builder.addText(wrapped.get(i), WIDTH, 10).setPosition(0, y + i * 10).setColor(TEXT_COLOR);
-            if (i == textLines - 1 && wrapped.size() > textLines) {
-                text.setTooltip(recipe.lines());
+            boolean more = i == textLines - 1 && wrapped.size() > textLines;
+            // The last line that fits ends in "..." when more follows.
+            FormattedText line = more ? FormattedText.composite(font.substrByWidth(wrapped.get(i), WIDTH - font.width("...")), FormattedText.of("..."))
+                    : wrapped.get(i);
+            ITextWidget text = builder.addText(line, WIDTH, 10);
+            ((IPlaceable<?>) text).setPosition(0, y + i * 10);
+            text.setColor(TEXT_COLOR);
+            if (more) {
+                setTooltip(text, recipe.lines());
             }
         }
     }
 
+    /** ITextWidget.setTooltip exists only in newer JEI; older ones (ATM9 ships 15.20) show the cut text without it. */
+    private static void setTooltip(ITextWidget text, List<Component> lines) {
+        try {
+            ITextWidget.class.getMethod("setTooltip", java.util.Collection.class).invoke(text, lines);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+        }
+    }
+
     @Override
-    public @Nullable Identifier getIdentifier(AntRecipe recipe) {
+    public @Nullable ResourceLocation getRegistryName(AntRecipe recipe) {
         return recipe.id();
     }
 }

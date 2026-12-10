@@ -14,16 +14,15 @@ import com.antcolonies.companion.menu.RenameCompanionPayload;
 import com.antcolonies.core.config.AntConfig;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Inventory;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import com.antcolonies.port.ClientPacketDistributor;
 import org.jspecify.annotations.Nullable;
 
 /** A companion's screen: the ant itself, who it is, how far it has come, what it wears and what it is told to do. */
@@ -35,7 +34,7 @@ public class CompanionScreen extends AntScreen<CompanionMenu> {
     private static final int TEXT_X = 72;
     private static final int TEXT_W = 120;
     private static final int COMMAND_Y = 117;
-    private static final String[] SLOT_NAMES = {"armor", "costume", "cart"};
+    private static final String[] SLOT_NAMES = {"armor", "hat", "equipment"};
 
     private EditBox name;
     /** The name the server was last sent: closing does not send it a second time. */
@@ -52,7 +51,8 @@ public class CompanionScreen extends AntScreen<CompanionMenu> {
         name = new EditBox(font, leftPos + TEXT_X, topPos + 20, TEXT_W, 12, Component.translatable("gui.antcolonies.companion.name"));
         name.setMaxLength(CompanionMenu.MAX_NAME);
         name.setValue(old);
-        name.setHint(Component.translatable("gui.antcolonies.companion.name"));
+        // The newer game greys an unstyled hint itself; 1.20.1 draws it in the text colour.
+        name.setHint(Component.translatable("gui.antcolonies.companion.name").withStyle(ChatFormatting.DARK_GRAY));
         addRenderableWidget(name);
     }
 
@@ -70,27 +70,27 @@ public class CompanionScreen extends AntScreen<CompanionMenu> {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
-        if (name.isFocused() && !event.isEscape()) {
-            if (event.isConfirmation()) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (name.isFocused() && keyCode != 256) {
+            if ((keyCode == 257 || keyCode == 335)) {
                 sendName();
                 setFocused(null);
                 return true;
             }
             // Letters that are keys too (the inventory key) belong to the name.
-            name.keyPressed(event);
+            name.keyPressed(keyCode, scanCode, modifiers);
             return true;
         }
-        return super.keyPressed(event);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (name.isFocused() && !name.isMouseOver(event.x(), event.y())) {
+    public boolean mouseClicked(double eventX, double eventY, int eventButton) {
+        if (name.isFocused() && !name.isMouseOver(eventX, eventY)) {
             sendName();
             setFocused(null);
         }
-        return super.mouseClicked(event, doubleClick);
+        return super.mouseClicked(eventX, eventY, eventButton);
     }
 
     /** The name goes first: once the server is told the screen is closed, it no longer takes one. */
@@ -107,7 +107,7 @@ public class CompanionScreen extends AntScreen<CompanionMenu> {
     }
 
     @Override
-    protected void extractPage(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractPage(GuiGraphics graphics, int mouseX, int mouseY) {
         Mob mob = menu.mob();
         CompanionData data = Companions.get(mob);
         drawWell(graphics, leftPos + VIEW_X, topPos + VIEW_Y, VIEW_W, VIEW_H);
@@ -115,9 +115,14 @@ public class CompanionScreen extends AntScreen<CompanionMenu> {
             return;
         }
         // With a cart behind it, it is drawn smaller: both fit.
-        int size = (int) (Math.clamp(34 / Math.max(0.45F, mob.getBbWidth()) * 0.75F, 12, 46) * (data.hasCart() ? 0.72F : 1));
-        InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, leftPos + VIEW_X + 2, topPos + VIEW_Y + 2, leftPos + VIEW_X + VIEW_W - 2,
-                topPos + VIEW_Y + VIEW_H - 2, size, 0.1F, mouseX, mouseY, mob);
+        int size = (int) (Mth.clamp(34 / Math.max(0.45F, mob.getBbWidth()) * 0.75F, 12, 46) * (data.hasCart() ? 0.72F : 1));
+        // The box's middle is the entity's middle (a tenth of a block up): its feet are that far below it.
+        int boxX = leftPos + VIEW_X + VIEW_W / 2;
+        int boxY = topPos + VIEW_Y + VIEW_H / 2;
+        graphics.enableScissor(leftPos + VIEW_X + 2, topPos + VIEW_Y + 2, leftPos + VIEW_X + VIEW_W - 2, topPos + VIEW_Y + VIEW_H - 2);
+        InventoryScreen.renderEntityInInventoryFollowsMouse(graphics, boxX, boxY + Math.round((mob.getBbHeight() / 2 + 0.1F) * size), size,
+                boxX - mouseX, boxY - mouseY, mob);
+        graphics.disableScissor();
         int max = AntConfig.get(AntConfig.COMPANION_MAX_LEVEL);
         label(graphics, fit(Companions.guardName(data).getString(), TEXT_W), TEXT_X, 36, INFO);
         label(graphics, Component.translatable("gui.antcolonies.companion.level", data.level(), max), TEXT_X, 47, LABEL);
@@ -152,7 +157,7 @@ public class CompanionScreen extends AntScreen<CompanionMenu> {
     }
 
     @Override
-    protected void extractPageTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractPageTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         Mob mob = menu.mob();
         CompanionData data = Companions.get(mob);
         if (mob == null || data == null) {
@@ -160,15 +165,15 @@ public class CompanionScreen extends AntScreen<CompanionMenu> {
         }
         if (hoveredSlot != null && hoveredSlot.index < SLOT_NAMES.length && !hoveredSlot.hasItem()) {
             String key = "gui.antcolonies.companion.slot." + SLOT_NAMES[hoveredSlot.index];
-            graphics.setComponentTooltipForNextFrame(font, List.of(Component.translatable(key),
+            graphics.renderComponentTooltip(font, List.of(Component.translatable(key),
                     Component.translatable(key + ".hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
         } else if (over(mouseX, mouseY, TEXT_X, 46, TEXT_W, 18)) {
             int max = AntConfig.get(AntConfig.COMPANION_MAX_LEVEL);
-            graphics.setComponentTooltipForNextFrame(font, List.of(data.level() >= max ? Component.translatable("gui.antcolonies.companion.xp.max")
+            graphics.renderComponentTooltip(font, List.of(data.level() >= max ? Component.translatable("gui.antcolonies.companion.xp.max")
                             : Component.translatable("gui.antcolonies.companion.xp", data.xp(), CompanionXp.needed(data.level())),
                     Component.translatable("gui.antcolonies.companion.xp.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
         } else if (over(mouseX, mouseY, VIEW_X, VIEW_Y, VIEW_W, VIEW_H)) {
-            graphics.setComponentTooltipForNextFrame(font, List.of(Companions.guardName(data),
+            graphics.renderComponentTooltip(font, List.of(Companions.guardName(data),
                     Component.translatable("gui.antcolonies.companion.owner", data.owner().map(CompanionData.Owner::name).orElse("?"))
                             .withStyle(ChatFormatting.GRAY),
                     Component.translatable("gui.antcolonies.companion.strength", data.strength()).withStyle(ChatFormatting.GRAY),

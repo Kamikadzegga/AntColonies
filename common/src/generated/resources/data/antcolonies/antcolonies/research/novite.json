@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/novite",
+  "material": "#forge:ingots/novite",
   "species": "antcolonies:novite",
   "tier": "advanced",
   "catalysts": [
@@ -11,9 +11,9 @@
   "requires": [
     "antcolonies:desh"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "stellaris"
     }
   ]

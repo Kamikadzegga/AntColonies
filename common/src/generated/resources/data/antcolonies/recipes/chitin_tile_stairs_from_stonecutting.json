@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "antcolonies:chitin_tiles"
+  },
+  "result": "antcolonies:chitin_tile_stairs",
+  "count": 1
+}

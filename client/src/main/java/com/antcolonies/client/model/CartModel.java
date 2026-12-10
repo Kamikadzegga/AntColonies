@@ -3,6 +3,10 @@ package com.antcolonies.client.model;
 import com.antcolonies.AntColonies;
 import com.antcolonies.client.companion.CompanionLook;
 
+import com.antcolonies.client.renderer.RenderTypes;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -11,10 +15,9 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 
 /** A Cart Ant's cart: its hitch is the origin, the ground is y = 0 (up is -y) and the cart lies towards +z. Ant units. */
-public final class CartModel extends Model<CompanionLook.Cart> {
+public final class CartModel extends Model {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(AntColonies.id("ant_cart"), "main");
     /** Half a wheel's height; its eight sides are four bars laid across each other. */
     private static final float WHEEL = 2.8F;
@@ -24,12 +27,14 @@ public final class CartModel extends Model<CompanionLook.Cart> {
     /** How high over the ground the cart's floor hangs. */
     private static final float HITCH = 3.5F;
 
+    private final ModelPart root;
     private final ModelPart cart;
     private final ModelPart bed;
     private final ModelPart[] wheels = new ModelPart[2];
 
     public CartModel(ModelPart root) {
-        super(root, texture -> RenderTypes.entityCutout(texture));
+        super(texture -> RenderTypes.entityCutout(texture));
+        this.root = root;
         cart = root.getChild("cart");
         bed = cart.getChild("bed");
         wheels[0] = cart.getChild("wheel0");
@@ -75,7 +80,6 @@ public final class CartModel extends Model<CompanionLook.Cart> {
         return LayerDefinition.create(mesh, 64, 32);
     }
 
-    @Override
     public void setupAnim(CompanionLook.Cart state) {
         resetPose();
         // It swings behind the ant as the ant turns, and noses up or down as the ant climbs or leaps.
@@ -84,5 +88,15 @@ public final class CartModel extends Model<CompanionLook.Cart> {
         bed.y += state.rattle();
         wheels[0].xRot = state.roll();
         wheels[1].xRot = state.roll();
+    }
+
+    private void resetPose() {
+        root.getAllParts().forEach(ModelPart::resetPose);
+    }
+
+    @Override
+    public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int light, int overlay, float red, float green, float blue,
+                               float alpha) {
+        root.render(poseStack, buffer, light, overlay, red, green, blue, alpha);
     }
 }

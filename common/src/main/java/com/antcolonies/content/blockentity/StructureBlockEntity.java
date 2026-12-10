@@ -2,16 +2,27 @@ package com.antcolonies.content.blockentity;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.antcolonies.colony.breeding.QueenRearing;
+import com.antcolonies.colony.expedition.Expedition;
+import com.antcolonies.colony.model.Colony;
 import com.antcolonies.colony.model.ForagingMode;
 import com.antcolonies.colony.network.ConnectorNetwork;
 import com.antcolonies.content.block.ColonyPartBlock;
 import com.antcolonies.content.block.ComparatorSource;
 import com.antcolonies.content.block.ExpeditionSiteBlock;
+import com.antcolonies.content.block.FrameWood;
+import com.antcolonies.content.block.GlassDye;
 import com.antcolonies.content.block.StructureBlock;
+import com.antcolonies.content.block.TerrariumBlock;
 import com.antcolonies.colony.model.ColonyStatus;
 import com.antcolonies.colony.model.StructureKind;
 import com.antcolonies.core.config.AntConfig;
@@ -26,17 +37,22 @@ import com.antcolonies.colony.species.AntSpecies;
 import com.antcolonies.colony.species.SpeciesOutput;
 import com.antcolonies.colony.upgrade.SpeciesUpgradeKind;
 import com.antcolonies.colony.upgrade.UpgradeType;
+import com.antcolonies.port.Menus;
+import com.antcolonies.port.ItemData;
+import com.antcolonies.port.PortBlockEntity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import com.antcolonies.port.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
@@ -45,24 +61,33 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.WorldlyContainerHolder;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import com.antcolonies.port.ValueInput;
+import com.antcolonies.port.ValueOutput;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.item.ItemUtil;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemHandlerHelper;
+import net.minecraftforge.items.wrapper.SidedInvWrapper;
 import org.jspecify.annotations.Nullable;
 
 /** Any colony chamber: its slots, upgrades and settings. Its Terrarium's colony does the simulating and tells it the results. */
-public class StructureBlockEntity extends BlockEntity implements WorldlyContainer, MenuProvider, ComparatorSource {
+public class StructureBlockEntity extends PortBlockEntity implements Menus.ClientSideData, ItemComponents, WorldlyContainer, MenuProvider, ComparatorSource, GlassDye.Holder, FrameWood.Holder {
     @Override
     public int comparatorSignal() {
         return kind.job().any() ? ComparatorSource.fill(assigned, capacityShown) : slotFill();
@@ -81,7 +106,8 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
                 fill += (float) stack.getCount() / getMaxStackSize(stack);
             }
         }
-        return Mth.lerpDiscrete(fill / open, 0, 15);
+        // Mth.lerpDiscrete(fill / open, 0, 15) of the newer game.
+        return Mth.floor(fill / open * 14) + (fill > 0 ? 1 : 0);
     }
 
     /** A structure not linked by any Terrarium for this long counts as disconnected. */
@@ -126,8 +152,10 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
     public static final int DATA_FOOD_NOTE = 33;
     public static final int DATA_ITEM_NOTE = 34;
     public static final int DATA_ITEMS_IN = 35;
+    /** A connector's reach in blocks (ConnectorNetwork.ANY_DISTANCE for no end). */
+    public static final int DATA_REACH = 36;
     /** The first of a connector's nine stock amounts, one per filter slot. */
-    public static final int DATA_STOCK = 36;
+    public static final int DATA_STOCK = 37;
     public static final int DATA_COUNT = DATA_STOCK + ConnectorSettings.FILTER_SLOTS;
 
     /** Job site priorities: the colony hands out its workers to higher ones first. */
@@ -140,8 +168,17 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
     private final SimpleContainer upgrades;
     /** Ants the player wants here; -1 for as many as it can take. */
     private int requested = -1;
+    /** The Formicarium whose colony this chamber belongs to (saved): it stays its own while that one exists and reaches it. */
     private @Nullable BlockPos terrarium;
-    private long linkedAt = Long.MIN_VALUE;
+    /** When its colony last worked it; "long ago" (not Long.MIN_VALUE, so "now - then" can't overflow) while it doesn't. */
+    private long linkedAt = NEVER;
+    private static final long NEVER = Long.MIN_VALUE / 2;
+    /** False for a chamber loaded from a save made before chambers kept their Formicarium: it is free, but joins carefully. */
+    private boolean settled = true;
+    /** Its glass's dye colour, null for clear; its own, whatever colony it is in. */
+    private @Nullable DyeColor glassDye;
+    /** The wood of the frame; null is oak. */
+    private @Nullable FrameWood frameWood;
     private int colonyStatus;
     private int assigned;
     private int capacityShown;
@@ -154,7 +191,11 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
     private int rearingStatus;
     /** Finds waiting to be paid out in processed form (Processing upgrades). */
     private final Map<SpeciesOutput, Double> processingCredit = new HashMap<>();
+    /** The colony species (and former species) the credit was last checked against; null since loading. */
+    private @Nullable String creditCheckedFor;
     private boolean syncPending;
+    /** Most ticks a change waits before it goes to clients. */
+    private static final int SYNC_TICKS = 10;
     private int queensRaised;
     /** An ordinary Foraging Site's mode (what its workers look for). */
     private ForagingMode mode = ForagingMode.BALANCED;
@@ -173,7 +214,7 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
                 case DATA_CAPACITY -> capacity();
                 case DATA_STATUS -> siteStatus;
                 case DATA_RATE -> (int) Math.min(Integer.MAX_VALUE, Math.round(rate * 10_000));
-                case DATA_PROGRESS -> (int) Math.round(Math.clamp(progress, 0, 1) * 1000);
+                case DATA_PROGRESS -> (int) Math.round(Mth.clamp(progress, 0, 1) * 1000);
                 case DATA_REARING -> (int) rearingProgress;
                 case DATA_REARING_STATUS -> rearingStatus;
                 case DATA_COLONY_STATUS -> colonyStatus;
@@ -204,6 +245,9 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
                 case DATA_FOOD_NOTE -> connector == null ? 0 : connector.foodNote.ordinal();
                 case DATA_ITEM_NOTE -> connector == null ? 0 : connector.itemNote.ordinal();
                 case DATA_ITEMS_IN -> connector == null ? 0 : (int) Math.round(connector.itemsIn * 10);
+                // An open connector (from before owners) links only within the config's range, whatever its upgrades.
+                case DATA_REACH -> connector == null ? 0 : connector.open ? AntConfig.get(AntConfig.CONNECTOR_RANGE)
+                        : ConnectorNetwork.reach(StructureBlockEntity.this);
                 default -> connector != null && id >= DATA_STOCK && id < DATA_COUNT ? connector.stock[id - DATA_STOCK] : 0;
             };
         }
@@ -242,6 +286,10 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
                 super.setChanged();
                 StructureBlockEntity.this.setChanged();
                 contentsChanged();
+                // A Range Upgrade changes how far a connector reaches: the network learns it at once.
+                if (connector != null) {
+                    connectorChanged();
+                }
             }
         };
     }
@@ -264,7 +312,7 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
         if (stack.getItem() instanceof UpgradeItem upgrade) {
             return kind.allows(upgrade.type());
         }
-        return stack.is(ModItems.SPECIES_UPGRADE.get()) && kind.takesSpeciesUpgrades() && stack.has(ModDataComponents.SPECIES_UPGRADE.get());
+        return stack.is(ModItems.SPECIES_UPGRADE.get()) && kind.takesSpeciesUpgrades() && ItemData.has(stack, ModDataComponents.SPECIES_UPGRADE.get());
     }
 
     public int upgradeTier(UpgradeType type) {
@@ -280,13 +328,13 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
         return sum;
     }
 
-    public int speciesUpgradeTier(Identifier species, SpeciesUpgradeKind upgradeKind) {
+    public int speciesUpgradeTier(ResourceLocation species, SpeciesUpgradeKind upgradeKind) {
         if (!kind.takesSpeciesUpgrades()) {
             return 0;
         }
         int sum = 0;
         for (int slot = 0; slot < upgrades.getContainerSize(); slot++) {
-            SpeciesUpgrade upgrade = upgrades.getItem(slot).get(ModDataComponents.SPECIES_UPGRADE.get());
+            SpeciesUpgrade upgrade = ItemData.get(upgrades.getItem(slot), ModDataComponents.SPECIES_UPGRADE.get());
             if (upgrade != null && upgrade.kind() == upgradeKind && upgrade.species().equals(species)) {
                 sum += upgrade.tier();
             }
@@ -326,16 +374,64 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
     }
 
     public void setProgress(double progress) {
-        this.progress = Math.max(0, progress);
+        double now = Math.max(0, progress);
+        if (now != this.progress) {
+            this.progress = now;
+            markUnsaved();
+        }
+    }
+
+    /** The chunk is saved with this block's new numbers, but no neighbour is told: nothing a comparator reads changed. */
+    private void markUnsaved() {
+        if (level != null) {
+            level.blockEntityChanged(worldPosition);
+        }
     }
 
     public double addProcessingCredit(SpeciesOutput output, double amount) {
         return processingCredit.merge(output, amount, Double::sum);
     }
 
+    public double processingCredit(SpeciesOutput output) {
+        return processingCredit.getOrDefault(output, 0.0);
+    }
+
+    /** Drops credit for finds the colony can no longer make: after loading (the data may have changed) and when its species changes. */
+    private void checkProcessingCredit(ServerLevel level) {
+        BlockPos home = terrarium();
+        if (processingCredit.isEmpty() || home == null || !level.isLoaded(home)
+                || !(level.getBlockEntity(home) instanceof TerrariumBlockEntity terrarium)) {
+            return;
+        }
+        Colony colony = terrarium.colony();
+        String species = colony.species() + "/" + colony.formerSpecies();
+        if (species.equals(creditCheckedFor)) {
+            return;
+        }
+        creditCheckedFor = species;
+        // Every find either species could make here: its own outputs and its expedition finds.
+        Set<SpeciesOutput> current = new HashSet<>();
+        for (ResourceLocation id : Arrays.asList(colony.species(), colony.formerSpecies())) {
+            AntSpecies made = ModRegistries.species(level.registryAccess(), id);
+            if (made == null) {
+                continue;
+            }
+            current.addAll(made.production().outputs());
+            for (Expedition expedition : Expedition.all(level.registryAccess())) {
+                current.addAll(expedition.outputsFor(id));
+            }
+        }
+        if (processingCredit.keySet().retainAll(current)) {
+            setChanged();
+        }
+    }
+
     /** The colony's step tells the site what it got. */
     public void setAssignment(int assigned, int capacity, int status, double rate) {
         boolean visible = this.assigned != assigned || this.siteStatus != status;
+        // The comparator reads the ants against the capacity: only a change there is told to the neighbours.
+        boolean signal = this.assigned != assigned || this.capacityShown != capacity;
+        boolean changed = visible || signal || this.rate != rate;
         this.assigned = assigned;
         this.capacityShown = capacity;
         this.siteStatus = status;
@@ -343,7 +439,11 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
         if (visible) {
             contentsChanged();
         }
-        setChanged();
+        if (signal) {
+            setChanged();
+        } else if (changed) {
+            markUnsaved();
+        }
         // A Nether or End Foraging Site's portal glows while ants are out on expeditions through it.
         if (kind.expedition() && level != null && getBlockState().hasProperty(ExpeditionSiteBlock.ACTIVE)) {
             boolean active = assigned > 0;
@@ -383,7 +483,7 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
     }
 
     public void setPriority(int priority) {
-        this.priority = Math.clamp(priority, PRIORITY_LOW, PRIORITY_HIGH);
+        this.priority = Mth.clamp(priority, PRIORITY_LOW, PRIORITY_HIGH);
         setChanged();
         contentsChanged();
     }
@@ -395,8 +495,10 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
     // --- The link to a colony ---
 
     public void linkTo(BlockPos terrarium, int colonyStatus) {
-        boolean changed = !terrarium.equals(this.terrarium);
+        // The scan that took it already set its Formicarium: clients learn of the link only if it was not linked before.
+        boolean changed = !terrarium.equals(this.terrarium) || !isLinked();
         this.terrarium = terrarium.immutable();
+        settled = true;
         this.colonyStatus = colonyStatus;
         if (level != null) {
             linkedAt = level.getGameTime();
@@ -416,6 +518,43 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
 
     public @Nullable BlockPos terrarium() {
         return isLinked() ? terrarium : null;
+    }
+
+    /** The Formicarium it belongs to, worked by it lately or not (while that one is unloaded, say). */
+    public @Nullable BlockPos home() {
+        return terrarium;
+    }
+
+    public boolean settled() {
+        return settled;
+    }
+
+    /** Its Formicarium's scan takes it: from now on no other colony does, until it lets go or is gone. */
+    public void joinColony(BlockPos home) {
+        if (!home.equals(terrarium) || !settled) {
+            terrarium = home.immutable();
+            settled = true;
+            setChanged();
+        }
+    }
+
+    /** Leaves the colony of the Formicarium at {@code home}, if it is in it: free for any. */
+    public void leaveColony(BlockPos home) {
+        if (home.equals(terrarium)) {
+            terrarium = null;
+            setChanged();
+            lapse();
+        }
+    }
+
+    /** No colony works it any more: no ants, and a glass case again, whatever its colony was. */
+    private void lapse() {
+        linkedAt = NEVER;
+        assigned = 0;
+        contentsChanged();
+        if (level != null && ColonyPartBlock.upright(getBlockState())) {
+            level.setBlock(worldPosition, getBlockState().setValue(ColonyPartBlock.UPRIGHT, false), Block.UPDATE_CLIENTS);
+        }
     }
 
     public int colonyStatus() {
@@ -493,7 +632,13 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
     }
 
     private static int slotLimit(ItemStack stack, int storageTier) {
-        return Math.max(1, stack.getMaxStackSize()) * (1 + storageTier);
+        return compacted(stack, 1 + storageTier);
+    }
+
+    /** A compacting slot of {@code stacks} stacks: an item that does not stack (a damaged sword) still goes one to a slot. */
+    public static int compacted(ItemStack stack, int stacks) {
+        int max = Math.max(1, stack.getMaxStackSize());
+        return max == 1 ? 1 : max * Math.max(1, stacks);
     }
 
     /** Whether this upgrade can come out: a Storage Upgrade can't while the Storage holds more than it would without it. */
@@ -533,7 +678,6 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
     }
 
     /** Hoppers, pipes and the screen ask this: a compacting Storage takes more than a stack per slot. */
-    @Override
     public int getMaxStackSize(ItemStack stack) {
         return slotLimit(stack);
     }
@@ -551,6 +695,81 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
     /** Clients will get the change (the Storage's heap, a site's ants) at the next sync. */
     public void contentsChanged() {
         syncPending = true;
+        heapStale = true;
+    }
+
+    /** A Storage's stack changed in place (a shift-click that moved part of it): its heap and item count change too. */
+    @Override
+    public void setChanged() {
+        super.setChanged();
+        if (kind == StructureKind.STORAGE) {
+            contentsChanged();
+        }
+    }
+
+    // --- The Storage's heap ---
+
+    /** Kinds of item clients are told of, biggest first: the heap on a Storage shows five. */
+    public static final int HEAP_KINDS = 5;
+    /** A Storage holding more than this many items can't be broken by a player: they take the items out first. */
+    public static final int MAX_ITEMS_TO_BREAK = 128;
+
+    /** One kind of item on the heap: the item (as a single) and how many the Storage holds. */
+    private record HeapItem(ItemStack item, int count) {
+        static final Codec<HeapItem> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ItemStack.CODEC.fieldOf("item").forGetter(HeapItem::item),
+                Codec.intRange(1, Integer.MAX_VALUE).fieldOf("count").forGetter(HeapItem::count)
+        ).apply(i, HeapItem::new));
+    }
+
+    /** On the server, counted again when the contents change; on a client, the last sync's. */
+    private List<ItemStack> heap = List.of();
+    private boolean heapStale = true;
+    /** On a client: the number of items the Storage holds, as last synced. */
+    private int syncedItems;
+
+    /** The kinds of item a Storage holds most of, biggest first; each stack's count is that item's total. */
+    public List<ItemStack> storageHeap() {
+        if (!clientSide() && heapStale) {
+            heap = countHeap();
+            heapStale = false;
+        }
+        return heap;
+    }
+
+    /** How many items the Storage holds, locked slots too: all of it drops (a client knows the number of the last sync). */
+    public int storedItems() {
+        if (clientSide()) {
+            return syncedItems;
+        }
+        int total = 0;
+        for (ItemStack stack : items) {
+            total += stack.getCount();
+        }
+        return total;
+    }
+
+    /** A Storage too full to break: its items would spill by the thousand. */
+    public boolean tooFullToBreak() {
+        return kind == StructureKind.STORAGE && storedItems() > MAX_ITEMS_TO_BREAK;
+    }
+
+    private boolean clientSide() {
+        return level != null && level.isClientSide();
+    }
+
+    private List<ItemStack> countHeap() {
+        if (kind != StructureKind.STORAGE) {
+            return List.of();
+        }
+        // In slot order, so equal piles keep their places.
+        Map<Item, ItemStack> totals = new LinkedHashMap<>();
+        for (ItemStack stack : items) {
+            if (!stack.isEmpty()) {
+                totals.merge(stack.getItem(), stack.copy(), (total, more) -> total.copyWithCount(total.getCount() + more.getCount()));
+            }
+        }
+        return totals.values().stream().sorted(Comparator.comparingInt(ItemStack::getCount).reversed()).limit(HEAP_KINDS).toList();
     }
 
     // --- Ticking: syncing, automation, losing the link ---
@@ -558,41 +777,70 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
     public static void serverTick(Level level, BlockPos pos, BlockState state, StructureBlockEntity be) {
         long time = level.getGameTime();
         be.returnHeldItems();
-        if (be.terrarium != null && time - be.linkedAt >= LINK_TIMEOUT) {
-            be.terrarium = null;
-            be.assigned = 0;
-            be.contentsChanged();
-            // No colony any more: a glass case again, whatever its colony was.
-            if (ColonyPartBlock.upright(state)) {
-                level.setBlock(pos, state.setValue(ColonyPartBlock.UPRIGHT, false),
-                        Block.UPDATE_CLIENTS);
-            }
+        // Not worked for a while: it keeps its Formicarium (only unloaded, perhaps), but has no ants now.
+        if (be.linkedAt != NEVER && time - be.linkedAt >= LINK_TIMEOUT) {
+            be.lapse();
+        }
+        // Its Formicarium is gone: it is free.
+        if (be.terrarium != null && Math.floorMod(time + pos.asLong(), 20) == 0 && level.isLoaded(be.terrarium)
+                && !(level.getBlockState(be.terrarium).getBlock() instanceof TerrariumBlock)) {
+            be.leaveColony(be.terrarium);
         }
         if ((time + pos.asLong()) % 20 == 0 && level instanceof ServerLevel serverLevel) {
-            if (be.kind == StructureKind.STORAGE && be.upgradeTier(UpgradeType.AUTOMATION) > 0) {
-                be.pushDown(serverLevel, pos);
+            // A redstone signal pauses a Storage's automation, as it pauses a job site.
+            if (be.kind == StructureKind.STORAGE && be.upgradeTier(UpgradeType.AUTOMATION) > 0 && !level.hasNeighborSignal(pos)) {
+                be.pushOut(serverLevel, pos);
             }
+            be.checkProcessingCredit(serverLevel);
         }
-        if (be.syncPending && time % 10 == 0) {
+        if (be.syncPending && syncDue(time, pos)) {
             be.syncPending = false;
             level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }
     }
 
-    /** Automation: a Storage empties into the container under it, 16 items a second per tier. */
-    private void pushDown(ServerLevel level, BlockPos pos) {
-        var target = level.getCapability(Capabilities.Item.BLOCK, pos.below(), Direction.UP);
-        if (target == null) {
-            return;
+    /** Whether a chamber's waiting change goes to clients now: on a tick of its own place, so a colony's chambers don't all sync at once. */
+    public static boolean syncDue(long time, BlockPos pos) {
+        return (time + TerrariumBlockEntity.phase(pos, SYNC_TICKS)) % SYNC_TICKS == 0;
+    }
+
+    /** Items each Automation Upgrade tier pushes out a second. */
+    private static final int PUSHED_PER_TIER = 16;
+    /** Automation fills the container under the Storage first, then those beside it, then the one above. */
+    private static final Direction[] PUSH_ORDER = {Direction.DOWN, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.UP};
+
+    /** Automation: a Storage empties into the containers around it, never into a colony's own blocks. */
+    private void pushOut(ServerLevel level, BlockPos pos) {
+        int budget = PUSHED_PER_TIER * upgradeTier(UpgradeType.AUTOMATION);
+        for (Direction side : PUSH_ORDER) {
+            if (budget <= 0) {
+                return;
+            }
+            BlockPos next = pos.relative(side);
+            if (ColonyPartBlock.joins(level.getBlockState(next))) {
+                continue;
+            }
+            BlockEntity neighbour = level.getBlockEntity(next);
+            IItemHandler target = neighbour == null ? null : neighbour.getCapability(ForgeCapabilities.ITEM_HANDLER, side.getOpposite()).orElse(null);
+            if (target == null && neighbour == null && level.getBlockState(next).getBlock() instanceof WorldlyContainerHolder holder) {
+                // A block that is a container without a block entity, such as the composter.
+                target = new SidedInvWrapper(holder.getContainer(level.getBlockState(next), level, next), side.getOpposite());
+            }
+            if (target != null) {
+                budget = pushInto(target, budget);
+            }
         }
-        int budget = 16 * upgradeTier(UpgradeType.AUTOMATION);
+    }
+
+    /** Moves up to {@code budget} items into one container; returns what is left of the budget. */
+    private int pushInto(IItemHandler target, int budget) {
         for (int slot = 0; slot < unlockedSlots() && budget > 0; slot++) {
             ItemStack stack = items.get(slot);
             if (stack.isEmpty()) {
                 continue;
             }
             int moving = Math.min(budget, stack.getCount());
-            ItemStack left = ItemUtil.insertItemReturnRemaining(target, stack.copyWithCount(moving), false, null);
+            ItemStack left = ItemHandlerHelper.insertItem(target, stack.copyWithCount(moving), false);
             int inserted = moving - left.getCount();
             if (inserted > 0) {
                 stack.shrink(inserted);
@@ -601,13 +849,65 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
                 contentsChanged();
             }
         }
+        return budget;
+    }
+
+    // --- Capabilities ---
+
+    /** A Colony Connector's slots only name items: it has no items to give or take. */
+    private final SidedCaps<IItemHandler> itemCaps = new SidedCaps<>(side -> kind() == StructureKind.COLONY_CONNECTOR ? null : new StorageItems(this, side));
+
+    @Override
+    public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
+        return capability == ForgeCapabilities.ITEM_HANDLER ? itemCaps.get(side).cast() : super.getCapability(capability, side);
+    }
+
+    @Override
+    public void invalidateCaps() {
+        super.invalidateCaps();
+        itemCaps.invalidate();
+    }
+
+    /** Hoppers and pipes by the slot rules; a compacting Storage takes more than a stack per slot (1.20.1's wrapper stops at one). */
+    private static final class StorageItems extends SidedInvWrapper {
+        private final StructureBlockEntity structure;
+
+        StorageItems(StructureBlockEntity structure, @Nullable Direction side) {
+            // A mod that gives no face gets the same rules: every face has the same ones.
+            super(structure, side == null ? Direction.UP : side);
+            this.structure = structure;
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            if (stack.isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+            int index = getSlot(structure, slot, side);
+            if (index == -1 || !structure.canPlaceItemThroughFace(index, stack, side) || !structure.canPlaceItem(index, stack)) {
+                return stack;
+            }
+            ItemStack held = structure.getItem(index);
+            if (!held.isEmpty() && !ItemHandlerHelper.canItemStacksStack(held, stack)) {
+                return stack;
+            }
+            int moved = Math.min(stack.getCount(), structure.slotLimit(stack) - held.getCount());
+            if (moved <= 0) {
+                return stack;
+            }
+            if (!simulate) {
+                structure.setItem(index, stack.copyWithCount(held.getCount() + moved));
+            }
+            return moved == stack.getCount() ? ItemStack.EMPTY : stack.copyWithCount(stack.getCount() - moved);
+        }
     }
 
     // --- Container ---
 
     @Override
     public int getContainerSize() {
-        return items.size();
+        // A connector's filter marks are no items: to anything that walks it as a container it has no slots.
+        return connector != null ? 0 : items.size();
     }
 
     @Override
@@ -638,12 +938,27 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
         return connector != null ? ItemStack.EMPTY : ContainerHelper.takeItem(items, slot);
     }
 
+    /** Never more than the slot takes, but a slot already over its limit (an old save) may be set back to what it held. */
     @Override
     public void setItem(int slot, ItemStack stack) {
+        ItemStack held = getItem(slot);
+        int keep = ItemStack.isSameItemSameTags(held, stack) ? held.getCount() : 0;
         items.set(slot, stack);
-        stack.limitSize(getMaxStackSize(stack));
+        int limit = Math.max(getMaxStackSize(stack), keep);
+        if (stack.getCount() > limit) {
+            stack.setCount(limit);
+        }
         setChanged();
         contentsChanged();
+    }
+
+    /** Inside a pipe's transaction (perhaps only simulated) the slot just changes: NeoForge marks it changed once on commit. */
+    public void setItem(int slot, ItemStack stack, boolean insideTransaction) {
+        if (insideTransaction) {
+            items.set(slot, stack);
+        } else {
+            setItem(slot, stack);
+        }
     }
 
     @Override
@@ -680,15 +995,21 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
     }
 
     private static final int[] NO_SLOTS = {};
+    /** The slots pipes reach, kept while their number stays the same (pipes ask for every slot they touch). */
+    private int[] faceSlots = NO_SLOTS;
 
     @Override
     public int[] getSlotsForFace(Direction side) {
-        return switch (kind) {
-            case STORAGE, FORAGING_SITE, NETHER_FORAGING_SITE, END_FORAGING_SITE, LIQUID_CHAMBER, HUNTING_GROUND, HARVESTING_SITE ->
-                    range(0, unlockedSlots());
-            case QUEEN_CHAMBER -> range(0, items.size());
-            default -> NO_SLOTS;
+        int count = switch (kind) {
+            // A Storage's locked slots (a lowered config) can still be emptied: their items count against breaking it.
+            case STORAGE, QUEEN_CHAMBER -> items.size();
+            case FORAGING_SITE, NETHER_FORAGING_SITE, END_FORAGING_SITE, LIQUID_CHAMBER, HUNTING_GROUND, HARVESTING_SITE -> unlockedSlots();
+            default -> 0;
         };
+        if (faceSlots.length != count) {
+            faceSlots = range(0, count);
+        }
+        return faceSlots;
     }
 
     private static int[] range(int from, int to) {
@@ -724,6 +1045,12 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
         return new StructureMenu(containerId, inventory, this);
     }
 
+    /** Its place, for the client's screen: written on every opening (a spectator's and a machine's too). */
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        buffer.writeBlockPos(worldPosition);
+    }
+
     /** The Storage's renderer draws its heap from this box. */
     public AABB getRenderBox() {
         return new AABB(worldPosition).inflate(0.5);
@@ -738,6 +1065,9 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
             // A connector's filter only names items: there is nothing in it to drop.
             items.clear();
         }
+        if (level != null && !level.isClientSide()) {
+            dropInStacks(level, pos);
+        }
         super.preRemoveSideEffects(pos, state);
         if (level != null) {
             Containers.dropContents(level, pos, items);
@@ -748,12 +1078,47 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
         }
     }
 
+    /**
+     * Moves what a slot holds over its limit (a save from before one unstackable item per slot, a lost Storage Upgrade)
+     * into empty slots, open ones first; what finds no room stays where it is.
+     */
+    private void spreadOverfull() {
+        if (!kind.stores()) {
+            return;
+        }
+        for (int slot = 0; slot < items.size(); slot++) {
+            ItemStack stack = items.get(slot);
+            int limit = slotLimit(stack);
+            for (int target = 0; target < items.size() && stack.getCount() > limit; target++) {
+                if (items.get(target).isEmpty()) {
+                    items.set(target, stack.split(Math.min(limit, stack.getCount() - limit)));
+                }
+            }
+        }
+    }
+
+    /**
+     * Drops the slots in whole stacks, never more than the item stacks to: a compacted slot spills as few item entities
+     * as it can, and none holds two of an item that does not stack.
+     */
+    private void dropInStacks(Level level, BlockPos pos) {
+        for (int slot = 0; slot < items.size(); slot++) {
+            ItemStack stack = items.get(slot);
+            while (!stack.isEmpty()) {
+                ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                        stack.split(Math.max(1, stack.getMaxStackSize())));
+                level.addFreshEntity(entity);
+            }
+            items.set(slot, ItemStack.EMPTY);
+        }
+    }
+
     /** A Colony Connector joins its channel's network when it loads (the network remembers it while unloaded too). */
     @Override
     public void onLoad() {
         super.onLoad();
         if (connector != null && level instanceof ServerLevel serverLevel) {
-            ConnectorNetwork.register(serverLevel, worldPosition, connector.channel);
+            ConnectorNetwork.register(serverLevel, worldPosition, connector, ConnectorNetwork.rangeTiers(this));
         }
     }
 
@@ -780,7 +1145,7 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
         }
         ItemStack mark = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
         // The stock to keep belongs to the item: another item starts without one.
-        if (!ItemStack.isSameItemSameComponents(items.get(slot), mark)) {
+        if (!ItemStack.isSameItemSameTags(items.get(slot), mark)) {
             connector.stock[slot] = 0;
         }
         items.set(slot, mark);
@@ -789,10 +1154,36 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
 
     public void connectorChanged() {
         if (connector != null && level instanceof ServerLevel serverLevel) {
-            ConnectorNetwork.register(serverLevel, worldPosition, connector.channel);
+            ConnectorNetwork.register(serverLevel, worldPosition, connector, ConnectorNetwork.rangeTiers(this));
         }
         setChanged();
         contentsChanged();
+    }
+
+    /**
+     * Makes a player the owner of a Colony Connector that has none (placing it, or its screen's Claim button); a machine
+     * acting as a player and a spectator never own one. True if it became theirs.
+     */
+    public boolean claim(Player player) {
+        if (connector == null || connector.owner != null || player instanceof FakePlayer || player.isSpectator()
+                || !(level instanceof ServerLevel)) {
+            return false;
+        }
+        connector.claim(player.getUUID(), player.getGameProfile().getName());
+        connectorChanged();
+        return true;
+    }
+
+    /** A Colony Connector belongs to the player who places it; one a machine placed trades with none until a player claims it. */
+    public void placedBy(Player player) {
+        if (player instanceof FakePlayer) {
+            if (connector != null && connector.owner == null && connector.open && level instanceof ServerLevel) {
+                connector.open = false;
+                connectorChanged();
+            }
+            return;
+        }
+        claim(player);
     }
 
     // --- Saving and syncing ---
@@ -800,19 +1191,31 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        items = NonNullList.withSize(kind.slots(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input, items); // saves from before compacting Storage
-        for (StoredSlot stored : input.listOrEmpty("stored", StoredSlot.CODEC)) {
-            if (stored.slot() >= 0 && stored.slot() < items.size()) {
-                items.set(stored.slot(), stored.item().copyWithCount(stored.count()));
+        // A client's sync has the heap, not the slots: an open screen's menu sends the slots it shows.
+        boolean synced = input.getBooleanOr("synced", false);
+        if (!synced) {
+            items = NonNullList.withSize(kind.slots(), ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(input.tag(), items); // saves from before compacting Storage
+            for (StoredSlot stored : input.listOrEmpty("stored", StoredSlot.CODEC)) {
+                if (stored.slot() >= 0 && stored.slot() < items.size()) {
+                    items.set(stored.slot(), stored.item().copyWithCount(stored.count()));
+                }
             }
         }
+        heap = input.read("heap", HeapItem.CODEC.listOf()).orElse(List.of()).stream()
+                .map(kept -> kept.item().copyWithCount(kept.count())).toList();
+        heapStale = !synced;
+        syncedItems = input.getIntOr("stored_items", 0);
+        creditCheckedFor = null;
         upgrades.clearContent();
         int slot = 0;
-        for (ItemStack stack : input.listOrEmpty("upgrades", ItemStack.OPTIONAL_CODEC)) {
+        for (ItemStack stack : input.listOrEmpty("upgrades", ItemData.OPTIONAL_CODEC)) {
             if (slot < upgrades.getContainerSize()) {
                 upgrades.setItem(slot++, stack);
             }
+        }
+        if (!synced) {
+            spreadOverfull();
         }
         requested = input.getIntOr("requested", -1);
         progress = input.getDoubleOr("progress", 0);
@@ -826,7 +1229,7 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
         // Chambers saved before modes, switches and priorities existed load as Balanced, on and normal.
         mode = ForagingMode.byId(input.getIntOr("mode", 0));
         enabled = input.getBooleanOr("enabled", true);
-        priority = Math.clamp(input.getIntOr("priority", PRIORITY_NORMAL), PRIORITY_LOW, PRIORITY_HIGH);
+        priority = Mth.clamp(input.getIntOr("priority", PRIORITY_NORMAL), PRIORITY_LOW, PRIORITY_HIGH);
         if (connector != null) {
             connector.load(input);
         }
@@ -842,23 +1245,35 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
         rate = input.getDoubleOr("rate", 0);
         capacityShown = input.getIntOr("capacity", capacityShown);
         terrarium = input.read("terrarium", BlockPos.CODEC).orElse(null);
+        // "linked" comes with a sync only: loaded from the world, a chamber waits for its colony's next step.
         if (terrarium != null && input.getBooleanOr("linked", false)) {
             linkedAt = level != null ? level.getGameTime() : Long.MAX_VALUE / 2;
+        } else {
+            linkedAt = NEVER;
         }
+        settled = input.getBooleanOr("settled", false);
+        DyeColor before = glassDye;
+        glassDye = GlassDye.load(input);
+        GlassDye.loaded(this, before, glassDye);
+        FrameWood beforeWood = frameWood;
+        frameWood = FrameWood.load(input);
+        FrameWood.loaded(this, beforeWood, frameWood);
     }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        // A compacting Storage slot can hold more than an item stack may save (99): each is saved as one item and its count.
-        ValueOutput.TypedOutputList<StoredSlot> stored = output.list("stored", StoredSlot.CODEC);
-        for (int slot = 0; slot < items.size(); slot++) {
-            ItemStack stack = items.get(slot);
-            if (!stack.isEmpty()) {
-                stored.add(new StoredSlot(slot, stack.copyWithCount(1), stack.getCount()));
+        if (!writingSync) {
+            // A compacting Storage slot can hold more than an item stack may save (99): each is saved as one item and its count.
+            ValueOutput.TypedOutputList<StoredSlot> stored = output.list("stored", StoredSlot.CODEC);
+            for (int slot = 0; slot < items.size(); slot++) {
+                ItemStack stack = items.get(slot);
+                if (!stack.isEmpty()) {
+                    stored.add(new StoredSlot(slot, stack.copyWithCount(1), stack.getCount()));
+                }
             }
         }
-        ValueOutput.TypedOutputList<ItemStack> list = output.list("upgrades", ItemStack.OPTIONAL_CODEC);
+        ValueOutput.TypedOutputList<ItemStack> list = output.list("upgrades", ItemData.OPTIONAL_CODEC);
         for (int slot = 0; slot < upgrades.getContainerSize(); slot++) {
             list.add(upgrades.getItem(slot));
         }
@@ -885,11 +1300,68 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
         if (connector != null) {
             connector.save(output);
         }
+        // The colony it belongs to: a neighbour's scan never takes it while that one exists and reaches it.
+        if (terrarium != null) {
+            output.store("terrarium", BlockPos.CODEC, terrarium);
+        }
+        output.putBoolean("settled", settled);
+        GlassDye.save(output, glassDye);
+        FrameWood.save(output, frameWood);
     }
 
     @Override
+    public @Nullable DyeColor glassDye() {
+        return glassDye;
+    }
+
+    @Override
+    public void setGlassDye(@Nullable DyeColor dye) {
+        glassDye = dye;
+    }
+
+    @Override
+    public @Nullable FrameWood frameWood() {
+        return frameWood;
+    }
+
+    @Override
+    public void setFrameWood(@Nullable FrameWood wood) {
+        frameWood = wood;
+    }
+
+    @Override
+    public void applyImplicitComponents(ItemStack components) {
+        glassDye = GlassDye.fromItem(components);
+        frameWood = FrameWood.fromItem(components);
+    }
+
+    /** The loot table copies the glass colour onto the dropped item. */
+    @Override
+    public void collectImplicitComponents(ItemStack components) {
+        GlassDye.toItem(components, glassDye);
+        FrameWood.toItem(components, frameWood);
+    }
+
+    /** While the sync is written: the slots are left out (not encoded only to be thrown away). */
+    private boolean writingSync;
+
+    @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag tag = saveCustomOnly(registries);
+        // Not every slot: a Storage sends its heap and how many items it holds.
+        CompoundTag tag;
+        writingSync = true;
+        try {
+            tag = saveCustomOnly(registries);
+        } finally {
+            writingSync = false;
+        }
+        tag.putBoolean("synced", true);
+        if (kind == StructureKind.STORAGE) {
+            heapStale = true;
+            List<HeapItem> sent = storageHeap().stream().map(stack -> new HeapItem(stack.copyWithCount(1), stack.getCount())).toList();
+            ValueOutput.of(tag, registries).store("heap", HeapItem.CODEC.listOf(), sent);
+            tag.putInt("stored_items", storedItems());
+        }
         tag.putInt("assigned", assigned);
         tag.putBoolean("contested", isContested());
         tag.putInt("site_status", siteStatus);
@@ -898,7 +1370,7 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
         tag.putInt("capacity", capacity());
         tag.putBoolean("linked", isLinked());
         if (terrarium != null) {
-            tag.store("terrarium", BlockPos.CODEC, terrarium);
+            ValueOutput.of(tag, registries).store("terrarium", BlockPos.CODEC, terrarium);
         }
         return tag;
     }
@@ -910,7 +1382,7 @@ public class StructureBlockEntity extends BlockEntity implements WorldlyContaine
 
     /** On the client: whether the last sync said a colony works this structure (for its ants and glow). */
     public boolean clientLinked() {
-        return terrarium != null && linkedAt != Long.MIN_VALUE;
+        return terrarium != null && linkedAt != NEVER;
     }
 
     public boolean hasProblem() {

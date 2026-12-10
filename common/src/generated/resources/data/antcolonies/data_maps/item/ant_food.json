@@ -1,48 +1,48 @@
 {
   "values": {
-    "#c:seeds": {
+    "#forge:seeds": {
       "food": 4.0
     },
-    "#c:crops": {
+    "#forge:crops": {
       "food": 20.0
     },
-    "#c:foods/vegetable": {
+    "#antcolonies:foods/vegetable": {
       "food": 25.0
     },
-    "#c:foods/berry": {
+    "#antcolonies:foods/berry": {
       "food": 30.0
     },
-    "#c:foods/fruit": {
+    "#antcolonies:foods/fruit": {
       "food": 40.0
     },
-    "#c:foods/raw_fish": {
+    "#antcolonies:foods/raw_fish": {
       "food": 30.0
     },
-    "#c:foods/raw_meat": {
+    "#antcolonies:foods/raw_meat": {
       "food": 40.0
     },
-    "#c:foods/cooked_fish": {
+    "#antcolonies:foods/cooked_fish": {
       "food": 50.0
     },
-    "#c:foods/cooked_meat": {
+    "#antcolonies:foods/cooked_meat": {
       "food": 65.0
     },
-    "#c:foods/dough": {
+    "#antcolonies:foods/dough": {
       "food": 30.0
     },
-    "#c:foods/cookie": {
+    "#antcolonies:foods/cookie": {
       "food": 40.0
     },
-    "#c:foods/candy": {
+    "#antcolonies:foods/candy": {
       "food": 40.0
     },
-    "#c:foods/soup": {
+    "#antcolonies:foods/soup": {
       "food": 70.0
     },
-    "#c:foods/bread": {
+    "#antcolonies:foods/bread": {
       "food": 80.0
     },
-    "#c:foods/pie": {
+    "#antcolonies:foods/pie": {
       "food": 90.0
     },
     "antcolonies:ant_food": {
@@ -176,12 +176,6 @@
     },
     "minecraft:warped_fungus": {
       "food": 25.0
-    },
-    "minecraft:blue_egg": {
-      "food": 30.0
-    },
-    "minecraft:brown_egg": {
-      "food": 30.0
     }
   },
   "remove": [

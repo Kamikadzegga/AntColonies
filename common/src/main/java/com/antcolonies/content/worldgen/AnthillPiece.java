@@ -24,18 +24,16 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.RandomizableContainer;
-import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
@@ -44,15 +42,17 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BrushableBlockEntity;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
-import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.common.Tags;
+import net.minecraftforge.common.Tags;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -60,14 +60,14 @@ import org.jspecify.annotations.Nullable;
  * seed, so each chunk builds its part of the same anthill.
  */
 public class AnthillPiece extends StructurePiece {
-    public static final ResourceKey<LootTable> LOOT = ResourceKey.create(Registries.LOOT_TABLE, AntColonies.id("chests/giant_anthill"));
-    public static final ResourceKey<LootTable> NETHER_LOOT = ResourceKey.create(Registries.LOOT_TABLE, AntColonies.id("chests/nether_anthill"));
-    public static final ResourceKey<LootTable> END_LOOT = ResourceKey.create(Registries.LOOT_TABLE, AntColonies.id("chests/end_anthill"));
-    public static final ResourceKey<LootTable> TREASURE = ResourceKey.create(Registries.LOOT_TABLE, AntColonies.id("chests/anthill_treasure"));
-    public static final ResourceKey<LootTable> FOOD = ResourceKey.create(Registries.LOOT_TABLE, AntColonies.id("chests/anthill_food"));
-    public static final ResourceKey<LootTable> MIDDEN = ResourceKey.create(Registries.LOOT_TABLE, AntColonies.id("archaeology/anthill_midden"));
+    public static final ResourceLocation LOOT = AntColonies.id("chests/giant_anthill");
+    public static final ResourceLocation NETHER_LOOT = AntColonies.id("chests/nether_anthill");
+    public static final ResourceLocation END_LOOT = AntColonies.id("chests/end_anthill");
+    public static final ResourceLocation TREASURE = AntColonies.id("chests/anthill_treasure");
+    public static final ResourceLocation FOOD = AntColonies.id("chests/anthill_food");
+    public static final ResourceLocation MIDDEN = AntColonies.id("archaeology/anthill_midden");
     /** Every loot table an anthill's containers are filled from: opening one of them raises the anthill's alarm. */
-    public static final Set<ResourceKey<LootTable>> CONTAINER_LOOT = Set.of(LOOT, NETHER_LOOT, END_LOOT, TREASURE, FOOD);
+    public static final Set<ResourceLocation> CONTAINER_LOOT = Set.of(LOOT, NETHER_LOOT, END_LOOT, TREASURE, FOOD);
     /** Mound radius and height, and how deep the old fixed nest went. */
     static final int RADIUS = 7;
     static final int HEIGHT = 5;
@@ -129,14 +129,15 @@ public class AnthillPiece extends StructurePiece {
 
     public AnthillPiece(CompoundTag tag) {
         super(ModStructures.ANTHILL_PIECE.get(), tag);
-        this.center = new BlockPos(tag.getIntOr("CX", 0), tag.getIntOr("CY", 0), tag.getIntOr("CZ", 0));
-        boolean nether = tag.getBooleanOr("Nether", false);
-        this.kind = tag.getInt("Kind").map(Kind::byId).orElse(nether ? Kind.NETHER : Kind.OVERWORLD);
+        this.center = new BlockPos(tag.getInt("CX"), tag.getInt("CY"), tag.getInt("CZ"));
+        boolean nether = tag.getBoolean("Nether");
+        this.kind = tag.contains("Kind", Tag.TAG_INT) ? Kind.byId(tag.getInt("Kind")) : nether ? Kind.NETHER : Kind.OVERWORLD;
         // No style saved: an anthill planned before layouts existed.
-        this.style = AnthillLayout.Style.byName(tag.getStringOr("Style", "classic"));
-        this.seed = tag.getLongOr("Seed", center.asLong());
-        this.theme = tag.getString("Theme").map(AnthillTheme::byName).orElse(null);
-        this.rock = tag.getString("Rock").map(Identifier::tryParse).flatMap(BuiltInRegistries.BLOCK::getOptional).orElse(null);
+        this.style = AnthillLayout.Style.byName(tag.contains("Style", Tag.TAG_STRING) ? tag.getString("Style") : "classic");
+        this.seed = tag.contains("Seed", Tag.TAG_LONG) ? tag.getLong("Seed") : center.asLong();
+        this.theme = tag.contains("Theme", Tag.TAG_STRING) ? AnthillTheme.byName(tag.getString("Theme")) : null;
+        ResourceLocation rockId = tag.contains("Rock", Tag.TAG_STRING) ? ResourceLocation.tryParse(tag.getString("Rock")) : null;
+        this.rock = rockId == null ? null : BuiltInRegistries.BLOCK.getOptional(rockId).orElse(null);
         this.layout = AnthillLayout.create(style, seed);
     }
 
@@ -260,16 +261,16 @@ public class AnthillPiece extends StructurePiece {
                     }
                     int ry = y - center.getY();
                     boolean carved = layout.carved(rx, ry, rz);
+                    BlockState here = level.getBlockState(pos);
+                    if (kept(here)) {
+                        continue;
+                    }
                     if (ry > 0) {
                         if (ry <= mound) {
                             level.setBlock(pos, carved ? Blocks.AIR.defaultBlockState() : soil.mound(hash(hashSeed, x, y, z)), Block.UPDATE_CLIENTS);
-                        } else if (mound > 0 && ry <= mound + 2 && !level.getBlockState(pos).isAir() && level.getBlockState(pos).canBeReplaced()) {
+                        } else if (mound > 0 && ry <= mound + 2 && !here.isAir() && (here.canBeReplaced() || orphanTop(level, pos, here))) {
                             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS); // grass left floating
                         }
-                        continue;
-                    }
-                    BlockState here = level.getBlockState(pos);
-                    if (here.is(Blocks.BEDROCK)) {
                         continue;
                     }
                     if (carved) {
@@ -310,11 +311,14 @@ public class AnthillPiece extends StructurePiece {
                     int ry = y - center.getY();
                     boolean carved = layout.carved(rx, ry, rz) || entrance(rx, ry, rz);
                     double roll = hash(hashSeed, x, y, z);
+                    BlockState here = level.getBlockState(pos);
+                    if (kept(here)) {
+                        continue;
+                    }
                     if (ry > 0) {
-                        BlockState here = level.getBlockState(pos);
                         if (ry <= mound) {
                             level.setBlock(pos, carved ? Blocks.AIR.defaultBlockState() : local(theme.mound(roll, mound - ry, y), land), Block.UPDATE_CLIENTS);
-                        } else if (mound > 0 && ry <= mound + 2 && (here.isAir() || here.canBeReplaced())) {
+                        } else if (mound > 0 && ry <= mound + 2 && (here.isAir() || here.canBeReplaced() || orphanTop(level, pos, here))) {
                             // Grass and flowers left floating are cleared; the mound's own topping (snow, petals) goes on its top.
                             BlockState topping = ry == mound + 1 && !carved && !layout.carved(rx, ry - 1, rz) ? theme.topping(roll, true) : null;
                             if (topping != null && topping.canSurvive(level, pos)) {
@@ -323,10 +327,6 @@ public class AnthillPiece extends StructurePiece {
                                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                             }
                         }
-                        continue;
-                    }
-                    BlockState here = level.getBlockState(pos);
-                    if (here.is(Blocks.BEDROCK)) {
                         continue;
                     }
                     if (carved) {
@@ -390,7 +390,7 @@ public class AnthillPiece extends StructurePiece {
     /** A whole block of earth or rock (mud and soul sand count): not a plant, a tree, a fluid or something with a block entity. */
     private static boolean ground(WorldGenLevel level, BlockPos pos, BlockState state) {
         return !state.isAir() && state.getFluidState().isEmpty() && !state.hasBlockEntity() && !state.is(BlockTags.LEAVES) && !state.is(BlockTags.LOGS)
-                && state.isSolidRender();
+                && state.isSolidRender(level, pos);
     }
 
     /** A block of the LOCAL look: the column's own turf, soil and rock for grass, dirt and stone, anthill soil in that soil's tone. */
@@ -428,6 +428,10 @@ public class AnthillPiece extends StructurePiece {
                 level.setBlock(ground, trail, Block.UPDATE_CLIENTS);
                 if (!over.isAir()) {
                     level.setBlock(above, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    BlockPos plantTop = above.above();
+                    if (chunkBB.isInside(plantTop) && orphanTop(level, plantTop, level.getBlockState(plantTop))) {
+                        level.setBlock(plantTop, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    }
                 }
             }
             return;
@@ -485,8 +489,8 @@ public class AnthillPiece extends StructurePiece {
     private void furnish(WorldGenLevel level, BoundingBox chunkBB, long hashSeed, ChunkGenerator generator) {
         Holder<Biome> biome = biome(level, generator);
         RandomSource random = RandomSource.create(hashSeed + 1);
-        Identifier species = dweller(level.registryAccess(), biome, random);
-        ResourceKey<LootTable> loot = switch (kind) {
+        ResourceLocation species = dweller(level.registryAccess(), biome, random);
+        ResourceLocation loot = switch (kind) {
             case NETHER -> NETHER_LOOT;
             case END -> END_LOOT;
             case OVERWORLD -> LOOT;
@@ -507,7 +511,7 @@ public class AnthillPiece extends StructurePiece {
                     container(level, chunkBB, floor(room, grand ? -4 : -2, grand ? 2 : 1), Blocks.BARREL.defaultBlockState(), loot, roomRandom);
                     var nestBlock = AntColonies.MODID.equals(species.getNamespace()) ? ModBlocks.NESTS.get(species.getPath()) : null;
                     BlockPos nest = floor(room, grand ? 5 : 3, 0);
-                    if (nestBlock != null && chunkBB.isInside(nest)) {
+                    if (nestBlock != null && chunkBB.isInside(nest) && !kept(level.getBlockState(nest))) {
                         level.setBlock(nest, nestBlock.get().defaultBlockState().setValue(WildNestBlock.RECOVERING, false), Block.UPDATE_CLIENTS);
                     }
                     BlockState lamp = kind == Kind.OVERWORLD ? ModDecor.PHEROMONE_LAMP.get().defaultBlockState()
@@ -560,7 +564,7 @@ public class AnthillPiece extends StructurePiece {
                     // A fungus garden: fungal beds on the floor, mushrooms on them, glowing fungus in the walls' light.
                     for (int i = 0; i < 6; i++) {
                         BlockPos bed = floor(room, roomRandom.nextInt(5) - 2, roomRandom.nextInt(5) - 2).below();
-                        if (chunkBB.isInside(bed) && !level.getBlockState(bed).isAir()) {
+                        if (chunkBB.isInside(bed) && !level.getBlockState(bed).isAir() && !kept(level.getBlockState(bed))) {
                             level.setBlock(bed, (i == 0 ? ModDecor.GLOWING_FUNGAL_BLOCK : ModDecor.FUNGAL_BLOCK).get().defaultBlockState(), Block.UPDATE_CLIENTS);
                             BlockState plant = kind == Kind.NETHER ? (i % 2 == 0 ? Blocks.CRIMSON_FUNGUS : Blocks.WARPED_FUNGUS).defaultBlockState()
                                     : (i % 2 == 0 ? Blocks.BROWN_MUSHROOM : Blocks.RED_MUSHROOM).defaultBlockState();
@@ -591,7 +595,7 @@ public class AnthillPiece extends StructurePiece {
                         BlockPos spot = floor(room, roomRandom.nextInt(5) - 2, roomRandom.nextInt(5) - 2).below();
                         // Drawn whichever chunk the spot is in: every chunk of the room draws alike.
                         long find = roomRandom.nextLong();
-                        if (chunkBB.isInside(spot) && !level.getBlockState(spot).isAir()) {
+                        if (chunkBB.isInside(spot) && !level.getBlockState(spot).isAir() && !kept(level.getBlockState(spot))) {
                             level.setBlock(spot, spoil, Block.UPDATE_CLIENTS);
                             if (level.getBlockEntity(spot) instanceof BrushableBlockEntity brushable) {
                                 brushable.setLootTable(MIDDEN, find);
@@ -647,7 +651,7 @@ public class AnthillPiece extends StructurePiece {
                         BlockPos spot = floor(room, roomRandom.nextInt(3) - 1, roomRandom.nextInt(3) - 1).below();
                         // Drawn whichever chunk the spot is in: every chunk of the room draws alike.
                         BlockState find = finds[roomRandom.nextInt(finds.length)];
-                        if (chunkBB.isInside(spot)) {
+                        if (chunkBB.isInside(spot) && !kept(level.getBlockState(spot))) {
                             level.setBlock(spot, find, Block.UPDATE_CLIENTS);
                         }
                     }
@@ -711,7 +715,7 @@ public class AnthillPiece extends StructurePiece {
         }
     }
 
-    private void workers(WorldGenLevel level, BoundingBox chunkBB, AnthillLayout.Room room, Identifier species, BlockPos anthill, int count) {
+    private void workers(WorldGenLevel level, BoundingBox chunkBB, AnthillLayout.Room room, ResourceLocation species, BlockPos anthill, int count) {
         int[][] spots = {{1, 1}, {-1, 0}, {0, -1}};
         for (int i = 0; i < count && i < spots.length; i++) {
             spawn(level, chunkBB, floor(room, spots[i][0], spots[i][1]), species, Caste.WORKER, WildAnt.Rank.NORMAL, anthill, 8);
@@ -723,9 +727,20 @@ public class AnthillPiece extends StructurePiece {
                 center.getX() + room.x() + room.rx() + 1, center.getY() + room.y() + room.ry() + 1, center.getZ() + room.z() + room.rz() + 1);
     }
 
+    /** What an anthill digs and builds around, as world generation is told to: bedrock, protected blocks, block entities. */
+    static boolean kept(BlockState state) {
+        return state.is(Blocks.BEDROCK) || state.is(BlockTags.FEATURES_CANNOT_REPLACE) || state.hasBlockEntity();
+    }
+
+    /** The top half of a two-block plant (or door) whose lower half is gone: worldgen does no shape updates, so it would float. */
+    private static boolean orphanTop(WorldGenLevel level, BlockPos pos, BlockState state) {
+        return state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER
+                && !level.getBlockState(pos.below()).is(state.getBlock());
+    }
+
     static boolean free(BlockState state) {
         return state.isAir() || state.is(Blocks.MOSS_CARPET) || state.is(Blocks.SNOW) || state.is(Blocks.HANGING_ROOTS) || state.is(Blocks.GLOW_LICHEN)
-                || state.is(Blocks.PALE_MOSS_CARPET) || state.is(Blocks.PALE_HANGING_MOSS) || state.is(Blocks.POINTED_DRIPSTONE)
+                || state.is(Blocks.POINTED_DRIPSTONE)
                 || state.is(Blocks.WEEPING_VINES);
     }
 
@@ -736,7 +751,7 @@ public class AnthillPiece extends StructurePiece {
     }
 
     /** A live egg or larva cluster of the anthill: it hatches, in time, into ants of its species that belong to the anthill. */
-    private static void cluster(WorldGenLevel level, BoundingBox chunkBB, BlockPos pos, boolean eggs, Identifier species, BlockPos anthill) {
+    private static void cluster(WorldGenLevel level, BoundingBox chunkBB, BlockPos pos, boolean eggs, ResourceLocation species, BlockPos anthill) {
         if (chunkBB.isInside(pos) && free(level.getBlockState(pos)) && !free(level.getBlockState(pos.below()))) {
             level.setBlock(pos, (eggs ? ModDecor.ANT_EGG_CLUSTER : ModDecor.LARVA_CLUSTER).get().defaultBlockState()
                     .setValue(BroodClusterBlock.NATURAL, true), Block.UPDATE_CLIENTS);
@@ -747,11 +762,11 @@ public class AnthillPiece extends StructurePiece {
     }
 
     /** A container of loot. Its loot's seed is drawn whichever chunk it stands in, so every chunk of its room draws alike after it. */
-    private static void container(WorldGenLevel level, BoundingBox chunkBB, BlockPos pos, BlockState state, ResourceKey<LootTable> loot, RandomSource random) {
+    private static void container(WorldGenLevel level, BoundingBox chunkBB, BlockPos pos, BlockState state, ResourceLocation loot, RandomSource random) {
         long seed = random.nextLong();
         if (chunkBB.isInside(pos) && free(level.getBlockState(pos))) {
             level.setBlock(pos, state, Block.UPDATE_CLIENTS);
-            if (level.getBlockEntity(pos) instanceof RandomizableContainer container) {
+            if (level.getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container) {
                 container.setLootTable(loot, seed);
             }
         }
@@ -768,8 +783,8 @@ public class AnthillPiece extends StructurePiece {
      * with none of its own takes any ant of the biome, else Common, Fire or Chorus Ants by the world. The old look
      * keeps the old rule.
      */
-    public Identifier dweller(RegistryAccess registries, Holder<Biome> biome, RandomSource random) {
-        Identifier fallback = AntColonies.id(kind == Kind.NETHER ? "fire" : kind == Kind.END ? "chorus" : "common");
+    public ResourceLocation dweller(RegistryAccess registries, Holder<Biome> biome, RandomSource random) {
+        ResourceLocation fallback = AntColonies.id(kind == Kind.NETHER ? "fire" : kind == Kind.END ? "chorus" : "common");
         if (theme == null) {
             return switch (kind) {
                 case NETHER -> AntColonies.id(biome.is(Biomes.WARPED_FOREST) || biome.is(Biomes.CRIMSON_FOREST) ? "warped" : "fire");
@@ -777,18 +792,18 @@ public class AnthillPiece extends StructurePiece {
                 case OVERWORLD -> WildAnt.speciesFor(registries, biome, random);
             };
         }
-        List<Identifier> natives = WildAnt.natives(registries, biome);
+        List<ResourceLocation> natives = WildAnt.natives(registries, biome);
         List<String> own = theme.dwellers();
         if (own.isEmpty()) {
             return natives.isEmpty() ? fallback : natives.get(random.nextInt(natives.size()));
         }
-        List<Identifier> suited = new ArrayList<>();
+        List<ResourceLocation> suited = new ArrayList<>();
         for (String name : own) {
             if (natives.contains(AntColonies.id(name))) {
                 suited.add(AntColonies.id(name));
             }
         }
-        return suited.isEmpty() ? AntColonies.id(own.getFirst()) : suited.get(random.nextInt(suited.size()));
+        return suited.isEmpty() ? AntColonies.id(own.get(0)) : suited.get(random.nextInt(suited.size()));
     }
 
     /** The lowest dug-out spot of a room's column (offset from its center), in the world. */
@@ -825,23 +840,23 @@ public class AnthillPiece extends StructurePiece {
         return new BlockPos(center.getX() + x, center.getY() + y, center.getZ() + z);
     }
 
-    private static @Nullable WildAnt spawn(WorldGenLevel level, BoundingBox chunkBB, BlockPos pos, Identifier species, Caste caste, WildAnt.Rank rank,
+    private static @Nullable WildAnt spawn(WorldGenLevel level, BoundingBox chunkBB, BlockPos pos, ResourceLocation species, Caste caste, WildAnt.Rank rank,
                                            BlockPos anthill, int homeRadius) {
         return spawn(level, chunkBB, pos, species, caste, rank, anthill, homeRadius, null);
     }
 
     /** An ant of the anthill, with the great Queen's chamber if it is hers: all of it set before the ant is added, which saves it at once. */
-    private static @Nullable WildAnt spawn(WorldGenLevel level, BoundingBox chunkBB, BlockPos pos, Identifier species, Caste caste, WildAnt.Rank rank,
+    private static @Nullable WildAnt spawn(WorldGenLevel level, BoundingBox chunkBB, BlockPos pos, ResourceLocation species, Caste caste, WildAnt.Rank rank,
                                            BlockPos anthill, int homeRadius, @Nullable AABB chamber) {
         if (!chunkBB.isInside(pos)) {
             return null;
         }
-        WildAnt ant = ModEntities.WILD_ANT.get().create(level.getLevel(), EntitySpawnReason.STRUCTURE);
+        WildAnt ant = ModEntities.WILD_ANT.get().create(level.getLevel());
         if (ant == null) {
             return null;
         }
-        ant.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, level.getRandom().nextFloat() * 360, 0);
-        ant.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), EntitySpawnReason.STRUCTURE, null);
+        ant.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, level.getRandom().nextFloat() * 360, 0);
+        ant.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null, null);
         ant.setSpecies(species);
         ant.setCaste(caste);
         ant.setGuardian(true);

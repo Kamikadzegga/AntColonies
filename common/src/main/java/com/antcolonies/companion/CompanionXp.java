@@ -10,7 +10,7 @@ import com.antcolonies.core.registry.ModParticles;
 import com.antcolonies.core.registry.ModSounds;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.particles.ColorParticleOption;
+import com.antcolonies.port.ColorParticleOption;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -26,8 +26,8 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.MobEffectEvent;
 import org.jspecify.annotations.Nullable;
 
 /** A companion's experience: the whole of a kill goes to the one ant that struck the last blow, and to nobody else. */
@@ -46,9 +46,17 @@ public final class CompanionXp {
         EFFECT_FROM.clear();
     }
 
+    /** One that left the world: no effect it took, nor one a companion gave, is kept for it any more. */
+    static void forget(LivingEntity entity) {
+        EFFECT_FROM.remove(entity);
+        if (Companions.isCompanion(entity)) {
+            EFFECT_FROM.values().removeIf(giver -> giver == entity);
+        }
+    }
+
     static void onEffect(MobEffectEvent.Added event) {
         if (event.getEffectSource() instanceof Mob mob && Companions.isCompanion(mob)
-                && !event.getEffectInstance().getEffect().value().isBeneficial()) {
+                && !event.getEffectInstance().getEffect().isBeneficial()) {
             EFFECT_FROM.put(event.getEntity(), mob);
         }
     }
@@ -87,7 +95,7 @@ public final class CompanionXp {
     /** What a kill is worth: more for a mob that is tough, armored or hits hard. */
     public static int worth(LivingEntity dead) {
         if (!(dead instanceof Mob mob) || mob.getType().getCategory() == MobCategory.MISC || mob.isBaby() || Companions.isCompanion(mob)
-                || mob instanceof OwnableEntity pet && pet.getOwnerReference() != null
+                || mob instanceof OwnableEntity pet && pet.getOwnerUUID() != null
                 || mob.getType().builtInRegistryHolder().is(NO_XP)) {
             return 0;
         }
@@ -140,8 +148,8 @@ public final class CompanionXp {
         }
         ServerPlayer owner = Companions.owner(mob, data);
         if (owner != null) {
-            owner.sendOverlayMessage(Component.translatable("message.antcolonies.companion.level_up", mob.getDisplayName(), level)
-                    .withStyle(ChatFormatting.GOLD));
+            owner.displayClientMessage(Component.translatable("message.antcolonies.companion.level_up", mob.getDisplayName(), level)
+                    .withStyle(ChatFormatting.GOLD), true);
             // Every mark it has passed, not only the last: one reached while its owner was away still counts.
             ModTriggers.COMPANION.get().trigger(owner, "level");
             if (level >= 10) {

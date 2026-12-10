@@ -1,10 +1,10 @@
 {
-  "material": "#c:dusts/bauxite",
+  "material": "#forge:dusts/bauxite",
   "species": "antcolonies:bauxite",
   "tier": "basic",
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "modern_industrialization"
     }
   ]

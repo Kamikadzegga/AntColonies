@@ -8,9 +8,10 @@ import java.util.UUID;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.TickEvent;
+import com.antcolonies.port.Network;
+import com.antcolonies.port.PacketDistributor;
 
 /** Keeps every online player's client in step with what they and their team know. */
 public final class ResearchSync {
@@ -31,9 +32,9 @@ public final class ResearchSync {
     }
 
     /** Players whose team changed are sent their new view: the old team's research goes, the new team's comes. */
-    public static void onServerTick(ServerTickEvent.Post event) {
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
         MinecraftServer server = event.getServer();
-        if (server.getTickCount() % TEAM_CHECK_INTERVAL != 0) {
+        if (event.phase != TickEvent.Phase.END || server.getTickCount() % TEAM_CHECK_INTERVAL != 0) {
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -55,7 +56,7 @@ public final class ResearchSync {
         Optional<UUID> team = Teams.teamOf(server, player.getUUID());
         LAST_TEAM.put(player.getUUID(), team);
         // A client without the mod (or a test's stand-in player) has nowhere to take it.
-        if (player.connection.hasChannel(KnowledgePayload.TYPE)) {
+        if (player.connection != null && Network.CHANNEL.isRemotePresent(player.connection.connection)) {
             PacketDistributor.sendToPlayer(player, new KnowledgePayload(store.personal(player.getUUID()), team.map(store::team), news));
         }
     }

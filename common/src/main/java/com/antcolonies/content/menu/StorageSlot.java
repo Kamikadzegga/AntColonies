@@ -36,7 +36,7 @@ public class StorageSlot extends FilteredSlot {
     /** No room for another item while it holds more than a stack: a click would swap the whole pile onto the cursor. */
     @Override
     public int getMaxStackSize(ItemStack stack) {
-        if (overfull() && !ItemStack.isSameItemSameComponents(stack, getItem())) {
+        if (overfull() && !ItemStack.isSameItemSameTags(stack, getItem())) {
             return 0;
         }
         return storage.slotLimit(stack);

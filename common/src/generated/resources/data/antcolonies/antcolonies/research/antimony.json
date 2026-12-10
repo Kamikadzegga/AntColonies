@@ -1,10 +1,10 @@
 {
-  "material": "#c:ingots/antimony",
+  "material": "#forge:ingots/antimony",
   "species": "antcolonies:antimony",
   "tier": "basic",
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "modern_industrialization"
     }
   ]

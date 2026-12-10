@@ -11,6 +11,7 @@
     "size": 1.05
   },
   "climate": "any",
+  "soil": "end",
   "diet": {
     "consumption": 1.65,
     "special_food": "mineral",
@@ -20,20 +21,20 @@
     "rate": 0.0056,
     "outputs": [
       {
-        "tag": "c:nuggets/enderium",
+        "tag": "forge:nuggets/enderium",
         "weight": 40
       },
       {
-        "tag": "c:dusts/enderium",
+        "tag": "forge:dusts/enderium",
         "weight": 3
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
-        "tag": "c:ingots/enderium",
-        "weight": 2,
+        "tag": "forge:ingots/enderium",
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }
@@ -59,9 +60,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "alltheores"
     }
   ]

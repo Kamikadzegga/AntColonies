@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "item": "antcolonies:infernal_chitin"
+    },
+    "X": {
+      "item": "antcolonies:evolution_catalyst"
+    },
+    "U": {
+      "item": "antcolonies:evolution_upgrade_2"
+    }
+  },
+  "pattern": ["DXD", "XUX", "DXD"],
+  "result": {
+    "item": "antcolonies:evolution_upgrade_3"
+  }
+}

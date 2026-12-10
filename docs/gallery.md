@@ -13,7 +13,16 @@ Screenshots of Ant Colonies. The [gameplay guide](gameplay.md) explains what the
 | ![Expedition sites](images/screenshots/expedition-sites.jpg) | ![Connected colonies](images/screenshots/connected-colonies.jpg) |
 | Nether and End Foraging Sites | Colonies linked by Colony Connectors |
 | ![Ants for fun](images/screenshots/ants-for-fun.jpg) | ![Hunters at a Hunting Ground](images/screenshots/hunting-ground.jpg) |
-| The ten ants for fun, each in its costume | Bullet Ants fighting at their Hunting Ground |
+| Some of the ants for fun, each in its costume | Bullet Ants fighting at their Hunting Ground |
+| ![Decorative blocks](images/screenshots/decorative-blocks.jpg) | |
+| Decorative blocks in an upright and a flat colony | |
+
+## Guard Ants
+
+| | |
+|:---:|:---:|
+| ![Guard Ants](images/screenshots/guard-ants.jpg) | ![Guard Ant equipment](images/screenshots/guard-ants-equipment.jpg) |
+| Guard Ants of four species in plates, hats and marks | Their equipment: wings, a laser and jaws |
 
 ## Screens
 

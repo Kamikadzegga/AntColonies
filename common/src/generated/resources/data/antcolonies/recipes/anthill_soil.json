@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:coarse_dirt"
+    },
+    {
+      "item": "minecraft:coarse_dirt"
+    },
+    {
+      "item": "minecraft:packed_mud"
+    },
+    {
+      "item": "minecraft:packed_mud"
+    }
+  ],
+  "result": {
+    "item": "antcolonies:anthill_soil",
+    "count": 4
+  }
+}

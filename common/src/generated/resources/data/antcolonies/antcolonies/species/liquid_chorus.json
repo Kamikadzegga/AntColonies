@@ -9,6 +9,7 @@
     "crop": "#B58CD6"
   },
   "climate": "temperate",
+  "soil": "end",
   "diet": {
     "consumption": 1.6
   },
@@ -34,9 +35,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "integrateddynamics"
     },
     {

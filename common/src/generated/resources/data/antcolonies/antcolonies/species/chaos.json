@@ -24,11 +24,11 @@
       },
       {
         "item": "minecraft:cobbled_deepslate",
-        "weight": 16
+        "weight": 5.333
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 10
+        "weight": 3.333
       }
     ]
   },
@@ -52,9 +52,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "silentgems"
     },
     {

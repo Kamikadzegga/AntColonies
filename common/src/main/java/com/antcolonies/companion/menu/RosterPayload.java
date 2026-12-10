@@ -9,12 +9,12 @@ import com.antcolonies.client.ClientHooks;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import com.antcolonies.port.ByteBufCodecs;
+import com.antcolonies.port.StreamCodec;
+import com.antcolonies.port.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import com.antcolonies.port.RegisterPayloadHandlersEvent;
+import com.antcolonies.port.IPayloadContext;
 
 /**
  * Server to one client: that player's Guard Ants out in the world, for the roster's screen.
@@ -30,14 +30,14 @@ public record RosterPayload(List<Row> rows, int most) implements CustomPacketPay
      * @param name   the name its owner gave it ("" for none)
      * @param called whether it was called and is on its way
      */
-    public record Row(UUID id, String name, Identifier species, int level, Identifier dimension, BlockPos pos, boolean called) {
+    public record Row(UUID id, String name, ResourceLocation species, int level, ResourceLocation dimension, BlockPos pos, boolean called) {
         static final StreamCodec<ByteBuf, Row> STREAM_CODEC = StreamCodec.composite(
-                UUIDUtil.STREAM_CODEC, Row::id,
+                ByteBufCodecs.UUID, Row::id,
                 ByteBufCodecs.STRING_UTF8, Row::name,
-                Identifier.STREAM_CODEC, Row::species,
+                ByteBufCodecs.IDENTIFIER, Row::species,
                 ByteBufCodecs.VAR_INT, Row::level,
-                Identifier.STREAM_CODEC, Row::dimension,
-                BlockPos.STREAM_CODEC, Row::pos,
+                ByteBufCodecs.IDENTIFIER, Row::dimension,
+                ByteBufCodecs.BLOCK_POS, Row::pos,
                 ByteBufCodecs.BOOL, Row::called,
                 Row::new);
     }
@@ -53,7 +53,7 @@ public record RosterPayload(List<Row> rows, int most) implements CustomPacketPay
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(TYPE, STREAM_CODEC, RosterPayload::handle);
+        event.registrar(AntColonies.NETWORK_VERSION).playToClient(TYPE, STREAM_CODEC, RosterPayload::handle);
     }
 
     private static void handle(RosterPayload payload, IPayloadContext context) {

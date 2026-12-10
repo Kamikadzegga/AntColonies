@@ -2,8 +2,8 @@ package com.antcolonies.content.block;
 
 import com.antcolonies.content.blockentity.CentrifugeBlockEntity;
 import com.antcolonies.core.registry.ModBlockEntities;
+import com.antcolonies.port.Menus;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -15,6 +15,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -23,9 +24,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+import net.minecraftforge.fluids.FluidUtil;
 import org.jspecify.annotations.Nullable;
 
 /** The Droplet Centrifuge: spins the droplets Liquid Ants give into real fluid, for FE. */
@@ -60,42 +59,52 @@ public class CentrifugeBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected boolean hasAnalogOutputSignal(BlockState state) {
+    public boolean hasAnalogOutputSignal(BlockState state) {
         return true;
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof ComparatorSource source ? source.comparatorSignal() : 0;
     }
 
-    /** A bucket or other fluid container takes fluid out of the tank; anything else opens the screen. */
+    // 1.20.1: BaseEntityBlock draws nothing unless told to use the block model.
     @Override
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        BlockHooks.beforeRemoval(state, level, pos, newState);
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
+        return BlockHooks.resolve(useItemOn(player.getItemInHand(hand), state, level, pos, player, hand, hitResult), hand,
+                () -> useWithoutItem(state, level, pos, player, hitResult));
+    }
+
+    /** A bucket or other fluid container takes fluid out of the tank; anything else opens the screen. */
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
                                           BlockHitResult hitResult) {
         if (level.getBlockEntity(pos) instanceof CentrifugeBlockEntity centrifuge
-                && ItemAccess.forPlayerInteraction(player, hand).getCapability(Capabilities.Fluid.ITEM) != null) {
+                && FluidUtil.getFluidHandler(stack).isPresent()) {
             if (level.isClientSide()) {
                 return InteractionResult.SUCCESS;
             }
-            if (FluidUtil.interactWithFluidHandler(player, hand, pos, centrifuge.fluidOutput(), null)) {
+            if (FluidUtil.interactWithFluidHandler(player, hand, centrifuge.fluidOutput())) {
                 return InteractionResult.SUCCESS;
             }
         }
-        return InteractionResult.TRY_WITH_EMPTY_HAND;
+        return BlockHooks.TRY_WITH_EMPTY_HAND;
     }
 
-    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof CentrifugeBlockEntity centrifuge) {
-            player.openMenu(centrifuge, pos);
+            Menus.open(player, centrifuge);
         }
         return InteractionResult.SUCCESS;
-    }
-
-    // 26.1.2: every block still names its codec.
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return simpleCodec(CentrifugeBlock::new);
     }
 }

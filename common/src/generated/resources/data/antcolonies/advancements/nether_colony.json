@@ -1,0 +1,37 @@
+{
+  "parent": "antcolonies:hardened_chitin",
+  "criteria": {
+    "nether_colony": {
+      "trigger": "antcolonies:colony",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "dimension": "minecraft:the_nether"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "minecraft:netherrack"
+    },
+    "title": {
+      "translate": "advancements.antcolonies.nether_colony.title"
+    },
+    "description": {
+      "translate": "advancements.antcolonies.nether_colony.description"
+    }
+  },
+  "requirements": [
+    [
+      "nether_colony"
+    ]
+  ]
+}

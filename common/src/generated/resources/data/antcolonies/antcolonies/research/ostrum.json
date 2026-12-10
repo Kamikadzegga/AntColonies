@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/ostrum",
+  "material": "#forge:ingots/ostrum",
   "species": "antcolonies:ostrum",
   "tier": "advanced",
   "catalysts": [
@@ -11,9 +11,9 @@
   "requires": [
     "antcolonies:desh"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "ad_astra"
     }
   ]

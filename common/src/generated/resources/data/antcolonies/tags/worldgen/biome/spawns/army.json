@@ -3,8 +3,7 @@
     "#minecraft:is_savanna",
     "minecraft:plains",
     "minecraft:sunflower_plains",
-    "#c:is_savanna",
-    "#c:is_plains",
+    "#forge:is_plains",
     {
       "id": "terralith:hot_shrubland",
       "required": false

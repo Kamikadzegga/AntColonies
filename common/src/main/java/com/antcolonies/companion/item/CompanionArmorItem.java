@@ -4,13 +4,15 @@ import java.util.function.Consumer;
 
 import com.antcolonies.companion.CompanionData;
 import com.antcolonies.content.item.ChitinGear;
+import java.util.List;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 /** Plates for a companion, one set for every tier of chitin. They never wear out. */
 public class CompanionArmorItem extends Item implements CompanionGear {
@@ -49,7 +51,8 @@ public class CompanionArmorItem extends Item implements CompanionGear {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
+        Consumer<Component> tooltip = lines::add;
         tooltip.accept(Component.translatable("tooltip.antcolonies.companion_armor", defense()).withStyle(ChatFormatting.BLUE));
         if (toughness() > 0) {
             tooltip.accept(Component.translatable("tooltip.antcolonies.companion_armor.toughness", toughness()).withStyle(ChatFormatting.BLUE));

@@ -13,9 +13,10 @@ import net.minecraft.core.BlockPos;
  *
  * @param contested chambers exactly as near to another colony, which join neither
  * @param overLimit touching chambers left out over the colony's limit
+ * @param decor     the decorative blocks that joined (DecorKind): only their look follows the colony, nothing here counts them
  */
-public record ColonyLayout(Map<StructureKind, List<BlockPos>> structures, List<BlockPos> contested, int overLimit) {
-    public static final ColonyLayout EMPTY = new ColonyLayout(new EnumMap<>(StructureKind.class), List.of(), 0);
+public record ColonyLayout(Map<StructureKind, List<BlockPos>> structures, List<BlockPos> contested, int overLimit, List<BlockPos> decor) {
+    public static final ColonyLayout EMPTY = new ColonyLayout(new EnumMap<>(StructureKind.class), List.of(), 0, List.of());
 
     public List<BlockPos> of(StructureKind kind) {
         return structures.getOrDefault(kind, Collections.emptyList());
@@ -25,10 +26,16 @@ public record ColonyLayout(Map<StructureKind, List<BlockPos>> structures, List<B
         return of(kind).size();
     }
 
+    /** Whether this colony has the chamber of this kind at {@code pos}. */
+    public boolean holds(StructureKind kind, BlockPos pos) {
+        return of(kind).contains(pos);
+    }
+
     public boolean has(StructureKind kind) {
         return !of(kind).isEmpty();
     }
 
+    /** Every chamber (not the decorative blocks). */
     public List<BlockPos> all() {
         List<BlockPos> all = new ArrayList<>();
         structures.values().forEach(all::addAll);

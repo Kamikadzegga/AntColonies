@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:liquid_sunshine_droplet"
+  },
+  "result": {
+    "id": "enderio:liquid_sunshine",
+    "amount": 50
+  },
+  "energy": 2000,
+  "time": 100,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "enderio"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "enderio:liquid_sunshine"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:liquid_sunshine_droplet"
+    }
+  ]
+}

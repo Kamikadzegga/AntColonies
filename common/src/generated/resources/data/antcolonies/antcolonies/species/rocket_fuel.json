@@ -9,11 +9,12 @@
     "crop": "#6E6E58"
   },
   "climate": "hot",
+  "soil": "dark",
   "diet": {
     "consumption": 1.8
   },
   "liquid": {
-    "fluid": "enderio:fluid_rocket_fuel_still",
+    "fluid": "enderio:rocket_fuel",
     "droplet": "antcolonies:rocket_fuel_droplet",
     "rate": 0.06
   },
@@ -34,15 +35,15 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "enderio"
     },
     {
       "type": "antcolonies:registered",
       "registry": "minecraft:fluid",
-      "value": "enderio:fluid_rocket_fuel_still"
+      "value": "enderio:rocket_fuel"
     },
     {
       "type": "antcolonies:registered",

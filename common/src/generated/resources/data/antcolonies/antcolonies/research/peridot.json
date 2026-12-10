@@ -1,5 +1,5 @@
 {
-  "material": "#c:gems/peridot",
+  "material": "#forge:gems/peridot",
   "species": "antcolonies:peridot",
   "tier": "advanced",
   "catalysts": [
@@ -8,16 +8,16 @@
       "count": 1
     }
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "silentgems"
         }
       ]

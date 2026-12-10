@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "antcolonies:emerald_fragment"
+    },
+    {
+      "item": "antcolonies:emerald_fragment"
+    },
+    {
+      "item": "antcolonies:emerald_fragment"
+    },
+    {
+      "item": "antcolonies:emerald_fragment"
+    },
+    {
+      "item": "antcolonies:emerald_fragment"
+    },
+    {
+      "item": "antcolonies:emerald_fragment"
+    },
+    {
+      "item": "antcolonies:emerald_fragment"
+    },
+    {
+      "item": "antcolonies:emerald_fragment"
+    },
+    {
+      "item": "antcolonies:emerald_fragment"
+    }
+  ],
+  "result": {
+    "item": "minecraft:emerald"
+  }
+}

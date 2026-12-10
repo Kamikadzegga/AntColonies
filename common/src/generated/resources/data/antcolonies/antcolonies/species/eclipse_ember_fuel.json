@@ -10,6 +10,7 @@
     "crop": "#2C2226"
   },
   "climate": "underground",
+  "soil": "dark",
   "diet": {
     "consumption": 2.2
   },
@@ -35,9 +36,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "justdirethings"
     },
     {

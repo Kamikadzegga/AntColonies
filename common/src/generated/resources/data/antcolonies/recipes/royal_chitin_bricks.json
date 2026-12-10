@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": {
+      "item": "antcolonies:royal_chitin_block"
+    }
+  },
+  "pattern": ["RR", "RR"],
+  "result": {
+    "item": "antcolonies:royal_chitin_bricks",
+    "count": 4
+  }
+}

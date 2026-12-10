@@ -8,13 +8,12 @@ import com.antcolonies.colony.research.Teams;
 
 import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
-import dev.ftb.mods.ftbteams.api.neoforge.FTBTeamsEvent;
+import dev.ftb.mods.ftbteams.api.event.TeamEvent;
 import net.minecraft.server.MinecraftServer;
-import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * FTB Teams: players in a party share their genetic research. Only loaded when FTB Teams is installed.
- * Written against FTB Teams 26.1.2.5 (its {@code api} package).
+ * Written against FTB Teams 2001.3.2 (its {@code api} package; events come through Architectury).
  */
 public final class FtbTeamsResearch {
     public static final String MOD_ID = "ftbteams";
@@ -22,7 +21,7 @@ public final class FtbTeamsResearch {
     public static void register() {
         Teams.setProvider(FtbTeamsResearch::partyOf);
         // Joining, leaving, being kicked and a party being made all come through this one event.
-        NeoForge.EVENT_BUS.addListener(FTBTeamsEvent.PlayerChangedTeam.class, event -> {
+        TeamEvent.PLAYER_CHANGED.register(event -> {
             if (FTBTeamsAPI.api().isManagerLoaded()) {
                 MinecraftServer server = FTBTeamsAPI.api().getManager().getServer();
                 server.getPlayerList().getPlayers().forEach(ResearchSync::refreshIfTeamChanged);

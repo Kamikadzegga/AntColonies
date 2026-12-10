@@ -5,11 +5,12 @@ import com.antcolonies.core.registry.ModBlocks;
 import com.antcolonies.core.registry.ModMenus;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.antcolonies.port.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraftforge.common.ForgeHooks;
 
 /** The Generator: one fuel slot; its stored FE, burn time and output are synced for the screen. */
 public class GeneratorMenu extends BaseMenu {
@@ -27,7 +28,7 @@ public class GeneratorMenu extends BaseMenu {
         super(ModMenus.GENERATOR.get(), containerId);
         this.generator = generator;
         this.data = data;
-        addSlot(new FilteredSlot(generator, 0, FUEL_X, FUEL_Y, stack -> stack.getBurnTime(null, inventory.player.level().fuelValues()) > 0, 64));
+        addSlot(new FilteredSlot(generator, 0, FUEL_X, FUEL_Y, stack -> ForgeHooks.getBurnTime(stack, null) > 0, 64));
         addPlayerInventory(inventory, 8, 84);
         addDataSlots(WideData.slots(data));
     }

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": {
+      "item": "minecraft:packed_mud"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "R": {
+      "item": "antcolonies:royal_jelly"
+    }
+  },
+  "pattern": ["MGM", "RMR", "MMM"],
+  "result": {
+    "item": "antcolonies:queen_chamber"
+  }
+}

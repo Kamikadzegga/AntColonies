@@ -9,6 +9,7 @@
     "crystal": "#99B5B6"
   },
   "climate": "any",
+  "soil": "stone",
   "diet": {
     "consumption": 1.4,
     "special_food": "mineral",
@@ -18,16 +19,16 @@
     "rate": 0.45,
     "outputs": [
       {
-        "tag": "c:raw_materials/ferricore",
+        "tag": "forge:raw_materials/ferricore",
         "weight": 8
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 30
+        "weight": 10
       },
       {
-        "tag": "c:ingots/ferricore",
-        "weight": 1,
+        "tag": "forge:ingots/ferricore",
+        "weight": 5,
         "min_stage": 3,
         "special": true
       }
@@ -53,9 +54,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "justdirethings"
     }
   ]

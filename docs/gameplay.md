@@ -2,7 +2,7 @@
 
 How to start a colony, and what every part of it does. Two more pages cover the rest of the mod:
 
-- [Species and genetics](species-and-genetics.md): the 59 species, research, the Genetic Laboratory, hybrids and traits.
+- [Species and genetics](species-and-genetics.md): the 60 species, research, the Genetic Laboratory, hybrids and traits.
 - [World and gear](world-and-gear.md): giant anthills, home nests, Chitin gear, Guard Ants and building blocks.
 
 The numbers on these pages are the defaults. A server can change most of them in the [config](#configuration).
@@ -39,12 +39,16 @@ The numbers on these pages are the defaults. A server can change most of them in
      so does Jade.
    - **Tubes.** Workers go into a tube of the same ants if you carry one with room, anything else into an empty tube
      from your inventory.
-3. Place a **Formicarium**. Put the **Queen Test Tube** in (right-click, or the Queen slot) and add some **Ant Food**.
+3. Place a **Formicarium**. Put the **Queen Test Tube** in (right-click, or the Queen slot) and add **Ant Food**. A Queen
+   alone lays her first eggs once the food bar is full (10 Ant Food).
 4. Open the **Info** tab. If the climate is wrong, put the block it shows under the Formicarium.
 5. Add chambers as the colony grows: a **Nest Chamber** for more ants, a **Foraging Site** to put workers to work and a
    **Storage** for what they find.
 
-The **Ant Identification Book** has how-to-play pages and a page for every species. JEI and EMI show every recipe.
+The **Ant Identification Book** has how-to-play pages (with a species tree) and a page for every species, with a search
+box. Every species found in the wild is known from the start, and its page says where to find it: its biomes and its
+nest. Species made in the laboratory or crossed in a Queen Chamber show once you meet them. JEI and EMI show every
+recipe.
 
 ## How a colony works
 
@@ -54,8 +58,17 @@ any side (above and below too), and it joins. No shape is required. A colony tak
 
 - **One closed case.** Where the colony's blocks touch, the glass between them goes, so the whole build is one case
   with one frame around it.
-- **Two colonies side by side.** A chamber that touches both goes to the Formicarium it is fewer steps from. A chamber
-  exactly as far from both joins neither, and its screen says so.
+- **Coloured glass.** Use any dye on the Formicarium, a chamber or a decorative block to colour its glass; each block
+  keeps its own colour, also in another colony. A Water Bucket washes it clear. A broken block's item keeps the colour,
+  and a block item crafted with a dye takes it.
+  A click always colours: dyes for a Dye Ant evolution or a Queen Chamber go into the feed or material slot of its screen.
+- **Wooden frames.** Use any vanilla planks except pale oak (1.20.1 has none) on the same blocks to give their frame that wood; oak planks bring back
+  the plain oak frame. The item keeps the wood, and a block item crafted with a plank takes it.
+- **Soil.** The earth inside the blocks follows the colony's species.
+- **Two colonies side by side.** A chamber stays in the colony it joined first, while that Formicarium stands and the
+  chamber still touches its build (also while the Formicarium's chunk is unloaded). A free chamber that touches both goes
+  to the Formicarium it is fewer steps from; one exactly as far from both joins neither, and its screen says so. To move
+  a chamber to the other colony, break it and place it again.
 - **Ants are numbers.** A colony is counted on the server: eggs, larvae, workers, food and health. The ants you see
   behind the glass are a picture of those numbers. No ant mobs are spawned for a colony, so big colonies are cheap to
   run.
@@ -71,6 +84,15 @@ A colony grows through four stages. Each one unlocks more finds and changes the 
 | 2 | 100 adults |
 | 3 | 1,000 adults |
 | 4 | 5,000 adults, and either a species above the basic tier (such as a mineral species) or a Queen whose traits average level 5 |
+
+A colony that can't grow any bigger (too few Nest Chambers, or a Queen who lays too slowly) still earns its next stage
+while it stays at its limit. The closer it is, the sooner: 5% short takes about 10 minutes, a fifth short about three
+hours, half short most of a day. A basic species earns stage 4 the same way, sooner with a better Queen. A stage earned
+like this stays while the colony keeps its size and its Queen: taken out to the Genetic Laboratory and put back, she
+keeps it, but any other Queen starts without it. Point at the stage bar to see how long is left.
+
+A Breeding Upgrade in the Formicarium makes its Queen grow into a bigger stage, and the colony earn a stage, faster:
+25% at tier I up to twice as fast at tier IV. Taken out, both go back to normal speed and keep what they had made.
 
 ### Work
 
@@ -157,12 +179,23 @@ Chambers join a colony. Job sites that only some species use are left alone by t
 | Nest Chamber | Eggs at full speed, faster larvae, and room for 3,000 adults and 1,500 larvae. More chambers lay faster, each a little less. |
 | Foraging Site | Workers find the species' items. Takes species upgrades. |
 | Harvesting Site | Farmer species grow food and harvest mushrooms, seeds and berries. Its nine slots hold the harvest while the Storage is full. |
-| Hunting Ground | Hunter species hunt mobs. Each catch gives the mob's own drops and 40 food. Behind the glass the hunters fight a small mob of the kind they hunt; no real mob is spawned. Its nine slots hold the loot while the Storage is full. From stage 3 Bullet Ants also bring phantom membranes and Rabbit Ants, rarely, a rabbit's foot. |
+| Hunting Ground | Hunter species hunt mobs. Each catch gives the mob's own drops and 10 food; the food still comes when the Storage is full. Behind the glass the hunters fight a small mob of the kind they hunt; no real mob is spawned. Its nine slots hold the loot while the Storage is full. From stage 3 Bullet Ants also bring phantom membranes and Rabbit Ants, rarely, a rabbit's foot. Inferno Ants hunting blazes bring blaze rods, the only way ants find them. |
 | Liquid Chamber | [Liquid Ants](#liquid-ants-and-the-droplet-centrifuge) give droplets of their fluid. |
-| Storage | Holds the finds in 18 slots and adds 25,000 food room. Hoppers can empty it. |
+| Storage | Holds the finds in 18 slots and adds 25,000 food room. Hoppers can empty it. A Storage holding more than 128 items can't be broken: take them out first. |
 | Queen Chamber | Raises daughter Queens. With a Genetic Sample it can raise [hybrids](species-and-genetics.md#hybrids). |
 | Nether Foraging Site, End Foraging Site | Send ants on [expeditions](#nether-and-end-foraging-sites) to the other dimension. |
 | Colony Connector | [Links](#colony-connectors) nearby colonies so they share food and items. |
+
+**Decorative blocks** join a colony as chambers do and pass the join on to the blocks beyond them, flat or upright,
+and the colony's ants walk through them. They do nothing else: no slots, no screen, no numbers. A colony takes up to 64
+of them on top of its 32 chambers.
+
+| Decorative block | What is in it |
+|---|---|
+| Tunnel Gallery | Plain tunnels |
+| Fungus Garden | Moss and small mushrooms |
+| Seed Larder | Heaps of seeds |
+| Crystal Grotto | Amethyst crystals |
 
 Machines stand on their own and need no colony.
 
@@ -178,24 +211,25 @@ Hoppers and any mod's pipes and cables work with these blocks from any side: see
 
 ## Upgrades
 
-There are ten colony upgrades, each in tiers I to IV. Every upgrade's tooltip says in numbers what it does and where
+There are eleven colony upgrades, each in tiers I to IV. Every upgrade's tooltip says in numbers what it does and where
 it goes, and JEI and EMI list them all. Upgrades of one kind in the same block add up their tiers.
 
 | Upgrade | Effect |
 |---|---|
 | Speed | Faster work in chambers, the laboratory and the Droplet Centrifuge, faster larvae |
 | Food Efficiency | Less food eaten |
-| Population | More ants housed, or more working in one chamber |
-| Breeding | Faster egg laying and Queen rearing |
+| Population | More ants housed, or more working in one chamber. In the Formicarium each tier houses 1,000 more adults. |
+| Breeding | Faster egg laying and Queen rearing. In the Formicarium also faster Queen growth and earned stages, up to twice as fast at tier IV. |
 | Storage | Each tier adds 18 slots, one more stack per slot and 25,000 food room to a Storage |
-| Automation | A Storage pushes its finds into the container below |
+| Automation | A Storage pushes its finds into the containers around it, the one below first. A redstone signal pauses it. |
 | Simulation | More offline catch-up (Formicarium) |
-| Evolution | Better evolution chances (Formicarium) |
+| Evolution | Better evolution chances (Formicarium); in the Genetic Laboratory, each tier takes 15% off a species mutation's FE and time (at most 60%) |
 | Genetic | Cheaper laboratory work, more mutations in Queen Chambers |
 | Hunting | Stronger hunters at a Hunting Ground |
+| Range | A Colony Connector reaches 50%, 100% or 200% further at tiers I to III; tier IV reaches any distance in its dimension |
 
 Tier II takes Hardened Chitin, tier III Infernal Chitin, and tier IV a tier III upgrade with four Void Chitin and two
-netherite ingots. See [where chitin comes from](world-and-gear.md#chitin). A Storage Upgrade can't be taken out while
+netherite ingots (a pack can change these through the `antcolonies:upgrade_materials/tier_4` tag). See [where chitin comes from](world-and-gear.md#chitin). A Storage Upgrade can't be taken out while
 the Storage holds more than would fit without it.
 
 **Species upgrades** are made in the Colony Upgrade Station and go into a Foraging Site. Processing upgrades, for
@@ -205,7 +239,7 @@ example, turn raw finds into their processed form.
 
 | Tab | What it shows |
 |---|---|
-| Overview | The Queen, the colony's stage and how far it is to the next, health, food, and any problems |
+| Overview | The Queen, the colony's stage and how far it is to the next (point at the bar for what the next stage needs), health, food, the special food its eggs need, and any problems. "Laying limit" means more eggs, not more room, would grow the colony. |
 | Colony | Cards for the Queen, eggs, larvae, workers and the ants at work. Click one for details. |
 | Jobs | Every job site: its ants, priority, on or off, mode, and how fast it works |
 | Production | What the ants brought in over the last 30 minutes, as items per minute, and what the Storage holds |
@@ -214,8 +248,11 @@ example, turn raw finds into their processed form.
 | Statistics | Charts of the last half hour: adults, brood, food, eggs and finds |
 | Info | The species: its climate, diet, finds and evolutions |
 
-The button at the top left switches between **Visual Mode** (pictures, bars and short notes) and **Detailed Mode**
-(exact numbers and rates per minute). The choice is remembered.
+A Formicarium renamed in an anvil keeps its name: it is the screen's title, and it stays on the item when broken.
+
+The button at the top left switches between **Visual Mode** (eggs, larvae and adults with their rates a minute, room
+bars and short status labels) and **Detailed Mode** (a scrolling list of every number, with every problem written out in
+full). The choice is remembered.
 
 ## Job site settings
 
@@ -240,8 +277,8 @@ a site looks for, the site says "Nothing to focus" and gathers as if Balanced.
 
 A colony built upward becomes one tall nest behind glass.
 
-A colony is flat or upright as a whole. A block is *stacked* when another block of the colony is right above or below
-it. With more stacked blocks than flat ones, the colony stands upright. With more flat ones, it is glass cases. With as
+A colony is flat or upright as a whole. A block is *stacked* when another block of the colony (a decorative one too) is
+right above or below it. With more stacked blocks than flat ones, the colony stands upright. With more flat ones, it is glass cases. With as
 many of each, it stays as it was.
 
 In an upright colony:
@@ -301,12 +338,14 @@ finds.
 | Ants that go | Warped, Fire, Inferno, Soul, Netherite, Wither and Crimson Ants | Chorus, Ender and Dragon Ants |
 | Common finds | Quartz, glowstone dust, nether wart, blackstone, soul sand and soil, basalt, magma cream, fungi | End stone, chorus fruit, obsidian |
 | From stage 2 | Blaze powder, shroomlights, gold | Purpur, ender pearls, rarely chorus flowers |
-| From stage 3 | Blaze rods; rarely gilded blackstone, ghast tears, the three froglights and Infernal Chitin | End rods; rarely shulker shells and Void Chitin |
+| From stage 3 | Rarely gilded blackstone, ghast tears, the three froglights and Infernal Chitin | End rods; rarely shulker shells and Void Chitin |
 | Only some species | Ancient debris (Netherite, Wither), wither roses (Wither, Soul) | Dragon's breath (Dragon) |
-| Made from | A Foraging Site, 4 obsidian, 2 Infernal Chitin, 2 Nether Trail Pheromones | A Foraging Site, 3 end stone bricks, 2 Void Chitin, an eye of ender, 2 End Trail Pheromones |
+| Made from | A Foraging Site, 4 obsidian, 2 Infernal Chitin, 2 Nether Trail Pheromones | A Foraging Site, 4 end stone bricks, 2 Void Chitin, an eye of ender, an End Trail Pheromone |
 
-- Nothing really travels and the other dimension is never loaded. The site finds things at the colony's real rate,
-  like an ordinary Foraging Site, and uses no power.
+- Nothing really travels and the other dimension is never loaded, and the site uses no power.
+- **The pace follows the species' tier:** basic ants bring three tenths of what a tier 4 species brings. A species'
+  own find (ancient debris, dragon's breath) comes as often as it does at home. Blaze rods are not found here: only
+  Inferno Ants hunting blazes bring them.
 - The portal glows while ants are out. Other species leave the site alone, and its screen names the ants it needs.
 - **Trail pheromones** are found by a colony **living in** the Nether or the End: its ordinary Foraging Sites turn
   one up now and then (2% of their finds). So take a colony there, let it forage for a while, and bring the pheromones
@@ -320,8 +359,15 @@ finds.
 A Colony Connector is a chamber that links its colony to other colonies nearby. It is made from 4 Infernal Chitin, a
 Nether Trail Pheromone, 2 blaze rods, a magma block and a Test Tube.
 
+Connectors trade only with connectors of the **same owner or the same team**, and only they can change its settings
+(anyone can open and read it). A connector belongs to whoever places it. One placed by a machine or a command has no
+owner and trades with none until a player presses Claim on its screen. One from an older world trades with any connector
+within the plain 30 blocks (Range Upgrades don't count) until a player claims it.
+
 Two connectors link when they are on the same **channel** (one of 16 colours, picked in the screen), in the same
-dimension, at most 30 blocks apart on x and on z (height doesn't matter), and both loaded. Nothing is force-loaded: a
+dimension, at most 30 blocks apart on x and on z (height doesn't matter), and both loaded. A link works when either
+connector reaches the other, and the screen shows a connector's reach. Its two upgrade slots take **Range Upgrades**,
+which add up, and one of tier IV makes it reach any distance. Nothing is force-loaded: a
 colony in an unloaded chunk shows as offline. Connectors use no power.
 
 Every connector has its own settings. Changing one changes nothing on another.
@@ -363,7 +409,7 @@ Liquid Ants carry a crop full of fluid, like honeypot ants. They do one job: at 
 | Lava Ant | Honeypot Ant, in the Nether | Lava Bucket | 50 mB of lava, 2,000 FE, 5 seconds |
 
 - **Getting them.** Honeypot Ants are the hybrid of Blossom and Farmer Ants. Feed their Formicarium the bucket at
-  stage 2 with 300 adults. Each bucket is one attempt, the 25th always works, and the empty bucket comes back.
+  stage 2 with 300 adults. Each bucket is one attempt, the 24th always works, and the empty bucket comes back.
 - **Droplets come like any other work**: more ants make more, and Speed and Population Upgrades help. A full Liquid
   Chamber of 256 Water Ants with no upgrades gives about 35 droplets a minute (3.5 buckets of water); of Lava Ants
   about 3.5.

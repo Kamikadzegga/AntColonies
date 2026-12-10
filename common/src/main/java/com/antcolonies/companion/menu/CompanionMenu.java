@@ -11,10 +11,10 @@ import com.antcolonies.content.menu.BaseMenu;
 import com.antcolonies.content.menu.FilteredSlot;
 import com.antcolonies.core.registry.ModMenus;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.antcolonies.port.RegistryFriendlyByteBuf;
+import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.StringUtil;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Inventory;
@@ -46,7 +46,7 @@ public class CompanionMenu extends BaseMenu {
                 @Override
                 public boolean mayPickup(Player player) {
                     // A loaded cart stays on.
-                    return super.mayPickup(player) && (slot != CompanionData.SLOT_CART || mob == null || mob.level().isClientSide()
+                    return super.mayPickup(player) && (slot != CompanionData.SLOT_EQUIPMENT || mob == null || mob.level().isClientSide()
                             || CompanionCart.of(mob).isEmpty());
                 }
             });
@@ -113,7 +113,7 @@ public class CompanionMenu extends BaseMenu {
         if (mob == null || !stillValid(player)) {
             return;
         }
-        String clean = StringUtil.filterText(name).strip();
+        String clean = SharedConstants.filterText(name).strip();
         if (clean.length() <= MAX_NAME) {
             mob.setCustomName(clean.isEmpty() ? null : Component.literal(clean));
         }

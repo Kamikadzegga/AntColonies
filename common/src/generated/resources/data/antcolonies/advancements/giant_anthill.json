@@ -1,0 +1,37 @@
+{
+  "parent": "antcolonies:catch_ants",
+  "criteria": {
+    "giant_anthill": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "structure": "antcolonies:giant_anthill"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "minecraft:coarse_dirt"
+    },
+    "title": {
+      "translate": "advancements.antcolonies.giant_anthill.title"
+    },
+    "description": {
+      "translate": "advancements.antcolonies.giant_anthill.description"
+    }
+  },
+  "requirements": [
+    [
+      "giant_anthill"
+    ]
+  ]
+}

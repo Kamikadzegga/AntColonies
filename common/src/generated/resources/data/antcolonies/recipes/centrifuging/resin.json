@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:resin_droplet"
+  },
+  "result": {
+    "id": "thermal:resin",
+    "amount": 50
+  },
+  "energy": 1200,
+  "time": 80,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "thermal"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "thermal:resin"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:resin_droplet"
+    }
+  ]
+}

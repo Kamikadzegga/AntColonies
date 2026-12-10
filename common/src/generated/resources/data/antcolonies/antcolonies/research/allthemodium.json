@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/allthemodium",
+  "material": "#forge:ingots/allthemodium",
   "species": "antcolonies:allthemodium",
   "tier": "experimental",
   "catalysts": [
@@ -11,9 +11,9 @@
   "requires": [
     "antcolonies:netherite"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "allthemodium"
     }
   ]

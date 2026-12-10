@@ -10,6 +10,7 @@
     "size": 1.05
   },
   "climate": "any",
+  "soil": "dark",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -19,21 +20,21 @@
     "rate": 0.45,
     "outputs": [
       {
-        "tag": "c:nuggets/deepsilver",
+        "tag": "forge:nuggets/deepsilver",
         "weight": 40
       },
       {
-        "tag": "c:raw_materials/deepsilver",
+        "tag": "forge:raw_materials/deepsilver",
         "weight": 10,
         "min_stage": 2
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
-        "tag": "c:ingots/deepsilver",
-        "weight": 2,
+        "tag": "forge:ingots/deepsilver",
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }
@@ -59,9 +60,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "eternal_starlight"
     }
   ]

@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "underground",
+  "soil": "dark",
   "diet": {
     "consumption": 1.5,
     "special_food": "crystal",
@@ -19,20 +20,20 @@
     "rate": 0.03,
     "outputs": [
       {
-        "tag": "c:gems/black_diamond",
+        "tag": "forge:gems/black_diamond",
         "weight": 10
       },
       {
-        "tag": "c:dusts/black_diamond",
+        "tag": "forge:dusts/black_diamond",
         "weight": 4
       },
       {
         "item": "minecraft:netherrack",
-        "weight": 22
+        "weight": 7.333
       },
       {
         "item": "minecraft:calcite",
-        "weight": 4,
+        "weight": 1.333,
         "min_stage": 2
       }
     ]
@@ -57,9 +58,9 @@
     "eggs": 0.8,
     "growth": 0.85
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "silentgems"
     }
   ]

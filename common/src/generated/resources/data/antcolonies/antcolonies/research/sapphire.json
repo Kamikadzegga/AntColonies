@@ -1,5 +1,5 @@
 {
-  "material": "#c:gems/sapphire",
+  "material": "#forge:gems/sapphire",
   "species": "antcolonies:sapphire",
   "tier": "advanced",
   "catalysts": [
@@ -8,20 +8,20 @@
       "count": 1
     }
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "silentgems"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "iceandfire"
         }
       ]

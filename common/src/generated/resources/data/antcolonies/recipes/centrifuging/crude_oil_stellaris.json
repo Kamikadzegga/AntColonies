@@ -1,0 +1,68 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:crude_oil_droplet"
+  },
+  "result": {
+    "id": "stellaris:oil",
+    "amount": 50
+  },
+  "energy": 2400,
+  "time": 120,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "stellaris"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "stellaris:oil"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:crude_oil_droplet"
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "machinaopus:crude_oil"
+      }
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "pneumaticcraft:oil"
+      }
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "modern_industrialization:crude_oil"
+      }
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "oritech:still_oil"
+      }
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "ad_astra:oil"
+      }
+    }
+  ]
+}

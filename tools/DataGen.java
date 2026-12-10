@@ -1,9 +1,12 @@
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -13,6 +16,9 @@ import java.util.Objects;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import javax.imageio.ImageIO;
 
 /**
  * Writes every JSON data and asset file of Ant Colonies, and the English language file.
@@ -72,7 +78,7 @@ public class DataGen {
     }
 
     static String quote(String s) {
-        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"";
     }
 
     /** A map from alternating keys and values, in order. */
@@ -109,6 +115,9 @@ public class DataGen {
     /** Converts data written in Minecraft 26.3's formats into 26.1.2's; anything it can't convert stops the program. */
     static final class Legacy {
         static Object convert(String rel, Object value) {
+            if (rel.startsWith("assets/") && rel.contains("/models/")) {
+                return model(value);
+            }
             if (!rel.startsWith("data/")) {
                 return value;
             }
@@ -128,6 +137,30 @@ public class DataGen {
                 return biomeModifier(map(value));
             }
             return value;
+        }
+
+        // ---- block models: 26.1.2 has no "shade_direction_override", only "shade"; "up" (full light) is "shade": false.
+        static Object model(Object value) {
+            if (!(value instanceof Map<?, ?>) || !(map(value).get("elements") instanceof List<?> elements)) {
+                return value;
+            }
+            Map<String, Object> out = new LinkedHashMap<>(map(value));
+            List<Object> converted = new ArrayList<>();
+            for (Object element : elements) {
+                Map<String, Object> e = new LinkedHashMap<>();
+                for (Map.Entry<String, Object> field : map(element).entrySet()) {
+                    if (!field.getKey().equals("shade_direction_override")) {
+                        e.put(field.getKey(), field.getValue());
+                    } else if ("up".equals(field.getValue())) {
+                        e.put("shade", false);
+                    } else {
+                        throw new IllegalStateException("Legacy: no 26.1.2 form for shade_direction_override " + field.getValue());
+                    }
+                }
+                converted.add(e);
+            }
+            out.put("elements", converted);
+            return out;
         }
 
         @SuppressWarnings("unchecked")
@@ -349,6 +382,1115 @@ public class DataGen {
         }
     }
 
+    /**
+     * The 1.20.1 / Forge 47 step: runs last and turns every file under RES from the 26.1.2 formats into 1.20.1's (folders,
+     * recipes, loot tables, advancements, tags, conditions, item models, armor textures). It moves or deletes what it
+     * converts, and anything it cannot convert stops the program.
+     */
+    @SuppressWarnings("unchecked")
+    static final class Legacy1201 {
+        /** The woods a framed item may show; the item property {@code antcolonies:frame_wood} is the FrameWood ordinal over 16 (0 is oak). */
+        static final List<String> WOODS = Arrays.asList(FRAME_WOODS);
+
+        /** Vanilla ids 1.20.1 lacks: the closest 1.20.1 thing (listed in the port report). */
+        static final Map<String, String> SUBSTITUTE = new LinkedHashMap<>();
+        /** Vanilla ids 1.20.1 lacks that have no stand-in: the entry that holds one is removed. */
+        static final Set<String> DROP = Set.of("minecraft:copper_nugget", "minecraft:blue_egg", "minecraft:brown_egg", "minecraft:polished_tuff");
+        /** Tags newer than 1.20.1 or from the common set that Forge names differently: their ids, in a list, for a tag list. */
+        static final Map<String, List<String>> EXPAND = new LinkedHashMap<>();
+        /** Common tags with no Forge tag: the mod's own, with what the vanilla items of the newer tag were. */
+        static final Map<String, List<String>> OWN_TAGS = new LinkedHashMap<>();
+        static final Map<String, String> TAG_RENAME = new LinkedHashMap<>();
+        /** Tag files of the newer game 1.20.1 has no use for: nothing reads them there. */
+        static final Set<String> DROP_FILES = Set.of("data/minecraft/tags/item/head_armor.json", "data/minecraft/tags/item/chest_armor.json",
+                "data/minecraft/tags/item/leg_armor.json", "data/minecraft/tags/item/foot_armor.json", "data/minecraft/tags/item/enchantable/durability.json");
+        /** The armor of the four armor tags: 26.x trims all of it through #trimmable_armor, 1.20.1 only what that tag names. */
+        static final List<Object> TRIMMABLE = new ArrayList<>();
+
+        static {
+            SUBSTITUTE.put("minecraft:armadillo_scute", "minecraft:scute");
+            SUBSTITUTE.put("minecraft:turtle_scute", "minecraft:scute");
+            SUBSTITUTE.put("minecraft:short_grass", "minecraft:grass");
+            SUBSTITUTE.put("minecraft:wildflowers", "minecraft:dandelion");
+            SUBSTITUTE.put("minecraft:pale_oak_log", "minecraft:dark_oak_log");
+            SUBSTITUTE.put("minecraft:pale_moss_block", "minecraft:moss_block");
+            SUBSTITUTE.put("minecraft:pale_hanging_moss", "minecraft:hanging_roots");
+            SUBSTITUTE.put("minecraft:pale_oak_sapling", "minecraft:dark_oak_sapling");
+            SUBSTITUTE.put("minecraft:resin_clump", "minecraft:honeycomb");
+            SUBSTITUTE.put("minecraft:open_eyeblossom", "minecraft:wither_rose");
+            SUBSTITUTE.put("minecraft:pale_garden", "minecraft:dark_forest");
+            // Forge 47 registers its milk fluid as minecraft:milk too (ForgeMod.MILK): no substitute.
+            // Ender IO 6.x on 1.20.1 names its fluids without "fluid_" and "_still".
+            for (String fluid : List.of("cloud_seed", "dew_of_the_void", "fire_water", "hootch", "liquid_sunshine", "nutrient_distillation",
+                    "rocket_fuel", "xp_juice")) {
+                SUBSTITUTE.put("enderio:fluid_" + fluid + "_still", "enderio:" + fluid);
+            }
+            SUBSTITUTE.put("#minecraft:grass_blocks", "minecraft:grass_block");
+            SUBSTITUTE.put("#minecraft:moss_blocks", "minecraft:moss_block");
+            SUBSTITUTE.put("#minecraft:mud", "minecraft:mud");
+
+            // The Undergarden 1.20.1 (0.8, in ATM9) tags its regalium and utherium crystals as ingots, not gems.
+            TAG_RENAME.put("c:gems/regalium", "forge:ingots/regalium");
+            TAG_RENAME.put("c:gems/utherium", "forge:ingots/utherium");
+            TAG_RENAME.put("c:cobblestones", "forge:cobblestone");
+            TAG_RENAME.put("c:stones", "forge:stone");
+            TAG_RENAME.put("c:tools/shield", "forge:tools/shields");
+            TAG_RENAME.put("c:is_badlands", "minecraft:is_badlands");
+            TAG_RENAME.put("c:is_beach", "minecraft:is_beach");
+            TAG_RENAME.put("c:is_forest", "minecraft:is_forest");
+            TAG_RENAME.put("c:is_hill", "minecraft:is_hill");
+            TAG_RENAME.put("c:is_jungle", "minecraft:is_jungle");
+            TAG_RENAME.put("c:is_mountain", "minecraft:is_mountain");
+            TAG_RENAME.put("c:is_savanna", "minecraft:is_savanna");
+            TAG_RENAME.put("c:is_taiga", "minecraft:is_taiga");
+            TAG_RENAME.put("c:is_tree/jungle", "minecraft:is_jungle");
+            TAG_RENAME.put("c:is_desert", "forge:is_desert");
+            TAG_RENAME.put("c:is_icy", "forge:is_snowy");
+            TAG_RENAME.put("c:is_snowy", "forge:is_snowy");
+            TAG_RENAME.put("c:is_mountain/peak", "forge:is_peak");
+            TAG_RENAME.put("c:is_mushroom", "forge:is_mushroom");
+            TAG_RENAME.put("c:is_plains", "forge:is_plains");
+            TAG_RENAME.put("c:is_swamp", "forge:is_swamp");
+            TAG_RENAME.put("c:is_tree/coniferous", "forge:is_coniferous");
+            for (String food : List.of("berry", "bread", "candy", "cooked_fish", "cooked_meat", "cookie", "dough", "fruit", "pie", "raw_fish",
+                    "raw_meat", "soup", "vegetable")) {
+                TAG_RENAME.put("c:foods/" + food, NS + ":foods/" + food);
+            }
+            TAG_RENAME.put("c:drinks/honey", NS + ":drinks/honey");
+            OWN_TAGS.put("foods/berry", List.of("minecraft:sweet_berries", "minecraft:glow_berries"));
+            OWN_TAGS.put("foods/bread", List.of("minecraft:bread"));
+            OWN_TAGS.put("foods/candy", List.of());
+            OWN_TAGS.put("foods/cooked_fish", List.of("minecraft:cooked_cod", "minecraft:cooked_salmon"));
+            OWN_TAGS.put("foods/cooked_meat", List.of("minecraft:cooked_beef", "minecraft:cooked_chicken", "minecraft:cooked_mutton",
+                    "minecraft:cooked_porkchop", "minecraft:cooked_rabbit"));
+            OWN_TAGS.put("foods/cookie", List.of("minecraft:cookie"));
+            OWN_TAGS.put("foods/dough", List.of());
+            OWN_TAGS.put("foods/fruit", List.of("minecraft:apple", "minecraft:melon_slice", "minecraft:chorus_fruit"));
+            OWN_TAGS.put("foods/pie", List.of("minecraft:pumpkin_pie"));
+            OWN_TAGS.put("foods/raw_fish", List.of("minecraft:cod", "minecraft:salmon", "minecraft:tropical_fish", "minecraft:pufferfish"));
+            OWN_TAGS.put("foods/raw_meat", List.of("minecraft:beef", "minecraft:chicken", "minecraft:mutton", "minecraft:porkchop", "minecraft:rabbit"));
+            OWN_TAGS.put("foods/soup", List.of("minecraft:mushroom_stew", "minecraft:rabbit_stew", "minecraft:beetroot_soup", "minecraft:suspicious_stew"));
+            OWN_TAGS.put("foods/vegetable", List.of("minecraft:carrot", "minecraft:potato", "minecraft:beetroot"));
+            OWN_TAGS.put("drinks/honey", List.of("minecraft:honey_bottle"));
+
+            EXPAND.put("#c:is_birch_forest", List.of("minecraft:birch_forest", "minecraft:old_growth_birch_forest"));
+            EXPAND.put("#c:is_floral", List.of("minecraft:flower_forest", "minecraft:meadow", "minecraft:cherry_grove"));
+            EXPAND.put("#c:is_flower_forest", List.of("minecraft:flower_forest"));
+            EXPAND.put("#c:is_nether_forest", List.of("minecraft:crimson_forest", "minecraft:warped_forest"));
+            EXPAND.put("#c:is_old_growth", List.of("minecraft:old_growth_birch_forest", "minecraft:old_growth_pine_taiga", "minecraft:old_growth_spruce_taiga"));
+            EXPAND.put("#c:is_stony_shores", List.of("minecraft:stony_shore"));
+            EXPAND.put("#c:is_windswept", List.of("minecraft:windswept_hills", "minecraft:windswept_forest", "minecraft:windswept_gravelly_hills",
+                    "minecraft:windswept_savanna"));
+        }
+
+        // --- Walking ---
+
+        /** Deletes what the last run made in 1.20.1's folders, so nothing stale stays; the generators write the sources again. */
+        static void clean() {
+            try {
+                List<Path> doomed = new ArrayList<>();
+                try (var namespaces = Files.list(RES.resolve("data"))) {
+                    for (Path ns : namespaces.toList()) {
+                        for (String folder : List.of("recipes", "loot_tables", "advancements", "forge", "tags/items", "tags/blocks", "tags/entity_types",
+                                "tags/fluids", "tags/game_events")) {
+                            doomed.add(ns.resolve(folder));
+                        }
+                    }
+                }
+                doomed.add(RES.resolve("data/forge"));
+                try (var framed = Files.list(ASSETS.resolve("models/item"))) {
+                    framed.filter(Files::isDirectory).forEach(doomed::add);
+                }
+                for (Path dir : doomed) {
+                    if (Files.exists(dir)) {
+                        try (var walk = Files.walk(dir)) {
+                            for (Path path : walk.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                                Files.delete(path);
+                            }
+                        }
+                    }
+                }
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        }
+
+        static void run() {
+            try {
+                List<Path> files = new ArrayList<>();
+                try (var walk = Files.walk(RES)) {
+                    walk.filter(Files::isRegularFile).forEach(files::add);
+                }
+                List<Path> items = new ArrayList<>();
+                for (Path file : files) {
+                    String rel = RES.relativize(file).toString().replace('\\', '/');
+                    if (rel.startsWith("data/") && rel.endsWith(".json")) {
+                        data(file, rel);
+                    } else if (rel.startsWith("assets/") && rel.endsWith(".json")) {
+                        String inner = rel.substring(rel.indexOf('/', 7) + 1);
+                        if (inner.startsWith("models/")) {
+                            model(file);
+                        } else if (inner.startsWith("blockstates/")) {
+                            blockstate(file, rel);
+                        } else if (inner.startsWith("items/")) {
+                            items.add(file);
+                        } else if (inner.startsWith("equipment/")) {
+                            Files.delete(file);
+                        }
+                    } else if (rel.endsWith(".png") && rel.contains("/textures/entity/equipment/")) {
+                        armorTexture(file, rel);
+                    }
+                }
+                for (Path item : items) {
+                    itemDefinition(item);
+                }
+                if (!TRIMMABLE.isEmpty()) {
+                    writeRaw(RES.resolve("data/minecraft/tags/items/trimmable_armor.json"), obj("values", new ArrayList<>(TRIMMABLE)));
+                }
+                for (Map.Entry<String, List<String>> tag : OWN_TAGS.entrySet()) {
+                    writeRaw(DATA.resolve("tags/items/" + tag.getKey() + ".json"), obj("values", new ArrayList<Object>(tag.getValue())));
+                }
+                try (var walk = Files.walk(RES)) {
+                    List<Path> dirs = new ArrayList<>(walk.filter(Files::isDirectory).toList());
+                    dirs.sort((a, b) -> b.getNameCount() - a.getNameCount());
+                    for (Path dir : dirs) {
+                        try (var content = Files.list(dir)) {
+                            if (content.findAny().isEmpty() && !dir.equals(RES)) {
+                                Files.delete(dir);
+                            }
+                        }
+                    }
+                }
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        }
+
+        static void writeRaw(Path path, Object value) {
+            try {
+                Files.createDirectories(path.getParent());
+                Files.writeString(path, json(value, 0) + "\n", StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        }
+
+        static Object read(Path file) {
+            try {
+                return new Parser(Files.readString(file, StandardCharsets.UTF_8)).value();
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        }
+
+        static void move(Path from, Path to) {
+            try {
+                Files.createDirectories(to.getParent());
+                Files.move(from, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        }
+
+        // --- Data files ---
+
+        /** Reads a data file, maps its ids and tags, converts its format and writes it where 1.20.1 looks. */
+        static void data(Path file, String rel) throws IOException {
+            if (DROP_FILES.contains(rel)) {
+                if (rel.endsWith("_armor.json")) {
+                    TRIMMABLE.addAll((List<Object>) map(ids(read(file))).get("values"));
+                }
+                Files.delete(file);
+                return;
+            }
+            String[] part = rel.split("/", 4);
+            String namespace = part[1];
+            String inner = part[2] + (part.length > 3 ? "/" + part[3] : "");
+            String kind = inner.contains("/") ? inner.substring(0, inner.indexOf('/')) : inner;
+            Object value = ids(read(file));
+            Path target = file;
+            if (kind.equals("recipe")) {
+                value = recipe(map(value));
+                target = RES.resolve("data/" + namespace + "/recipes/" + inner.substring("recipe/".length()));
+            } else if (kind.equals("loot_table")) {
+                value = loot(value);
+                target = RES.resolve("data/" + namespace + "/loot_tables/" + inner.substring("loot_table/".length()));
+            } else if (kind.equals("advancement")) {
+                value = advancement(map(value));
+                target = RES.resolve("data/" + namespace + "/advancements/" + inner.substring("advancement/".length()));
+            } else if (kind.equals("neoforge")) {
+                target = RES.resolve("data/" + namespace + "/forge/" + inner.substring("neoforge/".length()));
+            } else if (kind.equals("tags")) {
+                String[] tag = inner.split("/", 3);
+                String folder = switch (tag[1]) {
+                    case "item" -> "items";
+                    case "block" -> "blocks";
+                    case "entity_type" -> "entity_types";
+                    case "fluid" -> "fluids";
+                    case "game_event" -> "game_events";
+                    default -> tag[1];
+                };
+                String id = namespace + ":" + inner.substring("tags/".length() + tag[1].length() + 1, inner.length() - ".json".length());
+                String renamed = namespace.equals("c") ? TAG_RENAME.getOrDefault(id, "forge:" + id.substring(2)) : id;
+                String newNamespace = renamed.substring(0, renamed.indexOf(':'));
+                String path = renamed.substring(renamed.indexOf(':') + 1);
+                target = RES.resolve("data/" + newNamespace + "/tags/" + folder + "/" + path + ".json");
+                value = tagValues(map(value));
+            } else if (kind.equals("data_maps") || kind.equals("damage_type") || kind.equals(NS) || kind.equals("worldgen")) {
+                // Same folder and format; the ids and the Forge condition names above are all that changes.
+            } else {
+                throw new IllegalStateException("Legacy1201: unknown data folder " + rel);
+            }
+            if (!target.equals(file)) {
+                Files.delete(file);
+            }
+            writeRaw(target, value);
+        }
+
+        static Map<String, Object> map(Object value) {
+            return (Map<String, Object>) value;
+        }
+
+        /** A tag file's values: a vanilla tag may name only ids 1.20.1 has, so duplicates the mapping made are removed. */
+        static Object tagValues(Map<String, Object> tag) {
+            List<Object> seen = new ArrayList<>();
+            for (Object v : (List<Object>) tag.get("values")) {
+                if (!seen.contains(v)) {
+                    seen.add(v);
+                }
+            }
+            Map<String, Object> out = new LinkedHashMap<>(tag);
+            out.put("values", seen);
+            return out;
+        }
+
+        // --- Ids, tags and condition names, everywhere in a data file ---
+
+        static final Object REMOVED = new Object();
+
+        /** One id string: its stand-in, a list of ids (in a list only), {@link #REMOVED} or itself. */
+        static Object id(String s) {
+            if (DROP.contains(s)) {
+                return REMOVED;
+            }
+            if (EXPAND.containsKey(s)) {
+                return EXPAND.get(s);
+            }
+            if (SUBSTITUTE.containsKey(s)) {
+                return SUBSTITUTE.get(s);
+            }
+            boolean hash = s.startsWith("#");
+            String bare = hash ? s.substring(1) : s;
+            if (bare.startsWith("c:")) {
+                return (hash ? "#" : "") + TAG_RENAME.getOrDefault(bare, "forge:" + bare.substring(2));
+            }
+            if (bare.startsWith("neoforge:")) {
+                if (!List.of("neoforge:mod_loaded", "neoforge:not", "neoforge:or", "neoforge:and", "neoforge:add_features", "neoforge:add_spawns",
+                        "neoforge:conditions").contains(bare)) {
+                    throw new IllegalStateException("Legacy1201: no Forge form for " + s);
+                }
+                return "forge:" + bare.substring("neoforge:".length());
+            }
+            return s;
+        }
+
+        static Object ids(Object value) {
+            if (value instanceof String s) {
+                Object mapped = id(s);
+                if (mapped == REMOVED || mapped instanceof List<?>) {
+                    throw new IllegalStateException("Legacy1201: " + s + " has no single stand-in here");
+                }
+                return mapped;
+            }
+            if (value instanceof List<?> list) {
+                List<Object> out = new ArrayList<>();
+                for (Object element : list) {
+                    if (element instanceof String s) {
+                        Object mapped = id(s);
+                        if (mapped instanceof List<?> many) {
+                            out.addAll(many);
+                        } else if (mapped != REMOVED) {
+                            out.add(mapped);
+                        }
+                    } else if (holdsRemoved(element)) {
+                        continue;
+                    } else {
+                        out.add(ids(element));
+                    }
+                }
+                return out;
+            }
+            if (value instanceof Map<?, ?> m) {
+                Map<String, Object> out = new LinkedHashMap<>();
+                for (Map.Entry<String, Object> entry : ((Map<String, Object>) m).entrySet()) {
+                    Object key = id(entry.getKey());
+                    if (key == REMOVED) {
+                        continue;
+                    }
+                    if (key instanceof List<?>) {
+                        throw new IllegalStateException("Legacy1201: key " + entry.getKey() + " has no single stand-in");
+                    }
+                    out.put((String) key, ids(entry.getValue()));
+                }
+                return out;
+            }
+            return value;
+        }
+
+        /** A list element that is an object with a removed id in one of its fields. */
+        static boolean holdsRemoved(Object element) {
+            if (element instanceof Map<?, ?> m) {
+                for (Object v : m.values()) {
+                    if (v instanceof String s && DROP.contains(s)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // --- Recipes ---
+
+        static Object ingredient(Object value) {
+            if (value instanceof String s) {
+                return s.startsWith("#") ? obj("tag", s.substring(1)) : obj("item", s);
+            }
+            if (value instanceof List<?> list) {
+                List<Object> out = new ArrayList<>();
+                list.forEach(e -> out.add(ingredient(e)));
+                return out;
+            }
+            if (value instanceof Map<?, ?>) {
+                return value;
+            }
+            throw new IllegalStateException("Legacy1201: ingredient " + value);
+        }
+
+        static Map<String, Object> stack(Object value) {
+            Map<String, Object> s = map(value);
+            for (String key : s.keySet()) {
+                if (!key.equals("id") && !key.equals("count")) {
+                    throw new IllegalStateException("Legacy1201: result field " + key);
+                }
+            }
+            return obj("item", s.get("id"), "count", s.get("count"));
+        }
+
+        static Map<String, Object> recipe(Map<String, Object> r) {
+            String type = (String) r.get("type");
+            Map<String, Object> out = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> e : r.entrySet()) {
+                String k = e.getKey();
+                Object v = e.getValue();
+                if (k.equals("forge:conditions")) {
+                    out.put("conditions", v);
+                    continue;
+                }
+                switch (type) {
+                    case "minecraft:crafting_shaped" -> {
+                        switch (k) {
+                            case "key" -> {
+                                Map<String, Object> keys = new LinkedHashMap<>();
+                                map(v).forEach((c, ing) -> keys.put(c, ingredient(ing)));
+                                out.put(k, keys);
+                            }
+                            case "result" -> out.put(k, stack(v));
+                            case "type", "category", "pattern" -> out.put(k, v);
+                            default -> throw new IllegalStateException("Legacy1201: shaped field " + k);
+                        }
+                    }
+                    case "minecraft:crafting_shapeless" -> {
+                        switch (k) {
+                            case "ingredients" -> out.put(k, ingredient(v));
+                            case "result" -> out.put(k, stack(v));
+                            case "type", "category" -> out.put(k, v);
+                            default -> throw new IllegalStateException("Legacy1201: shapeless field " + k);
+                        }
+                    }
+                    case "minecraft:stonecutting" -> {
+                        switch (k) {
+                            case "ingredient" -> out.put(k, ingredient(v));
+                            case "result" -> {
+                                Map<String, Object> s = stack(v);
+                                out.put("result", s.get("item"));
+                                out.put("count", s.get("count") == null ? 1L : s.get("count"));
+                            }
+                            case "type" -> out.put(k, v);
+                            default -> throw new IllegalStateException("Legacy1201: stonecutting field " + k);
+                        }
+                    }
+                    case "minecraft:smithing_transform" -> {
+                        switch (k) {
+                            case "template", "base", "addition" -> out.put(k, ingredient(v));
+                            case "result" -> out.put(k, stack(v));
+                            case "type" -> out.put(k, v);
+                            default -> throw new IllegalStateException("Legacy1201: smithing field " + k);
+                        }
+                    }
+                    case "antcolonies:centrifuging" -> out.put(k, k.equals("ingredient") ? ingredient(v) : v);
+                    case "antcolonies:frame_wood", "antcolonies:free_guard_ant", "antcolonies:glass_dye" -> out.put(k, v);
+                    default -> throw new IllegalStateException("Legacy1201: recipe type " + type);
+                }
+            }
+            return out;
+        }
+
+        // --- Loot tables ---
+
+        static Object loot(Object value) {
+            if (value instanceof List<?> list) {
+                List<Object> out = new ArrayList<>();
+                list.forEach(e -> out.add(loot(e)));
+                return out;
+            }
+            if (!(value instanceof Map<?, ?>)) {
+                return value;
+            }
+            Map<String, Object> m = map(value);
+            Map<String, Object> out = new LinkedHashMap<>();
+            if ("minecraft:match_tool".equals(m.get("condition"))) {
+                out.put("condition", "minecraft:match_tool");
+                out.put("predicate", toolPredicate(map(m.get("predicate"))));
+                return out;
+            }
+            if ("minecraft:random_chance_with_enchanted_bonus".equals(m.get("condition"))) {
+                return lootingChance(m);
+            }
+            for (Map.Entry<String, Object> e : m.entrySet()) {
+                if (e.getKey().equals("functions")) {
+                    List<Object> functions = new ArrayList<>();
+                    for (Object f : (List<Object>) e.getValue()) {
+                        Map<String, Object> function = map(f);
+                        if ("minecraft:copy_components".equals(function.get("function"))) {
+                            functions.addAll(copyComponents(function));
+                        } else {
+                            functions.add(loot(function));
+                        }
+                    }
+                    out.put("functions", functions);
+                } else {
+                    out.put(e.getKey(), loot(e.getValue()));
+                }
+            }
+            return out;
+        }
+
+        /** Silk touch, the one tool predicate the loot tables use. */
+        static Map<String, Object> toolPredicate(Map<String, Object> predicate) {
+            Object predicates = predicate.get("predicates");
+            if (predicate.size() != 1 || !(predicates instanceof Map<?, ?> p) || p.size() != 1 || !p.containsKey("minecraft:enchantments")) {
+                throw new IllegalStateException("Legacy1201: tool predicate " + predicate);
+            }
+            List<Object> enchantments = new ArrayList<>();
+            for (Object entry : (List<Object>) p.get("minecraft:enchantments")) {
+                Map<String, Object> en = map(entry);
+                check(en, "enchantments", "levels");
+                enchantments.add(obj("enchantment", en.get("enchantments"), "levels", en.get("levels")));
+            }
+            return obj("enchantments", enchantments);
+        }
+
+        /** Looting adds a fixed step per level, which is what the newer game's linear chance was set to. */
+        static Map<String, Object> lootingChance(Map<String, Object> c) {
+            check(c, "condition", "enchantment", "unenchanted_chance", "enchanted_chance");
+            Map<String, Object> linear = map(c.get("enchanted_chance"));
+            double base = ((Number) c.get("unenchanted_chance")).doubleValue();
+            double first = ((Number) linear.get("base")).doubleValue();
+            double step = ((Number) linear.get("per_level_above_first")).doubleValue();
+            if (!"minecraft:looting".equals(c.get("enchantment")) || !"minecraft:linear".equals(linear.get("type"))
+                    || Math.abs(first - base - step) > 1e-9) {
+                throw new IllegalStateException("Legacy1201: chance does not fit a looting multiplier: " + c);
+            }
+            return obj("condition", "minecraft:random_chance_with_looting", "chance", c.get("unenchanted_chance"),
+                    "looting_multiplier", Math.round(step * 1e6) / 1e6);
+        }
+
+        static List<Object> copyComponents(Map<String, Object> f) {
+            check(f, "function", "include", "source");
+            if (!"block_entity".equals(f.get("source"))) {
+                throw new IllegalStateException("Legacy1201: copy_components source " + f.get("source"));
+            }
+            List<Object> out = new ArrayList<>();
+            List<Object> ops = new ArrayList<>();
+            for (Object component : (List<Object>) f.get("include")) {
+                if ("minecraft:custom_name".equals(component)) {
+                    out.add(obj("function", "minecraft:copy_name", "source", "block_entity"));
+                } else {
+                    String key = "\"" + component + "\"";
+                    ops.add(obj("source", key, "target", key, "op", "replace"));
+                }
+            }
+            if (!ops.isEmpty()) {
+                out.add(obj("function", "minecraft:copy_nbt", "source", "block_entity", "ops", ops));
+            }
+            return out;
+        }
+
+        static void check(Map<String, Object> m, String... known) {
+            for (String key : m.keySet()) {
+                if (!List.of(known).contains(key)) {
+                    throw new IllegalStateException("Legacy1201: unconverted field " + key + " in " + m);
+                }
+            }
+        }
+
+        // --- Advancements ---
+
+        static Map<String, Object> advancement(Map<String, Object> a) {
+            Map<String, Object> out = new LinkedHashMap<>(a);
+            Map<String, Object> display = new LinkedHashMap<>(map(a.get("display")));
+            Map<String, Object> icon = map(display.get("icon"));
+            check(icon, "id");
+            display.put("icon", obj("item", icon.get("id")));
+            if (display.get("background") instanceof String bg) {
+                String id = bg.contains(":") ? bg : "minecraft:" + bg;
+                display.put("background", id.substring(0, id.indexOf(':') + 1) + "textures/" + id.substring(id.indexOf(':') + 1) + ".png");
+            }
+            out.put("display", display);
+            Map<String, Object> criteria = new LinkedHashMap<>();
+            map(a.get("criteria")).forEach((name, criterion) -> criteria.put(name, advancementCriterion(map(criterion))));
+            out.put("criteria", criteria);
+            return out;
+        }
+
+        static Map<String, Object> advancementCriterion(Map<String, Object> criterion) {
+            Map<String, Object> out = new LinkedHashMap<>(criterion);
+            if (criterion.get("conditions") instanceof Map<?, ?> conditions) {
+                Map<String, Object> converted = new LinkedHashMap<>();
+                for (Map.Entry<String, Object> e : ((Map<String, Object>) conditions).entrySet()) {
+                    converted.put(e.getKey(), e.getKey().equals("items") ? itemPredicates(e.getValue()) : structure(e.getValue()));
+                }
+                out.put("conditions", converted);
+            }
+            return out;
+        }
+
+        static Object itemPredicates(Object value) {
+            List<Object> out = new ArrayList<>();
+            for (Object predicate : (List<Object>) value) {
+                Map<String, Object> p = map(predicate);
+                check(p, "items");
+                Object items = p.get("items");
+                if (items instanceof String s) {
+                    out.add(s.startsWith("#") ? obj("tag", s.substring(1)) : obj("items", arr(s)));
+                } else {
+                    out.add(p);
+                }
+            }
+            return out;
+        }
+
+        /** The newer location predicate names structures (a list); 1.20.1's names one. */
+        static Object structure(Object value) {
+            if (value instanceof List<?> list) {
+                List<Object> out = new ArrayList<>();
+                list.forEach(e -> out.add(structure(e)));
+                return out;
+            }
+            if (value instanceof Map<?, ?> m) {
+                Map<String, Object> out = new LinkedHashMap<>();
+                for (Map.Entry<String, Object> e : ((Map<String, Object>) m).entrySet()) {
+                    if (e.getKey().equals("structures")) {
+                        if (!(e.getValue() instanceof String)) {
+                            throw new IllegalStateException("Legacy1201: several structures in one location predicate");
+                        }
+                        out.put("structure", e.getValue());
+                    } else {
+                        out.put(e.getKey(), structure(e.getValue()));
+                    }
+                }
+                return out;
+            }
+            return value;
+        }
+
+        // --- Block models and blockstates ---
+
+        /** Models in place: texture objects become ids (a translucent one makes the model translucent), light emission is Forge's face data. */
+        static void model(Path file) {
+            Map<String, Object> m = map(read(file));
+            boolean translucent = false;
+            Map<String, Object> out = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> e : m.entrySet()) {
+                switch (e.getKey()) {
+                    case "textures" -> {
+                        Map<String, Object> textures = new LinkedHashMap<>();
+                        for (Map.Entry<String, Object> t : map(e.getValue()).entrySet()) {
+                            if (t.getValue() instanceof Map<?, ?> object) {
+                                Map<String, Object> o = (Map<String, Object>) object;
+                                check(o, "force_translucent", "sprite");
+                                translucent |= Boolean.TRUE.equals(o.get("force_translucent"));
+                                textures.put(t.getKey(), o.get("sprite"));
+                            } else {
+                                textures.put(t.getKey(), t.getValue());
+                            }
+                        }
+                        out.put("textures", textures);
+                    }
+                    case "elements" -> {
+                        List<Object> elements = new ArrayList<>();
+                        for (Object element : (List<Object>) e.getValue()) {
+                            Map<String, Object> el = new LinkedHashMap<>();
+                            for (Map.Entry<String, Object> f : map(element).entrySet()) {
+                                if (f.getKey().equals("light_emission")) {
+                                    long light = ((Number) f.getValue()).longValue();
+                                    el.put("forge_data", obj("block_light", light, "sky_light", light));
+                                } else {
+                                    el.put(f.getKey(), f.getValue());
+                                }
+                            }
+                            elements.add(el);
+                        }
+                        out.put("elements", elements);
+                    }
+                    default -> out.put(e.getKey(), e.getValue());
+                }
+            }
+            String renderType = translucent ? "minecraft:translucent" : null;
+            if (renderType == null && file.toString().replace('\\', '/').contains("/models/block/") && out.get("textures") instanceof Map<?, ?> textures) {
+                renderType = renderType((Map<String, Object>) textures);
+            }
+            if (renderType != null) {
+                Map<String, Object> ordered = new LinkedHashMap<>();
+                ordered.put("render_type", renderType);
+                ordered.putAll(out);
+                out = ordered;
+            }
+            writeRaw(file, out);
+        }
+
+        /** The newer game picks a block's layer from its textures; 1.20.1 needs it named: half-clear pixels translucent, clear ones cutout. */
+        static String renderType(Map<String, Object> textures) {
+            String type = null;
+            for (Object value : textures.values()) {
+                if (value instanceof String id && !id.startsWith("#")) {
+                    String kind = alphaKind(id);
+                    if (kind.equals("translucent")) {
+                        return "minecraft:translucent";
+                    }
+                    if (kind.equals("cutout")) {
+                        type = "minecraft:cutout";
+                    }
+                }
+            }
+            return type;
+        }
+
+        static final Map<String, String> ALPHA_KINDS = new HashMap<>();
+        /** Vanilla textures come from the 1.20.1 client jar ForgeGradle keeps. */
+        static final Path VANILLA_JAR = Path.of(System.getProperty("user.home"), ".gradle/caches/forge_gradle/minecraft_repo/versions/1.20.1/client-extra.jar");
+
+        /** "translucent", "cutout" or "solid" by the texture's alpha. */
+        static String alphaKind(String id) {
+            return ALPHA_KINDS.computeIfAbsent(id, key -> {
+                String ns = key.contains(":") ? key.substring(0, key.indexOf(':')) : "minecraft";
+                String rel = "assets/" + ns + "/textures/" + key.substring(key.indexOf(':') + 1) + ".png";
+                try {
+                    byte[] data = null;
+                    for (Path root : new Path[] {RES, Path.of("common/src/main/resources")}) {
+                        if (Files.exists(root.resolve(rel))) {
+                            data = Files.readAllBytes(root.resolve(rel));
+                        }
+                    }
+                    if (data == null && ns.equals("minecraft")) {
+                        try (ZipFile jar = new ZipFile(VANILLA_JAR.toFile())) {
+                            ZipEntry entry = jar.getEntry(rel);
+                            data = entry == null ? null : jar.getInputStream(entry).readAllBytes();
+                        }
+                    }
+                    if (data == null) {
+                        throw new IllegalStateException("Legacy1201: texture " + key + " not found for its render type");
+                    }
+                    BufferedImage image = ImageIO.read(new ByteArrayInputStream(data));
+                    boolean clear = false;
+                    for (int y = 0; y < image.getHeight(); y++) {
+                        for (int x = 0; x < image.getWidth(); x++) {
+                            int alpha = image.getRGB(x, y) >>> 24;
+                            if (alpha > 0 && alpha < 255) {
+                                return "translucent";
+                            }
+                            clear |= alpha == 0;
+                        }
+                    }
+                    return clear ? "cutout" : "solid";
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        }
+
+        /**
+         * The newer game's blockstate wrappers (frame wood, dyed glass) do not exist: the frame parts become plain
+         * multipart entries, and the dyed glass parts go to {@code <block>_dyed.json}, a multipart file the client reads itself.
+         */
+        static void blockstate(Path file, String rel) {
+            Map<String, Object> state = map(read(file));
+            if (!state.containsKey("multipart")) {
+                return;
+            }
+            List<Object> plain = new ArrayList<>();
+            List<Object> dyed = new ArrayList<>();
+            boolean wrapped = false;
+            for (Object entry : (List<Object>) state.get("multipart")) {
+                Map<String, Object> part = map(entry);
+                Map<String, Object> apply = map(part.get("apply"));
+                if (!apply.containsKey("type")) {
+                    plain.add(part);
+                    continue;
+                }
+                wrapped = true;
+                check(part, "apply");
+                check(apply, "type", "parts");
+                List<Object> target = switch ((String) apply.get("type")) {
+                    case "antcolonies:frame_wood" -> plain;
+                    case "antcolonies:dyed_glass" -> dyed;
+                    default -> throw new IllegalStateException("Legacy1201: blockstate type " + apply.get("type"));
+                };
+                target.addAll((List<Object>) apply.get("parts"));
+            }
+            if (!wrapped) {
+                return;
+            }
+            writeRaw(file, obj("multipart", plain));
+            String name = file.getFileName().toString();
+            writeRaw(file.resolveSibling(name.substring(0, name.length() - ".json".length()) + "_dyed.json"), obj("multipart", dyed));
+        }
+
+        // --- Armor textures ---
+
+        static void armorTexture(Path file, String rel) {
+            String[] part = rel.split("/");
+            // assets/<ns>/textures/entity/equipment/<layer>/<name>.png
+            String layer = part[5];
+            String name = part[6].substring(0, part[6].length() - ".png".length());
+            Path folder = RES.resolve("assets/" + part[1] + "/textures/models/armor");
+            switch (layer) {
+                case "humanoid" -> move(file, folder.resolve(name + "_layer_1.png"));
+                case "humanoid_leggings" -> move(file, folder.resolve(name + "_layer_2.png"));
+                case "humanoid_baby" -> {
+                    try {
+                        Files.delete(file);
+                    } catch (IOException e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+                default -> throw new IllegalStateException("Legacy1201: equipment layer " + layer);
+            }
+        }
+
+        // --- Item models ---
+
+        /** One model of an item definition's tree. */
+        record Leaf(String model) {}
+
+        /** What the tree's choices are set to: the frame wood (null for oak), the display (gui or not), a glass dye, a raised shield. */
+        record Choice(String wood, boolean gui, boolean dye, boolean blocking) {}
+
+        static List<Leaf> leaves(Object node, Choice c) {
+            Map<String, Object> n = map(node);
+            switch ((String) n.get("type")) {
+                case "minecraft:model" -> {
+                    return List.of(new Leaf((String) n.get("model")));
+                }
+                case "minecraft:composite" -> {
+                    List<Leaf> all = new ArrayList<>();
+                    for (Object m : (List<Object>) n.get("models")) {
+                        all.addAll(leaves(m, c));
+                    }
+                    return all;
+                }
+                case "minecraft:condition" -> {
+                    String property = (String) n.get("property");
+                    boolean on = switch (property) {
+                        case "minecraft:has_component" -> {
+                            if (!"antcolonies:glass_dye".equals(n.get("component"))) {
+                                throw new IllegalStateException("Legacy1201: item component " + n.get("component"));
+                            }
+                            yield c.dye();
+                        }
+                        case "minecraft:using_item" -> c.blocking();
+                        default -> throw new IllegalStateException("Legacy1201: item property " + property);
+                    };
+                    return leaves(on ? n.get("on_true") : n.get("on_false"), c);
+                }
+                case "minecraft:select" -> {
+                    String property = (String) n.get("property");
+                    Object chosen = n.get("fallback");
+                    for (Object entry : (List<Object>) n.get("cases")) {
+                        Map<String, Object> cs = map(entry);
+                        String when = (String) cs.get("when");
+                        boolean hit = switch (property) {
+                            case "minecraft:display_context" -> {
+                                if (!when.equals("gui")) {
+                                    throw new IllegalStateException("Legacy1201: display " + when);
+                                }
+                                yield c.gui();
+                            }
+                            case "antcolonies:frame_wood" -> when.equals(c.wood());
+                            default -> throw new IllegalStateException("Legacy1201: item property " + property);
+                        };
+                        if (hit) {
+                            chosen = cs.get("model");
+                        }
+                    }
+                    return leaves(chosen, c);
+                }
+                default -> throw new IllegalStateException("Legacy1201: item model type " + n.get("type"));
+            }
+        }
+
+        static void scan(Object node, Set<String> found) {
+            if (node instanceof Map<?, ?> m) {
+                Object property = m.get("property");
+                if (property instanceof String p) {
+                    found.add(p);
+                }
+                m.values().forEach(v -> scan(v, found));
+            } else if (node instanceof List<?> list) {
+                list.forEach(v -> scan(v, found));
+            }
+        }
+
+        static void itemDefinition(Path file) throws IOException {
+            String rel = RES.relativize(file).toString().replace('\\', '/');
+            String namespace = rel.split("/")[1];
+            String name = file.getFileName().toString();
+            name = name.substring(0, name.length() - ".json".length());
+            Object tree = map(read(file)).get("model");
+            Set<String> properties = new java.util.TreeSet<>();
+            scan(tree, properties);
+            Path models = RES.resolve("assets/" + namespace + "/models/item");
+            String own = namespace + ":item/" + name;
+            Files.delete(file);
+            if (properties.contains("antcolonies:frame_wood")) {
+                framedItem(namespace, name, tree, models);
+                return;
+            }
+            Choice plain = new Choice(null, false, false, false);
+            List<Leaf> base = leaves(tree, plain);
+            List<Leaf> gui = leaves(tree, new Choice(null, true, false, false));
+            Map<String, Object> model = itemModel(base, gui);
+            if (properties.contains("minecraft:using_item")) {
+                List<Leaf> raised = leaves(tree, new Choice(null, false, false, true));
+                if (base.size() != 1 || raised.size() != 1 || !base.get(0).model().equals(own)) {
+                    throw new IllegalStateException("Legacy1201: shield item " + name);
+                }
+                Map<String, Object> existing = map(read(models.resolve(name + ".json")));
+                existing.put("overrides", arr(obj("predicate", obj("blocking", 1L), "model", raised.get(0).model())));
+                writeRaw(models.resolve(name + ".json"), existing);
+                return;
+            }
+            if (base.size() == 1 && base.get(0).model().equals(own) && model.size() == 1) {
+                return;
+            }
+            writeRaw(models.resolve(name + ".json"), model);
+        }
+
+        /** One model for a list of leaves: a plain parent, or a composite of them. */
+        static Map<String, Object> composite(List<Leaf> leaves) {
+            if (leaves.size() == 1) {
+                return obj("parent", leaves.get(0).model());
+            }
+            Map<String, Object> children = new LinkedHashMap<>();
+            List<String> types = leaves.stream().map(leaf -> renderTypeOf(leaf.model())).toList();
+            boolean translucent = types.contains("minecraft:translucent");
+            for (int i = 0; i < leaves.size(); i++) {
+                Map<String, Object> child = obj("parent", leaves.get(i).model());
+                // Each part names its render type; beside a translucent part the others are cutout, so Forge 47 draws them
+                // first instead of sorting them with the glass, which hid a case icon's inside behind its stain (showcase1201).
+                String renderType = types.get(i) != null ? types.get(i) : translucent ? "minecraft:cutout" : null;
+                if (renderType != null) {
+                    child.put("render_type", renderType);
+                }
+                children.put("c" + i, child);
+            }
+            return obj("loader", "forge:composite", "parent", "minecraft:block/block", "textures", obj("particle", particle(leaves.get(0).model())),
+                    "children", children);
+        }
+
+        /** An item model that shows {@code base}, and {@code gui} in the inventory when that differs. */
+        static Map<String, Object> itemModel(List<Leaf> base, List<Leaf> gui) {
+            if (base.equals(gui)) {
+                return composite(base);
+            }
+            return obj("loader", "forge:separate_transforms", "textures", obj("particle", particle(base.get(0).model())),
+                    "base", composite(base), "perspectives", obj("gui", composite(gui)));
+        }
+
+        /** The render type a generated model or one of its own parents names, or null. */
+        static String renderTypeOf(String model) {
+            for (int i = 0; i < 8 && model != null && model.contains(":") && !model.startsWith("minecraft:"); i++) {
+                Path file = RES.resolve("assets/" + model.substring(0, model.indexOf(':')) + "/models/" + model.substring(model.indexOf(':') + 1) + ".json");
+                if (!Files.exists(file)) {
+                    return null;
+                }
+                Map<String, Object> m = map(read(file));
+                if (m.get("render_type") instanceof String type) {
+                    return type;
+                }
+                model = m.get("parent") instanceof String parent ? parent : null;
+            }
+            return null;
+        }
+
+        /** A model's particle texture, followed through its textures. */
+        static String particle(String model) {
+            String path = model.substring(model.indexOf(':') + 1);
+            Path file = RES.resolve("assets/" + model.substring(0, model.indexOf(':')) + "/models/" + path + ".json");
+            if (!Files.exists(file)) {
+                throw new IllegalStateException("Legacy1201: no model " + model);
+            }
+            Map<String, Object> textures = map(map(read(file)).get("textures"));
+            Object texture = textures.get("particle");
+            for (int i = 0; i < 4 && texture instanceof String s && s.startsWith("#"); i++) {
+                texture = textures.get(s.substring(1));
+            }
+            if (!(texture instanceof String s) || s.startsWith("#")) {
+                throw new IllegalStateException("Legacy1201: model " + model + " has no particle texture");
+            }
+            return s;
+        }
+
+        /**
+         * A framed colony item: the oak model is the item, and item predicates pick the others. The overrides run in
+         * order and the last one that matches wins, so they climb: dye alone, then each wood, then that wood with dye.
+         */
+        static void framedItem(String namespace, String name, Object tree, Path models) {
+            List<Object> overrides = new ArrayList<>();
+            Map<String, Object> baseModel = null;
+            List<String> woods = new ArrayList<>();
+            woods.add(null);
+            // The mod's FrameWood has no pale oak on 1.20.1, so no stack shows it: its models are not listed.
+            WOODS.stream().filter(w -> !w.equals("pale_oak")).forEach(woods::add);
+            for (int i = 0; i < woods.size(); i++) {
+                String wood = woods.get(i);
+                for (boolean dye : new boolean[] {false, true}) {
+                    Map<String, Object> model = itemModel(leaves(tree, new Choice(wood, false, dye, false)), leaves(tree, new Choice(wood, true, dye, false)));
+                    if (wood == null && !dye) {
+                        baseModel = model;
+                        continue;
+                    }
+                    String suffix = (wood == null ? "oak" : wood) + (dye ? "_dyed" : "");
+                    writeRaw(models.resolve(name + "/" + suffix + ".json"), model);
+                    Map<String, Object> predicate = new LinkedHashMap<>();
+                    if (wood != null) {
+                        predicate.put(namespace + ":frame_wood", i / 16.0);
+                    }
+                    if (dye) {
+                        predicate.put(namespace + ":glass_dye", 1L);
+                    }
+                    overrides.add(obj("predicate", predicate, "model", namespace + ":item/" + name + "/" + suffix));
+                }
+            }
+            writeRaw(models.resolve(name + ".json"), withOverrides(baseModel, overrides));
+        }
+
+        static Map<String, Object> withOverrides(Map<String, Object> model, List<Object> overrides) {
+            Map<String, Object> out = new LinkedHashMap<>(model);
+            out.put("overrides", overrides);
+            return out;
+        }
+
+        // --- A small JSON reader (numbers keep their kind: whole ones are Long, the others Double) ---
+
+        static final class Parser {
+            final String s;
+            int i;
+
+            Parser(String s) {
+                this.s = s;
+            }
+
+            Object value() {
+                ws();
+                char c = s.charAt(i);
+                if (c == '{') {
+                    i++;
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    ws();
+                    if (s.charAt(i) == '}') {
+                        i++;
+                        return m;
+                    }
+                    while (true) {
+                        ws();
+                        String k = string();
+                        ws();
+                        i++;
+                        m.put(k, value());
+                        ws();
+                        if (s.charAt(i++) == '}') {
+                            return m;
+                        }
+                    }
+                }
+                if (c == '[') {
+                    i++;
+                    List<Object> l = new ArrayList<>();
+                    ws();
+                    if (s.charAt(i) == ']') {
+                        i++;
+                        return l;
+                    }
+                    while (true) {
+                        l.add(value());
+                        ws();
+                        if (s.charAt(i++) == ']') {
+                            return l;
+                        }
+                    }
+                }
+                if (c == '"') {
+                    return string();
+                }
+                if (s.startsWith("true", i)) {
+                    i += 4;
+                    return Boolean.TRUE;
+                }
+                if (s.startsWith("false", i)) {
+                    i += 5;
+                    return Boolean.FALSE;
+                }
+                int start = i;
+                while (i < s.length() && "+-0123456789.eE".indexOf(s.charAt(i)) >= 0) {
+                    i++;
+                }
+                String number = s.substring(start, i);
+                return number.matches("-?\\d+") ? (Object) Long.valueOf(number) : (Object) Double.valueOf(number);
+            }
+
+            String string() {
+                StringBuilder out = new StringBuilder();
+                i++;
+                while (s.charAt(i) != '"') {
+                    char c = s.charAt(i++);
+                    if (c == '\\') {
+                        char n = s.charAt(i++);
+                        switch (n) {
+                            case 'n' -> out.append('\n');
+                            case 't' -> out.append('\t');
+                            case 'u' -> {
+                                out.append((char) Integer.parseInt(s.substring(i, i + 4), 16));
+                                i += 4;
+                            }
+                            default -> out.append(n);
+                        }
+                    } else {
+                        out.append(c);
+                    }
+                }
+                i++;
+                return out.toString();
+            }
+
+            void ws() {
+                while (i < s.length() && Character.isWhitespace(s.charAt(i))) {
+                    i++;
+                }
+            }
+        }
+    }
+
     static String mc(String id) {
         return id.contains(":") ? id : "minecraft:" + id;
     }
@@ -410,6 +1552,38 @@ public class DataGen {
 
     static final List<Species> SPECIES = new ArrayList<>();
 
+    /** Every rare (special) find of a species' own foraging table counts this many times its written weight. */
+    static final double RARE_FIND_BOOST = 5;
+    /** The same for the early species (tier {@link #EARLY_TIER} and below), which keep closer to their written weights. */
+    static final double EARLY_RARE_FIND_BOOST = 2;
+    static final int EARLY_TIER = 1;
+    /** Filler blocks in a species' own foraging table keep this share of their written weight, so finds are mostly useful. */
+    static final double FILLER_SHARE = 1 / 3.0;
+    static final Set<String> FILLER = Set.of("cobblestone", "cobbled_deepslate", "netherrack", "end_stone", "dirt", "sand", "gravel",
+            "calcite", "tuff", "basalt", "blackstone", "soul_sand", "soul_soil", "stick");
+
+    /** The factor a rare find of a species of this tier counts, at its Foraging Site and on expeditions. */
+    static double rareBoost(int tier) {
+        return tier <= EARLY_TIER ? EARLY_RARE_FIND_BOOST : RARE_FIND_BOOST;
+    }
+
+    /** An expedition find only some species make (their own treasure) with the weight their rare finds get at home. */
+    static Map<String, Object> ownTreasure(Out find, String... speciesIds) {
+        int tier = SPECIES.stream().filter(s -> List.of(speciesIds).contains(s.id())).mapToInt(Species::tier).min().orElseThrow();
+        Out boosted = new Out(find.item(), find.count(), Math.round(find.weight() * rareBoost(tier) * 100000) / 100000.0, find.stage(), find.special(),
+                find.processed(), find.ratio(), find.tag());
+        Map<String, Object> json = boosted.json();
+        json.put("species", arr(Arrays.stream(speciesIds).map(DataGen::ac).toArray()));
+        return json;
+    }
+
+    /** A species' foraging find as it is written out: rare finds boosted, filler cut (harvests keep theirs; expeditions: see ownTreasure). */
+    static Out rebalanced(Out o, int tier) {
+        double boost = rareBoost(tier);
+        double weight = o.special() ? o.weight() * boost : FILLER.contains(o.item()) ? o.weight() * FILLER_SHARE : o.weight();
+        return new Out(o.item(), o.count(), Math.round(weight * 1000) / 1000.0, o.stage(), o.special(), o.processed(), o.ratio(), o.tag());
+    }
+
     /** Species ids that only load when one of these mods is present (see {@link #conditions}). */
     static final Map<String, List<String>> NEEDS_MODS = new LinkedHashMap<>();
 
@@ -435,6 +1609,9 @@ public class DataGen {
         List<Object> all = conditions(NEEDS_MODS.get(id));
         for (String item : NEEDS_ITEMS.getOrDefault(id, List.of())) {
             all.add(obj("type", ac("registered"), "registry", "minecraft:item", "value", item));
+        }
+        for (String entity : NEEDS_ENTITIES.getOrDefault(id, List.of())) {
+            all.add(obj("type", ac("registered"), "registry", "minecraft:entity_type", "value", entity));
         }
         return all;
     }
@@ -494,7 +1671,8 @@ public class DataGen {
     /**
      * One of Allthemodium's metals: rock at the Netherite Ant's pace, with nuggets from stage 3 and raw ore at stage 4 as rare
      * finds (weight 0: none here, the metal comes from an expedition). Half the Netherite Ant's brood, three times its years.
-     * The weights are per 80 of rock: 1 is about 20 an hour for a full colony, as netherite scrap's 2 is about 40.
+     * The weights are per 80 of rock, as written here: rebalanced() then multiplies the rare finds by RARE_FIND_BOOST and cuts
+     * FILLER rock to FILLER_SHARE when the species file is written.
      */
     static void modium(String id, String name, String climate, String body, String gaster, String accent, String crystal, String food, List<Out> rock,
                        double nuggets, double raw, String description) {
@@ -545,8 +1723,37 @@ public class DataGen {
             "allthemodium:the_other", "allthemodium:warped_forest", "allthemodium:crimson_forest", "allthemodium:soul_sand_valley",
             "allthemodium:basalt_deltas", "allthemodium:desert", "allthemodium:desert_hills");
 
+    // --- The soil a colony of each species shows inside (the species' "soil" field) ---
+    //
+    // Missing = by climate (temperate earth, hot sand, cold frost, underground stone, nether, end). Listed here: every species whose
+    // home calls for another look, and every "any" species (a deliberate look each). Plain readable list: perf-1.0/soil-species.md.
+
+    static final Map<String, String> SOILS = new HashMap<>();
+
+    static void soils(String soil, String... species) {
+        for (String id : species) {
+            SOILS.put(id, soil);
+        }
+    }
+
+    static {
+        soils("earth", "army", "bestiary", "party", "savanna", "safari", "leafcutter", "twilight", "knightmetal");
+        soils("sand", "shore", "pirate", "reef", "fisher", "desert");
+        soils("red", "badlands", "bauxite", "cinnabar", "gold", "ostrum");
+        soils("frost", "snow");
+        soils("stone", "stone", "emerald", "aluminum", "arkenium", "brass", "bronze", "constantan", "copper", "corrobonite", "dimensional", "electrum",
+                "ferricore", "invar", "iron", "lapis", "lumium", "mechanical_miner", "nickel", "novite", "osmium", "redstone", "signalum", "silver",
+                "steel", "tin", "titanium", "zinc");
+        soils("pale", "pale", "aether", "ambrosium", "zanite", "gravitite", "celestigem", "desh", "cloud_seed", "ether", "rose_quartz", "certus");
+        soils("dark", "abyssal", "coal", "deepsilver", "starmetal", "black_diamond", "black_quartz", "dark_gem", "deepslate", "sculk", "undergarden",
+                "lignite", "obsidian", "soul", "soulium", "wither", "soul_lava", "creosote", "crude_oil", "diesel", "heavy_oil", "naphtha", "turbofuel",
+                "rocket_fuel", "fuel", "eclipse_ember_fuel", "virulent_mix", "dew_of_the_void", "voidflame_fuel");
+        soils("nether", "crimson", "warped", "blazegold", "blaze_ember_fuel", "calorite", "fire", "fire_water", "lava", "liquid_blaze");
+        soils("end", "chorus", "draconium", "dragon", "ender", "enderium", "liquid_chorus");
+    }
+
     static final Set<String> COSTUMED = Set.of("cow", "chicken", "sheep", "baker", "bookworm", "party", "pirate", "pig", "rabbit",
-            "fisher", "carpenter", "leafcutter", "weaver");
+            "fisher", "carpenter", "leafcutter", "weaver", "dye");
 
     static final Map<String, Object[]> SIDE_LIQUIDS = Map.of("cow", new Object[] {"minecraft:milk", "milk", 0.3, "F4EEDD"});
 
@@ -627,13 +1834,13 @@ public class DataGen {
                 new String[] {ac("nuptial_pheromone"), "1"});
         SPECIES.add(new Species("iron", "Iron Ant", 1, "mineral", "any", null, "5E5E62", "D0D0D4", "A8A8AC", "metallic", "C8C8D0", false,
                 1.05, 1.3, "mineral", 0.5, 0.6,
-                List.of(Out.of("iron_nugget", 40).processed("iron_ingot", 9), Out.of("cobblestone", 18), Out.of("raw_iron", 6).atStage(2),
+                List.of(Out.of("iron_nugget", 40).processed("iron_ingot", 9), Out.of("cobblestone", 15), Out.of("raw_iron", 10).atStage(2),
                         Out.of("iron_ingot", 2).atStage(3).asSpecial()),
                 0, List.of(), 1.3, List.of(), mineralRearing, 3600, 0.9, 0.9, "iron_ingot",
                 "Iron Extraction", "Mineral Processing", "Metal Efficiency",
                 "Evolved from Stone Ants fed iron. Their armoured bodies shine like polished metal."));
         SPECIES.add(new Species("gold", "Gold Ant", 2, "mineral", "hot", null, "7A5A12", "F2C94C", "FFF0A0", "metallic", "FFD84A", false,
-                1.05, 1.4, "mineral", 0.6, 0.5,
+                1.05, 1.4, "mineral", 0.6, 0.4,
                 List.of(Out.of("gold_nugget", 40).processed("gold_ingot", 9), Out.of("raw_gold", 5).atStage(2), Out.of("gold_ingot", 2).atStage(3).asSpecial()),
                 0, List.of(), 1.0, List.of(), mineralRearing, 3600, 0.85, 0.9, "gold_ingot",
                 "Gold Extraction", "Metal Processing", "Nugget Compression",
@@ -681,9 +1888,8 @@ public class DataGen {
                 List.of(Out.of("cobblestone", 25), Out.of("redstone", 18), Out.of("iron_nugget", 15).processed("iron_ingot", 9), Out.of("raw_copper", 10),
                         Out.of("coal", 10), Out.of("quartz", 3).atStage(3).asSpecial(),
                         // Other mods' ores, when some mod adds them (skipped while their tags are empty).
-                        Out.of("c:raw_materials/tin", 3).atStage(3).asTag(), Out.of("c:raw_materials/osmium", 3).atStage(3).asTag(),
-                        Out.of("c:raw_materials/zinc", 3).atStage(3).asTag(), Out.of("c:raw_materials/lead", 3).atStage(3).asTag(),
-                        Out.of("c:raw_materials/molybdenum", 2).atStage(3).asTag()),
+                        Out.of("c:raw_materials/tin", 1).atStage(3).asTag(), Out.of("c:raw_materials/zinc", 1).atStage(3).asTag(),
+                        Out.of("c:raw_materials/lead", 1).atStage(3).asTag(), Out.of("c:raw_materials/molybdenum", 1).atStage(3).asTag()),
                 0, List.of(), 1.3, List.of(), mineralRearing, 4800, 0.9, 1.0, "piston",
                 "Drill Extraction", "Ore Processing", "Clockwork Efficiency",
                 "A hybrid of Stone and Redstone Ants: tireless miners that bring a bit of everything."));
@@ -718,8 +1924,8 @@ public class DataGen {
         SPECIES.add(new Species("shore", "Shore Ant", 0, "base", "temperate", "spawns/shore", "C8B890", "3A8A8A", "8AE0D0", "banded", "6ADCC8", false,
                 0.95, 1.0, "", 0, 0.9,
                 List.of(Out.of("sand", 24), Out.of("kelp", 20).processed("dried_kelp", 1), Out.of("seagrass", 10), Out.of("ink_sac", 8),
-                        Out.of("sea_pickle", 6).atStage(2), Out.of("prismarine_shard", 8).atStage(2).processed("prismarine", 4),
-                        Out.of("prismarine_crystals", 4).atStage(3), Out.of("glow_ink_sac", 2).atStage(3), Out.of("turtle_scute", 0.012).atStage(3).asSpecial(), Out.of("nautilus_shell", 0.012).atStage(4).asSpecial()),
+                        Out.of("sea_pickle", 6).atStage(2), Out.of("prismarine_shard", 2).atStage(3).processed("prismarine", 4),
+                        Out.of("prismarine_crystals", 1).atStage(3), Out.of("glow_ink_sac", 2).atStage(3), Out.of("turtle_scute", 0.012).atStage(3).asSpecial(), Out.of("nautilus_shell", 0.012).atStage(4).asSpecial()),
                 0, List.of(), 1.0, List.of(new String[] {"minecraft:drowned", "40"}, new String[] {"minecraft:guardian", "10"}, new String[] {"minecraft:zombie", "20"}),
                 List.of(new String[] {ac("royal_jelly"), "1"}, new String[] {"kelp", "8"}), 2400, 1.0, 1.0,
                 "prismarine_shard", "Tideline Extraction", "Kelp Drying", "Salt Thrift",
@@ -750,7 +1956,7 @@ public class DataGen {
         // --- The Stone line goes deeper: copper, coal and deepslate ---
         SPECIES.add(new Species("copper", "Copper Ant", 1, "mineral", "any", null, "8A4A2A", "D8803A", "4AC0A0", "metallic", "E09050", false,
                 1.05, 1.3, "mineral", 0.4, 0.65,
-                List.of(Out.of("copper_nugget", 40).processed("copper_ingot", 9), Out.of("raw_copper", 12).atStage(2), Out.of("cobblestone", 12),
+                List.of(Out.of("copper_nugget", 40).processed("copper_ingot", 9), Out.of("raw_copper", 1.5), Out.of("cobblestone", 12),
                         Out.of("copper_ingot", 3).atStage(3).asSpecial()),
                 0, List.of(), 1.2, List.of(), mineralRearing, 3600, 0.9, 0.9, "copper_ingot",
                 "Copper Extraction", "Metal Processing", "Patina Efficiency",
@@ -774,7 +1980,7 @@ public class DataGen {
         SPECIES.add(new Species("fire", "Fire Ant", 2, "mineral", "hot", null, "8A1A0A", "E04A1A", "FFB040", "striped", "FF7A1A", true,
                 1.0, 1.5, "nether", 0.4, 0.5,
                 List.of(Out.of("netherrack", 20), Out.of("blaze_powder", 10), Out.of("magma_cream", 8), Out.of("glowstone_dust", 8), Out.of("quartz", 8),
-                        Out.of("nether_wart", 8).atStage(2).processed("nether_wart_block", 9), Out.of("magma_block", 4), Out.of("blaze_rod", 0.1).atStage(3).asSpecial()),
+                        Out.of("nether_wart", 8).atStage(2).processed("nether_wart_block", 9), Out.of("magma_block", 4)),
                 0, List.of(), 1.5, List.of(new String[] {"minecraft:blaze", "25"}, new String[] {"minecraft:magma_cube", "25"},
                         new String[] {"minecraft:zombified_piglin", "20"}, new String[] {"minecraft:husk", "15"}),
                 netherRearing, 4800, 0.9, 1.0, "blaze_powder",
@@ -792,31 +1998,32 @@ public class DataGen {
         SPECIES.add(new Species("bullet", "Bullet Ant", 1, "hunter", "hot", null, "2A1A10", "8A3A10", "E0A040", "striped", null, false,
                 1.2, 1.3, "", 0, 0.5,
                 List.of(Out.of("gunpowder", 10), Out.of("redstone", 6), Out.of("glowstone_dust", 4).atStage(2),
-                        Out.of("phantom_membrane", 0.3).atStage(3).asSpecial()),
+                        Out.of("phantom_membrane", 0.27).atStage(3).asSpecial()),
                 0, List.of(), 1.6, List.of(new String[] {"minecraft:creeper", "40"}, new String[] {"minecraft:witch", "15"},
                         new String[] {"minecraft:spider", "15"}, new String[] {"minecraft:cave_spider", "10"},
-                        // A membrane is a player's drop: a grown colony's hunters bring one from every fourth phantom.
-                        new String[] {"minecraft:phantom", "10", "phantom_membrane", "0.25", "3"}),
+                        // A membrane is a player's drop: a grown colony's hunters bring one from about every fifth phantom.
+                        new String[] {"minecraft:phantom", "10", "phantom_membrane", "0.225", "3"}),
                 List.of(new String[] {ac("royal_jelly"), "1"}, new String[] {"gunpowder", "4"}), 3600, 1.0, 1.0, "gunpowder",
                 "Powder Extraction", "Powder Packing", "Sting Efficiency",
                 "Jungle Ants fed gunpowder. Their sting fells creepers and witches: gunpowder, redstone and glowstone come home, and from "
                         + "stage 3 phantom membranes."));
         SPECIES.add(new Species("trap_jaw", "Trap-Jaw Ant", 1, "hunter", "temperate", null, "3A3020", "6A5A2A", "B0A050", "speckled", null, false,
                 1.1, 1.2, "", 0, 0.5,
-                List.of(Out.of("slime_ball", 10), Out.of("kelp", 10), Out.of("prismarine_shard", 3).atStage(3)),
+                List.of(Out.of("slime_ball", 10), Out.of("kelp", 10), Out.of("prismarine_shard", 1).atStage(3)),
                 0, List.of(), 1.4, List.of(new String[] {"minecraft:slime", "35"}, new String[] {"minecraft:drowned", "30"},
                         new String[] {"minecraft:zombie", "15"}, new String[] {"minecraft:guardian", "5"}),
-                List.of(new String[] {ac("royal_jelly"), "1"}, new String[] {"slime_ball", "4"}), 3600, 1.0, 1.0, "slime_ball",
+                List.of(new String[] {ac("royal_jelly"), "1"}, new String[] {"slime_ball", "4"}), 3600, 1.0, 1.0, "kelp",
                 "Snap Extraction", "Slime Pressing", "Ambush Efficiency",
                 "Swamp Ants fed slime balls. Their jaws snap shut faster than anything: slimes, drowned and the odd guardian."));
         SPECIES.add(new Species("inferno", "Inferno Ant", 2, "hunter", "nether", null, "6A1A0A", "C03010", "FFA020", "striped", null, true,
                 1.2, 1.4, "nether", 0.4, 0.4,
                 List.of(Out.of("blaze_powder", 10), Out.of("magma_cream", 8), Out.of("coal", 10)),
-                0, List.of(), 2.0, List.of(new String[] {"minecraft:blaze", "35"}, new String[] {"minecraft:magma_cube", "35"},
+                0, List.of(), 2.0, List.of(new String[] {"minecraft:blaze", "35", "blaze_rod", "0.25", "1"}, new String[] {"minecraft:magma_cube", "35"},
                         new String[] {"minecraft:wither_skeleton", "10"}, new String[] {"minecraft:ghast", "10"}),
-                netherRearing, 4800, 0.9, 1.0, "blaze_powder",
+                netherRearing, 4800, 0.9, 1.0, "magma_cream",
                 "Cinder Extraction", "Ember Pressing", "Furnace Efficiency",
-                "Fire Ants fed blaze powder. They hunt the Nether's fire: blaze rods, magma cream, ghast tears and wither skulls."));
+                "Fire Ants fed blaze powder. They hunt the Nether's fire: the only ants that bring blaze rods, from every fourth blaze, "
+                        + "and ghast tears and bones too."));
         SPECIES.add(new Species("soul", "Soul Ant", 3, "mineral", "nether", null, "3A2A20", "5A4030", "4AE0E8", "banded", "6AF0FF", true,
                 1.05, 1.8, "nether", 0.8, 0.3,
                 List.of(Out.of("soul_sand", 22), Out.of("soul_soil", 16), Out.of("bone", 14), Out.of("basalt", 10), Out.of("blackstone", 10), Out.of("quartz", 6),
@@ -844,15 +2051,16 @@ public class DataGen {
                 "A hybrid of Stone and Fire Ants: where lava meets stone. Bring obsidian, basalt and magma; crying obsidian at stage 3."));
         // --- The End: Ender Ants from Amethyst Ants ---
         SPECIES.add(new Species("ender", "Ender Ant", 4, "endgame", "any", null, "0E0E14", "2A1A3A", "C870FF", "faceted", "D090FF", true,
-                1.15, 2.2, "crystal", 1.5, 0.03,
-                List.of(Out.of("end_stone", 30), Out.of("chorus_fruit", 18), Out.of("purpur_block", 6).atStage(2), Out.of("ender_pearl", 8).atStage(2),
-                        Out.of("shulker_shell", 0.2).atStage(4).asSpecial()),
+                1.15, 2.2, "crystal", 1.5, 0.15,
+                List.of(Out.of("end_stone", 20), Out.of("chorus_fruit", 10), Out.of("purpur_block", 6).atStage(2), Out.of("ender_pearl", 16).atStage(2),
+                        Out.of("shulker_shell", 2).atStage(3).asSpecial()),
                 0, List.of(), 1.8, List.of(new String[] {"minecraft:enderman", "40"}, new String[] {"minecraft:endermite", "20"},
                         new String[] {"minecraft:shulker", "1"}),
                 List.of(new String[] {ac("royal_jelly"), "6"}, new String[] {ac("crystal_ant_food"), "12"}, new String[] {ac("nuptial_pheromone"), "4"},
                         new String[] {"ender_pearl", "4"}), 12000, 0.6, 0.7, "ender_pearl",
                 "Void Extraction", "Chorus Refining", "Phase Efficiency",
-                "Amethyst Ants changed by eyes of ender. Black with violet eyes; bring end stone, chorus and ender pearls, and very rarely shulker shells."));
+                "Amethyst Ants changed by eyes of ender. Black with violet eyes; bring end stone, chorus and plenty of ender pearls, and from "
+                        + "stage 3 shulker shells, which only they and Dragon Ants find at home."));
 
         // --- More hybrids: crosses between the wild and evolved lines, each for things no single species brings ---
         SPECIES.add(new Species("honeypot", "Honeypot Ant", 2, "hybrid", "temperate", null, "6A3A12", "F0B030", "FFE08A", "banded", null, false,
@@ -884,7 +2092,7 @@ public class DataGen {
                 "tube_coral_block", "Reef Extraction", "Coral Curing", "Tidepool Thrift",
                 "A hybrid of Shore and Jungle Ants, as bright as a coral reef. Bring living coral blocks and fans of all five colors."));
         SPECIES.add(new Species("abyssal", "Abyssal Ant", 3, "hybrid", "any", null, "0E2A3A", "2A6A7A", "8AF0E0", "faceted", "7AF0E0", true,
-                1.05, 1.5, "crystal", 0.5, 0.05,
+                1.05, 1.5, "crystal", 0.5, 0.25,
                 List.of(Out.of("prismarine_shard", 20).processed("prismarine", 4), Out.of("prismarine_crystals", 12), Out.of("dark_prismarine", 8),
                         Out.of("prismarine", 8), Out.of("sea_lantern", 3).atStage(2), Out.of("wet_sponge", 0.1).atStage(3).asSpecial(),
                         Out.of("sponge", 0.05).atStage(4).asSpecial()),
@@ -922,7 +2130,7 @@ public class DataGen {
         SPECIES.add(new Species("chorus", "Chorus Ant", 1, "base", "any", "spawns/chorus", "3A2A4A", "9A6AB8", "D8B8F0", "faceted", "C8A0F0", false,
                 1.0, 1.1, "", 0, 0.75,
                 List.of(Out.of("end_stone", 26), Out.of("chorus_fruit", 14), Out.of("chorus_flower", 2).atStage(2), Out.of("purpur_block", 4).atStage(2),
-                        Out.of("ender_pearl", 1).atStage(3).asSpecial(), Out.of("shulker_shell", 0.03).atStage(4).asSpecial()),
+                        Out.of("ender_pearl", 1).atStage(3).asSpecial()),
                 0, List.of(), 1.1, List.of(), List.of(new String[] {ac("royal_jelly"), "1"}, new String[] {"chorus_fruit", "4"}), 3600, 0.95, 1.0,
                 "chorus_fruit", "Chorus Gathering", "Fruit Popping", "Island Thrift",
                 "Pale violet ants of the End's outer islands. Bring end stone, chorus fruit and purpur; fed eyes of ender in the End "
@@ -939,7 +2147,7 @@ public class DataGen {
         SPECIES.add(new Species("wither", "Wither Ant", 4, "endgame", "nether", null, "141414", "2A2A2A", "6A6A6A", "plain", null, false,
                 1.15, 1.6, "nether", 0.6, 0.08,
                 List.of(Out.of("soul_sand", 18), Out.of("coal", 14), Out.of("bone", 12), Out.of("blackstone", 10), Out.of("wither_rose", 2).atStage(2),
-                        Out.of("wither_skeleton_skull", 0.4).atStage(3).asSpecial(), Out.of("nether_star", 0.01).atStage(4).asSpecial()),
+                        Out.of("wither_skeleton_skull", 0.4).atStage(3).asSpecial(), Out.of("nether_star", 0.05).atStage(4).asSpecial()), // 0.25 once RARE_FIND_BOOST is applied
                 0, List.of(), 1.8, List.of(), List.of(new String[] {ac("royal_jelly"), "4"}, new String[] {ac("nether_ant_food"), "8"},
                         new String[] {ac("infernal_chitin"), "2"}), 9600, 0.7, 0.8, "wither_skeleton_skull",
                 "Withering Extraction", "Skull Polishing", "Decay Efficiency",
@@ -1016,7 +2224,7 @@ public class DataGen {
         // Allthemodium's three metals, past netherite and as slow, each from the one before. The first digs its metal in the
         // Overworld; the other two find theirs only on Nether and End expeditions (see expeditions()).
         modium("allthemodium", "Allthemodium Ant", "underground", "5A4208", "F0C020", "FFF0A0", "FFD840", "mineral",
-                List.of(Out.of("cobbled_deepslate", 30), Out.of("gold_nugget", 30), Out.of("tuff", 20)), 165, 3,
+                List.of(Out.of("cobbled_deepslate", 30), Out.of("gold_nugget", 30), Out.of("tuff", 20)), ALLTHEMODIUM_NUGGETS, ALLTHEMODIUM_RAW,
                 "Netherite Ants fed allthemodium, the gold-bright metal under the deepest stone. They breed slowly and live long; "
                         + "very slowly, they bring allthemodium.");
         modium("vibranium", "Vibranium Ant", "nether", "0A3A34", "20C8A8", "A0FFE8", "40F0C8", "nether",
@@ -1136,9 +2344,15 @@ public class DataGen {
         funnyAnts();
         packMaterials();
         alloys();
+        moddedHunters();
+        for (Species s : SPECIES) {
+            if (s.climate().equals("any") && !SOILS.containsKey(s.id())) {
+                throw new IllegalStateException(s.id() + " has climate any and so needs a deliberate soil");
+            }
+        }
         for (Species s : SPECIES) {
             List<Object> outputs = new ArrayList<>();
-            s.outputs().forEach(o -> outputs.add(o.json()));
+            s.outputs().forEach(o -> outputs.add(rebalanced(o, s.tier()).json()));
             List<Object> harvest = new ArrayList<>();
             s.harvest().forEach(o -> harvest.add(o.json()));
             List<Object> targets = new ArrayList<>();
@@ -1150,8 +2364,8 @@ public class DataGen {
             Map<String, Object> look = obj("body", "#" + s.body(), "gaster", "#" + s.gaster(), "accent", "#" + s.accent(), "pattern", s.pattern(),
                     "crystal", s.crystal() == null ? null : "#" + s.crystal(), "glow", s.glow() ? true : null, "size", s.size() == 1.0 ? null : s.size());
             Map<String, Object> json = obj("tier", s.tier(), "category", s.category(), "look", look, "climate", s.climate(),
-                    "spawn_biomes", s.spawn() == null ? null : ac(s.spawn()),
-                    "diet", obj("consumption", s.consumption(), "special_food", s.special().isEmpty() ? null : s.special(),
+                    "spawn_biomes", s.spawn() == null ? null : ac(s.spawn()), "soil", SOILS.get(s.id()),
+                    "diet", obj("consumption", Math.round(s.consumption() * 1000) / 1000.0, "special_food", s.special().isEmpty() ? null : s.special(),
                             "special_per_egg", s.specialPerEgg() == 0 ? null : Math.round(s.specialPerEgg() * 1000) / 1000.0),
                     "production", obj("rate", s.rate(), "outputs", outputs),
                     "farming", s.farmFood() > 0 ? obj("food", s.farmFood(), "harvest", harvest) : null,
@@ -1222,7 +2436,7 @@ public class DataGen {
         SPECIES.add(new Species("bookworm", "Bookworm Ant", 1, "base", "temperate", null, "5A3A22", "8A6A3A", "E8DCC0", "banded", null, false,
                 1.0, 1.0, "", 0, 0.6,
                 List.of(Out.of("paper", 30), Out.of("book", 12), Out.of("feather", 6), Out.of("ink_sac", 6), Out.of("bookshelf", 3).atStage(2),
-                        Out.of("writable_book", 2).atStage(2), Out.of("experience_bottle", 1).atStage(3).asSpecial(),
+                        Out.of("writable_book", 2).atStage(2), Out.of("experience_bottle", 0.9).atStage(3).asSpecial(),
                         Out.of("name_tag", 0.05).atStage(4).asSpecial()),
                 0, List.of(), 0.8, List.of(), List.of(new String[] {ac("royal_jelly"), "1"}, new String[] {"book", "4"}), 3600, 1.0, 1.0, "book",
                 "Shelf Extraction", "Book Binding", "Reading Efficiency",
@@ -1297,6 +2511,19 @@ public class DataGen {
                 "tropical_fish", "Net Extraction", "Fish Gutting", "Angling Efficiency",
                 "Shore Ants fed fishing rods. A yellow rain hat, a rod over the shoulder and all the patience in the world. Cod and salmon "
                         + "come home, then tropical fish and pufferfish, and now and then an old boot."));
+        // The Dye Ant brings all sixteen dyes at the same weight and nothing else.
+        List<Out> dyes = new ArrayList<>();
+        for (String colour : List.of("white", "light_gray", "gray", "black", "brown", "red", "orange", "yellow", "lime", "green", "cyan",
+                "light_blue", "blue", "purple", "magenta", "pink")) {
+            dyes.add(Out.of(colour + "_dye", 10));
+        }
+        // An undyed, linen ant: light, so the splashes of dye its costume paints on it show.
+        SPECIES.add(new Species("dye", "Dye Ant", 1, "base", "temperate", null, "EFE6D2", "F5EEDC", "3AB3DA", "plain", null, false,
+                0.9, 0.9, "", 0, 0.5,
+                dyes,
+                0, List.of(), 0.8, List.of(), List.of(new String[] {ac("royal_jelly"), "1"}, new String[] {"#c:dyes", "4"}), 3600, 1.0, 1.0,
+                "lime_dye", "Pigment Extraction", "Colour Grinding", "Pigment Thrift",
+                "Blossom Ants fed dyes. Splashed with dye from head to gaster, a tray of dye cakes on the back. They bring all sixteen dyes and nothing else."));
     }
 
     // --- How fast the ants of other mods' materials work, by how hard the material is to get in its own mod ---
@@ -1501,6 +2728,8 @@ public class DataGen {
                 List.of(Out.of("c:nuggets/rogdorium", 25).asTag(), Out.of("cobbled_deepslate", 22),
                         Out.of("c:ingots/rogdorium", 0.5).atStage(3).asSpecial().asTag()),
                 List.of("undergarden"), "Froststeel Ants fed rogdorium, the pale crystal under the Undergarden's deepest rock. Very slow; bring rogdorium nuggets.");
+        // The Undergarden of ATM9 (0.8) has no rogdorium: the ant waits for the nugget.
+        NEEDS_ITEMS.computeIfAbsent("rogdorium", k -> new ArrayList<>()).add("undergarden:rogdorium_nugget");
         made("rogdorium", "froststeel", "#c:ingots/rogdorium", "advanced", "froststeel", "A pale crystal from under the deepest rock of the deep.");
         // Soulium: plentiful in the Nether's soulstone, any pickaxe; the dust is half an ingot.
         pack("soulium", "Soulium Ant", 2, "nether", tones("7A4A32", "speckled"), false, "nether", 0.4,
@@ -1603,6 +2832,8 @@ public class DataGen {
                 List.of(Out.of("cobbled_deepslate", 50), Out.of("tuff", 30), Out.of("c:raw_materials/mithril", 22).atStage(3).asSpecial().asTag()),
                 List.of("irons_spellbooks"), "Deepslate Ants fed mithril, the pale metal at the bottom of the world. They bring raw mithril "
                         + "about as often as Netherite Ants bring scrap.");
+        // Iron's Spellbooks of ATM9 (3.4) has no mithril: the ant waits for the raw ore.
+        NEEDS_ITEMS.computeIfAbsent("mithril", k -> new ArrayList<>()).add("irons_spellbooks:raw_mithril");
         made("mithril", "deepslate", "#c:ingots/mithril", "experimental", null, "A pale metal from the very bottom of the world.");
         // Starmetal: costs only iron, but takes Astral Sorcery's second stage to make.
         pack("starmetal", "Starmetal Ant", 3, "any", tones("2E55B4", "metallic"), true, "mineral", HARD_RATE,
@@ -1653,6 +2884,149 @@ public class DataGen {
         made("thioquartz", "amethyst", "#c:gems/thioquartz", "advanced", null, "A yellow-green quartz that smells of sulfur.");
     }
 
+    // --- Hunters of other mods' mobs ---
+    // One hunter per mod, loaded only with it, made from a hunter fed one of its mobs' drops (in the mod's own world when it
+    // has one). It hunts only that mod's mobs, and no other hunter does; never a boss, pet, familiar or summon.
+    // One Hunting Ground of a grown colony catches about 350 mobs an hour at strength 1 (285 at 0.8).
+
+    /** The mod each hunter of other mods' mobs belongs to: its targets are that mod's, and it loads only with it. */
+    static final Map<String, String> MODDED_HUNTERS = new LinkedHashMap<>();
+    /** Species made only in a Formicarium or laboratory in this world (by evolutions() from MADE). */
+    static final Map<String, String> MADE_IN = new LinkedHashMap<>();
+    /** Other mods' mobs a species hunts: like NEEDS_ITEMS, a renamed mob takes the species away instead of breaking the load. */
+    static final Map<String, List<String>> NEEDS_ENTITIES = new LinkedHashMap<>();
+    /** What these hunters find at a Foraging Site, compared to Common Ants: the Army Ant's pace, a little under. */
+    static final double HUNTER_FORAGE_RATE = 0.5;
+    /** Every living mob of All the Mods 11, read from the pack (local test data): each target named here must be in it. */
+    static final Path PACK_MOBS = Path.of("gametest/tools/runners/guard-fights/guard-mobs-atm11.tsv");
+
+    /**
+     * A hunter of one mod's mobs. {@code look} is body, gaster, accent and pattern; {@code made} is the species it comes
+     * from, the drop it is fed, the world that happens in (null for any) and the research hint; {@code upgrades} its three
+     * upgrade names. A target row may carry a trophy, as the built-in hunters' do.
+     */
+    static void moddedHunter(String id, String name, int tier, String climate, String[] look, boolean glow, double strength, List<Out> forage,
+                             List<String[]> targets, String mod, String[] made, String[] upgrades, String description) {
+        String fed = made[1];
+        SPECIES.add(new Species(id, name, tier, "hunter", climate, null, look[0], look[1], look[2], look[3], null, glow, 1.1, 1.1 + tier * 0.1,
+                "", 0, HUNTER_FORAGE_RATE, forage, 0, List.of(), strength, targets,
+                List.of(new String[] {ac("royal_jelly"), String.valueOf(tier)}, new String[] {fed, "4"}), 2400 + tier * 1200, 1.0, 1.0, fed,
+                upgrades[0], upgrades[1], upgrades[2], description));
+        MODDED_HUNTERS.put(id, mod);
+        NEEDS_MODS.put(id, List.of(mod));
+        List<String> items = new ArrayList<>(List.of(fed));
+        targets.stream().filter(t -> t.length >= 5 && !items.contains(t[2])).forEach(t -> items.add(t[2]));
+        NEEDS_ITEMS.put(id, items);
+        NEEDS_ENTITIES.put(id, targets.stream().map(t -> t[0]).toList());
+        if (made[2] != null) {
+            MADE_IN.put(id, made[2]);
+        }
+        made(id, made[0], fed, tier == 1 ? "basic" : "advanced", null, made[3]);
+    }
+
+    /**
+     * The five mods of All the Mods 11 whose own mobs are worth a hunter. Weights favour the common, harmless kinds; the
+     * dangerous ones are a small share, and each species' strength is lower the harder its mobs are to reach or fight.
+     */
+    static void moddedHunters() {
+        // The Twilight Forest: the beasts of its open woods and the hollow-hill dwellers. Nothing past a progression lock.
+        moddedHunter("twilight", "Twilight Ant", 2, "temperate", new String[] {"24402A", "4A3470", "B8E85A", "speckled"}, true, 1.0,
+                List.of(Out.of("stick", 20), Out.of("oak_leaves", 12), Out.of("feather", 10), Out.of("bone", 10), Out.of("brown_mushroom", 6)),
+                List.of(new String[] {"twilightforest:deer", "25"}, new String[] {"twilightforest:raven", "15"}, new String[] {"twilightforest:boar", "15"},
+                        new String[] {"twilightforest:bighorn_sheep", "15"}, new String[] {"twilightforest:kobold", "10"},
+                        new String[] {"twilightforest:skeleton_druid", "10"}, new String[] {"twilightforest:redcap", "5"},
+                        new String[] {"twilightforest:fire_beetle", "5"}),
+                "twilightforest", new String[] {"army", "twilightforest:raven_feather", "twilightforest:twilight_forest",
+                        "A black feather from a forest where it is always dusk."},
+                new String[] {"Twilight Extraction", "Venison Curing", "Firefly Efficiency"},
+                "Army Ants fed raven feathers in the Twilight Forest. Forest green and firefly-lit. They stalk its deer, boars, ravens and "
+                        + "bighorn sheep, and the kobolds, redcaps and druids of its hollows.");
+        // The Aether II: the Highfields' herds and birds, swets, and now and then a cockatrice or a zephyr.
+        moddedHunter("aether", "Aether Ant", 2, "temperate", new String[] {"E8EEF4", "7AB8E8", "E8C850", "banded"}, false, 0.9,
+                List.of(Out.of("feather", 14), Out.of("bone", 10), Out.of("string", 8), Out.of("white_wool", 6)),
+                List.of(new String[] {"aether_ii:highfields_kirrid", "15"}, new String[] {"aether_ii:sheepuff", "13"},
+                        new String[] {"aether_ii:highfields_taegore", "12"}, new String[] {"aether_ii:phyg", "10"}, new String[] {"aether_ii:flying_cow", "10"},
+                        new String[] {"aether_ii:prismallard", "10"}, new String[] {"aether_ii:highfields_burrukai", "8"},
+                        new String[] {"aether_ii:blue_swet", "8"}, new String[] {"aether_ii:golden_swet", "4"}, new String[] {"aether_ii:cockatrice", "6"},
+                        new String[] {"aether_ii:zephyr", "4"}),
+                "aether_ii", new String[] {"army", "aether_ii:cockatrice_feather", "aether_ii:aether_holy_isles",
+                        "A feather from a sky monster whose bite poisons."},
+                new String[] {"Skyhunt Extraction", "Pelt Tanning", "Cloud Efficiency"},
+                "Army Ants fed cockatrice feathers in the Aether. Cloud white, sky blue and gold. They hunt the Highfields' kirrid, taegore, "
+                        + "burrukai and phygs, prismallards and swets, and now and then a cockatrice or a zephyr.");
+        // The Undergarden: its herds and mogs; munchers carry cloggrum and froststeel nuggets. Rotspawn drop utheric
+        // shards only for a player, so a grown colony's hunters bring one from every fourth rotwalker.
+        moddedHunter("undergarden", "Undergarden Ant", 2, "underground", new String[] {"2E2A36", "4E4060", "C8423A", "speckled"}, true, 0.9,
+                List.of(Out.of("bone", 12), Out.of("cobbled_deepslate", 10), Out.of("brown_mushroom", 10), Out.of("red_mushroom", 6), Out.of("string", 4)),
+                List.of(new String[] {"undergarden:dweller", "20"}, new String[] {"undergarden:gloomper", "20"}, new String[] {"undergarden:mog", "14"},
+                        new String[] {"undergarden:smog_mog", "6"}, new String[] {"undergarden:scintling", "10"}, new String[] {"undergarden:brute", "10"},
+                        new String[] {"undergarden:muncher", "6"},
+                        new String[] {"undergarden:rotwalker", "8", "undergarden:utheric_shard", "0.25", "3"}),
+                "undergarden", new String[] {"army", "undergarden:brute_tusk", "undergarden:undergarden",
+                        "A tusk from a horned beast of the garden under the world."},
+                new String[] {"Gloom Extraction", "Tusk Polishing", "Deep Hunt Efficiency"},
+                "Army Ants fed brute tusks in the Undergarden. Depthrock grey with a utheric red glow. They hunt dwellers, gloompers, mogs, "
+                        + "scintlings and brutes, the odd muncher full of nuggets, and from stage 3 bring utheric shards from the rotspawn.");
+        // Ice and Fire: the beasts of its Bestiary, never a dragon, a tamed beast or a boss (cyclops, gorgon, hydra, sea serpent).
+        // Not death worms or trolls: their drops come from a loot table their type does not name, so a hunt of them brings nothing.
+        moddedHunter("bestiary", "Bestiary Ant", 2, "any", new String[] {"2A1612", "B8381A", "7AC8F0", "striped"}, false, 0.8,
+                List.of(Out.of("bone", 14), Out.of("rotten_flesh", 12), Out.of("feather", 8), Out.of("flint", 6), Out.of("leather", 4)),
+                List.of(new String[] {"iceandfire:stymphalian_bird", "15"}, new String[] {"iceandfire:ghost", "15"}, new String[] {"iceandfire:siren", "10"},
+                        new String[] {"iceandfire:dread_ghoul", "12"}, new String[] {"iceandfire:dread_thrall", "13"}),
+                "iceandfire", new String[] {"bullet", "iceandfire:troll_tusk", null, "The tusk of a troll that walks out of its cave at night."},
+                new String[] {"Beast Extraction", "Scale Sorting", "Monster Lore"},
+                "Bullet Ants fed troll tusks. Fire red and ice blue. They hunt the beasts of the Bestiary: stymphalian birds, sirens, ghosts "
+                        + "and the dread army. Never the dragons.");
+        // Living Things: the wild animals, not the pets (owls, monkeys), the bosses or the seahorse, whose drop is a Heart of the Sea.
+        moddedHunter("safari", "Safari Ant", 1, "hot", new String[] {"6A4A24", "D0A050", "F4E4C0", "speckled"}, false, 1.0,
+                List.of(Out.of("short_grass", 14), Out.of("stick", 10), Out.of("bone", 8), Out.of("dead_bush", 6), Out.of("feather", 6)),
+                List.of(new String[] {"livingthings:ostrich", "14"}, new String[] {"livingthings:crab", "14"}, new String[] {"livingthings:giraffe", "12"},
+                        new String[] {"livingthings:elephant", "10"}, new String[] {"livingthings:flamingo", "10"}, new String[] {"livingthings:peacock", "10"},
+                        new String[] {"livingthings:lion", "8"}, new String[] {"livingthings:shark", "8"}, new String[] {"livingthings:snail", "8"},
+                        new String[] {"livingthings:koala", "6"}),
+                "livingthings", new String[] {"army", "livingthings:shark_tooth", null, "A tooth from the jaws of the sea's hunter."},
+                new String[] {"Safari Extraction", "Hide Tanning", "Trophy Efficiency"},
+                "Army Ants fed shark teeth. Sandy and spotted. They hunt ostriches, giraffes, elephants and lions, and crabs and sharks on the shore.");
+        LANG.put("dimension.twilightforest.twilight_forest", "the Twilight Forest");
+        LANG.put("dimension.aether_ii.aether_holy_isles", "the Aether");
+        LANG.put("dimension.undergarden.undergarden", "the Undergarden");
+        checkHuntTargets();
+    }
+
+    /**
+     * Stops the generator when a hunt target breaks the rules: the built-in hunters hunt only the base game's mobs, a hunter
+     * of another mod only that mod's, and each of those is a living mob of the pack and no boss.
+     */
+    static void checkHuntTargets() {
+        Map<String, String[]> pack = new LinkedHashMap<>();
+        try {
+            if (Files.exists(PACK_MOBS)) {
+                for (String line : Files.readAllLines(PACK_MOBS, StandardCharsets.UTF_8)) {
+                    String[] row = line.split("\t");
+                    pack.put(row[0], row);
+                }
+            } else {
+                System.out.println("No " + PACK_MOBS + ": modded hunt targets not checked against the pack's mobs.");
+            }
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+        for (Species s : SPECIES) {
+            String mod = MODDED_HUNTERS.getOrDefault(s.id(), "minecraft");
+            for (String[] target : s.targets()) {
+                if (!target[0].startsWith(mod + ":")) {
+                    throw new IllegalStateException(s.id() + " hunts " + target[0] + ": only " + mod + " mobs may be its targets");
+                }
+                if (!mod.equals("minecraft") && !pack.isEmpty()) {
+                    String[] row = pack.get(target[0]);
+                    if (row == null || row[6].equals("1")) {
+                        throw new IllegalStateException(s.id() + " hunts " + target[0] + ", which is " + (row == null ? "no mob of the pack" : "a boss"));
+                    }
+                }
+            }
+        }
+    }
+
     // --- Evolutions, hybrids, mutations ---
 
     // Evolutions that happen only in a Formicarium in this dimension (the colony can live anywhere afterwards).
@@ -1694,6 +3068,7 @@ public class DataGen {
                 {"army_to_pig", "army", "pig", "carrot_on_a_stick", 0.15, 8, 2, 300},
                 {"army_to_rabbit", "army", "rabbit", "rabbit_hide", 0.08, 24, 2, 300},
                 {"shore_to_fisher", "shore", "fisher", "fishing_rod", 0.15, 8, 2, 300},
+                {"blossom_to_dye", "blossom", "dye", "#c:dyes", 0.08, 24, 2, 200},
                 {"fire_to_inferno", "fire", "inferno", "blaze_powder", 0.05, 32, 3, 1000, NETHER},
                 {"fire_to_soul", "fire", "soul", "ghast_tear", 0.05, 32, 3, 1000, NETHER},
                 {"amethyst_to_ender", "amethyst", "ender", "ender_eye", 0.03, 40, 4, 3000, END},
@@ -1703,7 +3078,7 @@ public class DataGen {
                 {"ender_to_dragon", "ender", "dragon", "dragon_breath", 0.05, 24, 4, 4000, END},
                 {"soul_to_wither", "soul", "wither", "nether_star", 0.5, 3, 4, 4000, NETHER},
                 // Into other mods' metals and crystals (these load only with those mods).
-                {"stone_to_osmium", "stone", "osmium", "#c:ingots/osmium", 0.07, 24, 2, 300},
+                {"stone_to_osmium", "stone", "osmium", "#c:ingots/osmium", 0.05, 32, 3, 1000},
                 {"copper_to_tin", "copper", "tin", "#c:ingots/tin", 0.08, 24, 2, 300},
                 {"copper_to_zinc", "copper", "zinc", "#c:ingots/zinc", 0.08, 24, 2, 300},
                 {"iron_to_lead", "iron", "lead", "#c:ingots/lead", 0.07, 24, 2, 400},
@@ -1761,7 +3136,11 @@ public class DataGen {
             int tier = SPECIES.stream().filter(s -> s.id().equals(made[0])).findFirst().orElseThrow().tier();
             Object[] numbers = HARDEST.contains(made[0]) ? new Object[] {0.02, 48, 4, 5000}
                     : new Object[] {tier == 1 ? 0.08 : tier == 2 ? 0.06 : 0.05, tier == 3 ? 32 : 24, tier == 3 ? 3 : 2, tier == 1 ? 200 : tier == 2 ? 400 : 1000};
-            rows.add(new Object[] {made[1] + "_to_" + made[0], made[1], made[0], made[2], numbers[0], numbers[1], numbers[2], numbers[3]});
+            List<Object> row = new ArrayList<>(List.of(made[1] + "_to_" + made[0], made[1], made[0], made[2], numbers[0], numbers[1], numbers[2], numbers[3]));
+            if (MADE_IN.containsKey((String) made[0])) {
+                row.add(MADE_IN.get((String) made[0]));
+            }
+            rows.add(row.toArray());
         }
         for (Object[] e : rows) {
             Map<String, Object> json = obj("from", ac((String) e[1]), "to", ac((String) e[2]),
@@ -1996,16 +3375,16 @@ public class DataGen {
         LANG.put("config.jade.plugin_" + NS + ".machine", "Generator and Genetic Laboratory");
         advancement("root", null, "terrarium", "task", "Ant Colonies", "Tiny workers, big colonies", hasItem("tweezers", "terrarium", "ant_test_tube"));
         advancement("catch_ants", "root", "ant_test_tube", "task", "Tiny Catch", "Catch wild ants with Tweezers and an empty Test Tube",
-                hasItem("ant_test_tube"));
+                hasItem("ant_test_tube", "queen_test_tube"));
         advancement("catch_queen", "catch_ants", "queen_test_tube", "task", "Long Live the Queen", "Catch or raise a Queen", hasItem("queen_test_tube"));
         advancement("first_colony", "catch_queen", "terrarium", "task", "Home Sweet Home", "Start a colony: a Formicarium with a Queen",
                 colony("has_queen", true));
         advancement("stage_2", "first_colony", structureItem("nest_chamber"), "task", "Growing Family",
                 "Reach colony stage 2 (100 adults)", colony("stage", obj("min", 2)));
         advancement("stage_4", "stage_2", structureItem("foraging_site"), "goal", "Metropolis", "Reach colony stage 4", colony("stage", obj("min", 4)));
-        advancement("evolution", "first_colony", "evolution_catalyst", "task", "Evolution", "Turn a colony into a mineral species",
+        advancement("evolution", "lab", "evolution_catalyst", "task", "Evolution", "Turn a colony into a mineral species",
                 colony("category", "mineral"));
-        advancement("hybrid", "evolution", "genetic_sample", "goal", "Hybrid Vigor", "Raise a hybrid colony from a Queen Chamber cross",
+        advancement("hybrid", "lab", "genetic_sample", "goal", "Hybrid Vigor", "Raise a hybrid colony from a Queen Chamber cross",
                 colony("category", "hybrid"));
         advancement("generator", "root", "generator", "task", "Power Up", "Make a Generator to power the Genetic Laboratory", hasItem("generator"));
         advancement("lab", "generator", "genetic_laboratory", "task", "Genetic Engineer", "Make a Genetic Laboratory",
@@ -2025,7 +3404,7 @@ public class DataGen {
         advancement("infernal_chitin", "nether_colony", "infernal_chitin", "task", "Trial by Fire", "Get Infernal Chitin from the ants of the Nether",
                 hasItem("infernal_chitin"));
         advancement("wither_ant", "infernal_chitin", "minecraft:wither_skeleton_skull", "challenge", "Withering Heights",
-                "Raise a Wither Ant colony: Soul Ants fed a Nether Star in the Nether", colony("species", ac("wither")));
+                "Raise a Wither Ant colony: made in the Genetic Laboratory from a Soul Ant Queen and a Nether Star", colony("species", ac("wither")));
         advancement("end_colony", "infernal_chitin", "minecraft:end_stone", "task", "The End of the Line", "Keep a colony in a Formicarium in the End",
                 colonyIn("minecraft:the_end"));
         advancement("chorus_colony", "end_colony", "minecraft:chorus_fruit", "task", "Chorus Line", "Raise a Chorus Ant colony",
@@ -2033,7 +3412,7 @@ public class DataGen {
         advancement("void_chitin", "end_colony", "void_chitin", "task", "Into the Void", "Get Void Chitin from the ants of the End",
                 hasItem("void_chitin"));
         advancement("dragon_ant", "void_chitin", "minecraft:dragon_head", "challenge", "Here Be Dragons",
-                "Raise a Dragon Ant colony: Ender Ants fed the dragon's breath in the End", colony("species", ac("dragon")));
+                "Raise a Dragon Ant colony: made in the Genetic Laboratory from an Ender Ant Queen and Dragon's Breath", colony("species", ac("dragon")));
         List<String> tierFour = new ArrayList<>();
         for (String type : UPGRADE_TYPES) {
             tierFour.add(ac(type + "_upgrade_4"));
@@ -2221,7 +3600,7 @@ public class DataGen {
         shapeless("mineral_ant_food", ac("mineral_ant_food"), 2, ac("ant_food"), ac("ant_food"), "iron_nugget", "iron_nugget", "redstone");
         shapeless("crystal_ant_food", ac("crystal_ant_food"), 2, ac("ant_food"), ac("ant_food"), "amethyst_shard", "quartz", "glowstone_dust");
         shapeless("nether_ant_food", ac("nether_ant_food"), 2, ac("ant_food"), ac("ant_food"), "blaze_powder", "nether_wart", "magma_cream");
-        shapeless("royal_jelly", ac("royal_jelly"), 2, "honey_bottle", "sugar", ac("ant_food"));
+        shapeless("royal_jelly", ac("royal_jelly"), 2, "#c:drinks/honey", "sugar", ac("ant_food"));
         shapeless("nuptial_pheromone", ac("nuptial_pheromone"), 1, ac("royal_jelly"), "fermented_spider_eye", "glowstone_dust");
         shapeless("evolution_catalyst", ac("evolution_catalyst"), 1, ac("royal_jelly"), "glowstone_dust", "redstone", "amethyst_shard");
         shapeless("reroll_serum", ac("reroll_serum"), 1, ac("evolution_catalyst"), "nether_wart", "ender_pearl", ac("genetic_circuit"));
@@ -2255,15 +3634,22 @@ public class DataGen {
         // Upgrades: tier 1 from an Upgrade Base, tiers 2 to 4 from the tier below.
         String[][] materials = {{"speed", "sugar"}, {"food_efficiency", "golden_carrot"}, {"simulation", "comparator"}, {"storage", "chest"},
                 {"breeding", "egg"}, {"genetic", ac("genetic_circuit")}, {"hunting", "iron_sword"}, {"automation", "hopper"},
-                {"population", "packed_mud"}, {"evolution", ac("evolution_catalyst")}};
+                {"population", "packed_mud"}, {"evolution", ac("evolution_catalyst")}, {"range", "ender_pearl"}};
         for (String[] m : materials) {
             shaped(m[0] + "_upgrade_1", ac(m[0] + "_upgrade_1"), 1, new String[] {" X ", "XBX", " X "}, "X", m[1], "B", ac("upgrade_base"));
             shaped(m[0] + "_upgrade_2", ac(m[0] + "_upgrade_2"), 1, new String[] {"GXG", "XUX", "GXG"}, "G", ac("hardened_chitin"), "X", m[1], "U", ac(m[0] + "_upgrade_1"));
             shaped(m[0] + "_upgrade_3", ac(m[0] + "_upgrade_3"), 1, new String[] {"DXD", "XUX", "DXD"}, "D", ac("infernal_chitin"), "X", m[1], "U", ac(m[0] + "_upgrade_2"));
             // Tier IV, the endgame: Void Chitin and netherite.
             shaped(m[0] + "_upgrade_4", ac(m[0] + "_upgrade_4"), 1, new String[] {"VXV", "NUN", "VXV"}, "V", ac("void_chitin"), "X", m[1],
-                    "N", "netherite_ingot", "U", ac(m[0] + "_upgrade_3"));
+                    "N", "#" + ac("upgrade_materials/tier_4"), "U", ac(m[0] + "_upgrade_3"));
         }
+        upgradeMaterials();
+    }
+
+    /** The metal of every tier IV upgrade: a tag a pack can fill with something else, netherite ingots by default. */
+    static void upgradeMaterials() {
+        write(DATA.resolve("tags/item/upgrade_materials/tier_4.json"), obj("values", arr("minecraft:netherite_ingot")));
+        LANG.put("tag.item." + NS + ".upgrade_materials.tier_4", "Tier IV Upgrade Materials");
     }
 
     static String[] repeat(String value, int times) {
@@ -2278,7 +3664,7 @@ public class DataGen {
     static final String[] NESTS = {"common", "wood", "stone", "snow", "desert", "farmer", "jungle", "swamp", "savanna", "shore", "blossom", "pale",
             "badlands", "army", "warped", "chorus"};
     static final String[] UPGRADE_TYPES = {"speed", "food_efficiency", "simulation", "storage", "breeding", "genetic", "hunting", "automation",
-            "population", "evolution"};
+            "population", "evolution", "range"};
 
     static void selfDrop(String block) {
         write(DATA.resolve("loot_table/blocks/" + block + ".json"), obj("type", "minecraft:block", "pools", arr(obj(
@@ -2286,16 +3672,24 @@ public class DataGen {
                 "entries", arr(obj("type", "minecraft:item", "name", ac(block))), "rolls", 1)), "random_sequence", ac("blocks/" + block)));
     }
 
+    /** A colony block's drop: itself, its glass colour kept (a clear block has none, so it drops the plain item). */
+    static void colonyDrop(String block) {
+        write(DATA.resolve("loot_table/blocks/" + block + ".json"), obj("type", "minecraft:block", "pools", arr(obj(
+                "condition", obj("type", "minecraft:survives_explosion"),
+                "entries", arr(obj("type", "minecraft:item", "modifier", obj("type", "minecraft:copy_components", "include", arr(ac("glass_dye"), ac("frame_wood")),
+                        "source", "block_entity"), "name", ac(block))), "rolls", 1)), "random_sequence", ac("blocks/" + block)));
+    }
+
     static void loot() {
         write(DATA.resolve("loot_table/blocks/terrarium.json"), obj("type", "minecraft:block", "pools", arr(obj(
                 "entries", arr(obj("type", "minecraft:item", "modifier", obj("type", "minecraft:copy_components", "include",
-                        arr("minecraft:custom_name"), "source", "block_entity"), "name", ac("terrarium"))), "rolls", 1)),
+                        arr("minecraft:custom_name", ac("glass_dye"), ac("frame_wood")), "source", "block_entity"), "name", ac("terrarium"))), "rolls", 1)),
                 "random_sequence", ac("blocks/terrarium")));
         for (String block : new String[] {"upgrade_station", "genetic_laboratory", "generator"}) {
             selfDrop(block);
         }
         for (String block : STRUCTURES) {
-            selfDrop(block);
+            colonyDrop(block);
         }
         for (String nest : NESTS) {
             write(DATA.resolve("loot_table/blocks/" + nest + "_ant_nest.json"), obj("type", "minecraft:block", "pools", arr(obj(
@@ -2340,6 +3734,9 @@ public class DataGen {
             pickaxe.add(ac(s));
         }
         shovel.add(ac("colony_connector"));
+        for (String[] decor : COLONY_DECOR) {
+            shovel.add(ac(decor[0]));
+        }
         for (Map.Entry<String, String> tool : decorTools().entrySet()) {
             switch (tool.getValue()) {
                 case "pickaxe" -> pickaxe.add(ac(tool.getKey()));
@@ -2526,6 +3923,7 @@ public class DataGen {
             colonyPart(s);
         }
         frameModels();
+        uprightStrips();
         write(states.resolve("upgrade_station.json"), obj("variants", obj("", obj("model", ac("block/upgrade_station")))));
         // The Genetic Laboratory: facing, its windows lit while it works.
         for (String part : new String[] {"genetic_laboratory"}) {
@@ -2683,6 +4081,372 @@ public class DataGen {
                         "elements", arr(box(p(c[0], c[1], c[2]), p(c[3], c[4], c[5]), "#glass", "#glass"))));
             }
         }
+        stainModels();
+        caseIconStain();
+    }
+
+    // --- Stained glass: what a dyed colony block draws over its clear glass (GlassTint, tint index 0) ---
+
+    /** Where the stain lies in from a block's side, px: inside the clear pane (0.25 to 0.5), so the clear glass's glints stay on top. */
+    static final double STAIN_OUT = 0.3;
+    static final double STAIN_IN = 0.45;
+    /** The least light a rim line is drawn in, of 15: enough to tell its colour by night, too little to look lit. */
+    static final int STAIN_RIM_LIGHT = 5;
+    /** The rim texture's two lines: where each starts, down the texture. */
+    static final int RIM_LINE = 0;
+    static final int RIM_SOFT = 8;
+
+    /** The sides round a side's pane: at its low and high end across, then low and high end up (on the top: west, east, north, south). */
+    static String[] stainEdges(String side) {
+        return switch (side) {
+            case "north", "south" -> new String[] {"west", "east", "down", "up"};
+            case "west", "east" -> new String[] {"north", "south", "down", "up"};
+            default -> new String[] {"west", "east", "north", "south"};
+        };
+    }
+
+    /**
+     * A patch of stain on a side's pane, from (a0, b0) to (a1, b1) across and up the pane, seen from outside and, if
+     * {@code inside}, through the block from its far side too. Never shaded by its side: a colour is the same on every wall.
+     */
+    static Map<String, Object> stainPatch(String side, double a0, double b0, double a1, double b1, String texture, List<Object> uv, int rotation,
+            int light, boolean inside) {
+        boolean far = side.equals("south") || side.equals("east") || side.equals("up");
+        double d0 = far ? 16 - STAIN_IN : STAIN_OUT;
+        double d1 = far ? 16 - STAIN_OUT : STAIN_IN;
+        double[] from;
+        double[] to;
+        String[] faces;
+        switch (side) {
+            case "north", "south" -> {
+                from = p(a0, b0, d0);
+                to = p(a1, b1, d1);
+                faces = new String[] {"north", "south"};
+            }
+            case "west", "east" -> {
+                from = p(d0, b0, a0);
+                to = p(d1, b1, a1);
+                faces = new String[] {"west", "east"};
+            }
+            default -> {
+                from = p(a0, d0, b0);
+                to = p(a1, d1, b1);
+                faces = new String[] {"down", "up"};
+            }
+        }
+        Map<String, Object> face = obj("texture", texture, "uv", uv, "rotation", rotation == 0 ? null : rotation, "tintindex", 0);
+        return obj("from", arr(from[0], from[1], from[2]), "to", arr(to[0], to[1], to[2]), "shade_direction_override", "up",
+                "light_emission", light == 0 ? null : light, "faces", inside ? obj(faces[0], face, faces[1], face) : obj(far ? faces[1] : faces[0], face));
+    }
+
+    /** The wash over a whole pane. */
+    static Map<String, Object> stainBody(String side) {
+        return stainPatch(side, 0, 0, 16, 16, "#stain", null, 0, 0, true);
+    }
+
+    /** How far from a pane's end the lines of two beams share a corner: no line of one beam is drawn over the other's there. */
+    static final int RIM_CORNER = (int) FRAME + 2;
+
+    /**
+     * A stretch (a0 to a1 along the beam) of a line of colour beside the frame beam at one end of a pane ({@code end}: an
+     * index into {@link #stainEdges}): {@code in} 0 is the line against the beam, 1 the softer one inside it. Outside only,
+     * or a far wall's lines would show through the block and add up at its corners.
+     */
+    static Map<String, Object> stainLine(String side, int end, int in, int a0, int a1) {
+        double at = end % 2 == 0 ? FRAME + in : 16 - FRAME - 1 - in;
+        List<Object> uv = arr(a0, in == 0 ? RIM_LINE : RIM_SOFT, a1, (in == 0 ? RIM_LINE : RIM_SOFT) + 1);
+        return end < 2 ? stainPatch(side, at, a0, at + 1, a1, "#rim", uv, 90, STAIN_RIM_LIGHT, false)
+                : stainPatch(side, a0, at, a1, at + 1, "#rim", uv, 0, STAIN_RIM_LIGHT, false);
+    }
+
+    /** The colour pooled beside the beam at one end of a pane, between the corners: a line against the beam and a softer one inside it. */
+    static List<Object> stainRim(String side, int end) {
+        return arr(stainLine(side, end, 0, RIM_CORNER, 16 - RIM_CORNER), stainLine(side, end, 1, RIM_CORNER, 16 - RIM_CORNER));
+    }
+
+    /** Both lines of a beam run on through a corner where the pane goes on into the next block ({@code toward}: that end, 0 low or 1 high). */
+    static List<Object> stainRunOn(String side, int end, int toward) {
+        int a0 = toward == 0 ? 0 : 16 - RIM_CORNER;
+        return arr(stainLine(side, end, 0, a0, a0 + RIM_CORNER), stainLine(side, end, 1, a0, a0 + RIM_CORNER));
+    }
+
+    /**
+     * The corner where the lines of two beams meet: each line turns the corner once, so no texel there is drawn twice
+     * and the colour is as strong in the corner as along the beams.
+     */
+    static List<Object> stainCorner(String side, int across, int up) {
+        int f = (int) FRAME;
+        boolean low = across == 0;
+        boolean bottom = up == 2;
+        return arr(stainLine(side, up, 0, low ? f : 16 - RIM_CORNER, low ? RIM_CORNER : 16 - f),
+                stainLine(side, across, 0, bottom ? f + 1 : 16 - RIM_CORNER, bottom ? RIM_CORNER : 16 - f - 1),
+                stainLine(side, up, 1, low ? f + 1 : 16 - RIM_CORNER, low ? RIM_CORNER : 16 - f - 1));
+    }
+
+    static void stainModel(String name, List<Object> elements) {
+        String body = ac("block/glass_stain");
+        write(ASSETS.resolve("models/block/frame/" + name + ".json"), obj("parent", "minecraft:block/block",
+                "textures", obj("particle", body, "stain", obj("force_translucent", true, "sprite", body),
+                        "rim", obj("force_translucent", true, "sprite", ac("block/glass_stain_rim"))),
+                "elements", elements));
+    }
+
+    /**
+     * frame/stain_<side>, stain_<side>_<edge>, stain_<side>_<edge>_<edge> and stain_<side>_<edge>_on_<edge>: a pane's wash,
+     * the lines along each of its beams, its corners, and a beam's lines run on into the next block; frame/stain_case: a
+     * block that stands alone (its item).
+     */
+    static void stainModels() {
+        List<Object> all = new ArrayList<>();
+        for (String side : GLASS) {
+            String[] edges = stainEdges(side);
+            stainModel("stain_" + side, arr(stainBody(side)));
+            all.add(stainBody(side));
+            for (int end = 0; end < 4; end++) {
+                stainModel("stain_" + side + "_" + edges[end], stainRim(side, end));
+                all.addAll(stainRim(side, end));
+            }
+            for (int across = 0; across < 2; across++) {
+                for (int up = 2; up < 4; up++) {
+                    stainModel("stain_" + side + "_" + edges[across] + "_" + edges[up], stainCorner(side, across, up));
+                    all.addAll(stainCorner(side, across, up));
+                }
+            }
+            for (int end = 0; end < 4; end++) {
+                for (int toward = 0; toward < 2; toward++) {
+                    stainModel("stain_" + side + "_" + edges[end] + "_on_" + edges[(end < 2 ? 2 : 0) + toward], stainRunOn(side, end, toward));
+                }
+            }
+        }
+        stainModel("stain_case", all);
+    }
+
+    /**
+     * The parts only a dyed block draws (model type antcolonies:dyed_glass): a wash on each pane it has, a line along
+     * each frame beam beside it, a corner where two lines meet, and a line's end where the pane runs on into a neighbour.
+     */
+    static List<Object> stainParts() {
+        List<Object> parts = new ArrayList<>();
+        for (String side : GLASS) {
+            String[] edges = stainEdges(side);
+            List<Map<String, Object>> panes = new ArrayList<>();
+            panes.add(obj(side, "false", "upright", "false"));
+            if (!side.equals("up")) {
+                panes.add(obj("facing", side.equals("north") || side.equals("south") ? "north|south" : "east|west", side, "false", "upright", "true"));
+            }
+            for (Map<String, Object> pane : panes) {
+                parts.add(obj("when", pane, "apply", obj("model", ac("block/frame/stain_" + side))));
+                for (int end = 0; end < 4; end++) {
+                    Map<String, Object> when = new LinkedHashMap<>(pane);
+                    when.put(edges[end], "false");
+                    parts.add(obj("when", when, "apply", obj("model", ac("block/frame/stain_" + side + "_" + edges[end]))));
+                    for (int toward = 0; toward < 2; toward++) {
+                        String next = edges[(end < 2 ? 2 : 0) + toward];
+                        Map<String, Object> joined = new LinkedHashMap<>(when);
+                        joined.put(next, "true");
+                        parts.add(obj("when", joined, "apply", obj("model", ac("block/frame/stain_" + side + "_" + edges[end] + "_on_" + next))));
+                    }
+                }
+                for (int across = 0; across < 2; across++) {
+                    for (int up = 2; up < 4; up++) {
+                        Map<String, Object> when = new LinkedHashMap<>(pane);
+                        when.put(edges[across], "false");
+                        when.put(edges[up], "false");
+                        parts.add(obj("when", when, "apply", obj("model", ac("block/frame/stain_" + side + "_" + edges[across] + "_" + edges[up]))));
+                    }
+                }
+            }
+        }
+        return parts;
+    }
+
+    /**
+     * block/case_icon/stain: a dyed block's glass in a slot. The two far walls first, strong, as only what is in the case
+     * hides them; then a light wash on the two near sides and the top, each with a line of colour round it.
+     */
+    static void caseIconStain() {
+        double f = FRAME;
+        double e = 16 - FRAME;
+        Map<String, Object> far = obj("texture", "#back", "tintindex", 0);
+        Map<String, Object> near = obj("texture", "#stain", "uv", arr(0, 0, 14, 14), "tintindex", 0);
+        List<Object> parts = arr(
+                obj("from", arr(0.5, f, f), "to", arr(0.75, e, e), "faces", obj("east", far)),
+                obj("from", arr(f, f, 15.25), "to", arr(e, e, 15.5), "faces", obj("north", far)),
+                obj("from", arr(f, f, 0.25), "to", arr(16, 16, 0.5), "faces", obj("north", near)),
+                obj("from", arr(15.5, f, 0), "to", arr(15.75, 16, e), "faces", obj("east", near)),
+                obj("from", arr(f, 15.5, 0), "to", arr(16, 15.75, e), "faces", obj("up", near)));
+        String stain = ac("block/case_icon/glass_stain");
+        write(ASSETS.resolve("models/block/case_icon/stain.json"), obj("parent", "minecraft:block/block",
+                "textures", obj("particle", stain, "stain", obj("force_translucent", true, "sprite", stain),
+                        "back", obj("force_translucent", true, "sprite", ac("block/case_icon/glass_stain_back"))),
+                "elements", parts));
+    }
+
+    /** An item model's tint for its glass: the colour the item keeps, white for clear glass. */
+    static List<Object> glassTint() {
+        return arr(obj("type", ac("glass_dye"), "default", -1));
+    }
+
+    /** An item of a colony block as it looks dyed: its model with the stain of a block standing alone over it. */
+    static Map<String, Object> dyeable(Map<String, Object> clear, String stain) {
+        Map<String, Object> dyed = obj("type", "minecraft:composite", "models", arr(clear,
+                obj("type", "minecraft:model", "model", ac(stain), "tints", glassTint())));
+        return obj("type", "minecraft:condition", "property", "minecraft:has_component", "component", ac("glass_dye"),
+                "on_true", dyed, "on_false", clear);
+    }
+
+    // --- Frame woods ---
+
+    /** The woods of a colony block's frame besides oak (TexGen FRAME_WOODS has the same names): the vanilla planks'. */
+    static final String[] FRAME_WOODS = {"spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo", "crimson", "warped"};
+
+    /** The models that show the frame: a copy of each, {@code <name>_<wood>}, has the wood's texture ({@link #frameWoodModels}). */
+    static List<String> woodModels() {
+        List<String> names = new ArrayList<>();
+        for (String block : CASE_ICONS) {
+            names.add("block/" + block);
+            names.add("block/case_icon/" + block);
+        }
+        for (String[] edge : EDGES) {
+            names.add("block/frame/" + edge[0] + "_" + edge[1]);
+        }
+        return names;
+    }
+
+    /** A colony block's item as each wood shows it: the oak item unchanged, the others with the models of their wood. */
+    static Map<String, Object> framedWood(Map<String, Object> oak) {
+        List<Object> cases = new ArrayList<>();
+        for (String wood : FRAME_WOODS) {
+            cases.add(obj("when", wood, "model", withWood(oak, wood)));
+        }
+        return obj("type", "minecraft:select", "property", ac("frame_wood"), "cases", cases, "fallback", oak);
+    }
+
+    /** A copy of an item model tree whose frame models are the ones of {@code wood}. */
+    @SuppressWarnings("unchecked")
+    static Object withWood(Object tree, String wood) {
+        if (tree instanceof Map<?, ?> map) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> entry : ((Map<String, Object>) map).entrySet()) {
+                Object value = entry.getValue();
+                boolean model = entry.getKey().equals("model") && value instanceof String id && woodModels().contains(id.substring(NS.length() + 1));
+                copy.put(entry.getKey(), model ? value + "_" + wood : withWood(value, wood));
+            }
+            return copy;
+        }
+        if (tree instanceof List<?> list) {
+            List<Object> copy = new ArrayList<>();
+            list.forEach(item -> copy.add(withWood(item, wood)));
+            return copy;
+        }
+        return tree;
+    }
+
+    /** The wood copies of the frame models, written once all of them are: the same JSON with the wood's texture. */
+    static void frameWoodModels() {
+        String oak = "\"" + ac("block/terrarium_wood") + "\"";
+        for (String name : woodModels()) {
+            Path source = ASSETS.resolve("models/" + name + ".json");
+            try {
+                String json = Files.readString(source, StandardCharsets.UTF_8);
+                for (String wood : FRAME_WOODS) {
+                    Path copy = ASSETS.resolve("models/" + name + "_" + wood + ".json");
+                    Files.writeString(copy, json.replace(oak, "\"" + ac("block/terrarium_wood_" + wood) + "\""), StandardCharsets.UTF_8);
+                    written++;
+                }
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        }
+    }
+
+    /**
+     * How deep an upright part's core (its far-off nest picture) lies behind each glass, px: half a pixel behind the floor
+     * of the slab its renderer draws (3 px), so the two never flicker against each other.
+     */
+    static final double CORE_FRONT = 3.5;
+    /** Where an upright part's core stops short of the frame beams: the open strips at its front and back, along an axis. */
+    static final double[][] UPRIGHT_GAPS = {{2, CORE_FRONT}, {16 - CORE_FRONT, 14}};
+    /** A strip's stretch along the other axis: between the beams, and the beams' own places, which are open where a part joins. */
+    static final String[][] UPRIGHT_STRETCHES = {{"mid", "2", "14"}, {"low", "0", "2"}, {"high", "14", "16"}};
+
+    /**
+     * The plaster strips that close an upright part's open sides, top and bottom, between its core and the frame beams:
+     * flush with the block's outside, facing out only, so nothing lies on another face and the nest's own edges, which
+     * face in, still show through the glass. Named {@code frame/strip_<face>_<axis>_<stretch>}.
+     */
+    static void uprightStrips() {
+        for (String face : new String[] {"north", "south", "west", "east", "up", "down"}) {
+            // A side face belongs to one kind of part (east and west to parts facing north or south); top and bottom to both.
+            String[] axes = face.equals("north") || face.equals("south") ? new String[] {"ew"}
+                    : face.equals("west") || face.equals("east") ? new String[] {"ns"} : new String[] {"ns", "ew"};
+            for (String axis : axes) {
+                for (String[] stretch : UPRIGHT_STRETCHES) {
+                    List<Object> elements = new ArrayList<>();
+                    for (double[] gap : UPRIGHT_GAPS) {
+                        double a0 = Double.parseDouble(stretch[1]);
+                        double a1 = Double.parseDouble(stretch[2]);
+                        // The gap runs along the part's depth: z for a part facing north or south, x for one facing east or west.
+                        double[] from;
+                        double[] to;
+                        switch (face) {
+                            case "north", "south" -> {
+                                double z = face.equals("north") ? 0 : 16;
+                                from = new double[] {gap[0], a0, z};
+                                to = new double[] {gap[1], a1, z};
+                            }
+                            case "west", "east" -> {
+                                double x = face.equals("west") ? 0 : 16;
+                                from = new double[] {x, a0, gap[0]};
+                                to = new double[] {x, a1, gap[1]};
+                            }
+                            default -> {
+                                double y = face.equals("down") ? 0 : 16;
+                                from = axis.equals("ns") ? new double[] {a0, y, gap[0]} : new double[] {gap[0], y, a0};
+                                to = axis.equals("ns") ? new double[] {a1, y, gap[1]} : new double[] {gap[1], y, a1};
+                            }
+                        }
+                        elements.add(obj("from", arr(from[0], from[1], from[2]), "to", arr(to[0], to[1], to[2]),
+                                "faces", obj(face, face("#panel"))));
+                    }
+                    write(ASSETS.resolve("models/block/frame/strip_" + face + "_" + axis + "_" + stretch[0] + ".json"),
+                            obj("parent", "minecraft:block/block",
+                                    "textures", obj("particle", ac("block/formicarium_panel"), "panel", ac("block/formicarium_panel")),
+                                    "elements", elements));
+                }
+            }
+        }
+    }
+
+    /**
+     * An upright part's strips: on a free side (east or west of a part facing north or south, north or south of one facing
+     * east or west), on its top when nothing is on it and its bottom when nothing is under it. The middle stretch always;
+     * the stretch at an edge only where the part beyond that edge joins it, since a frame beam lies there otherwise.
+     */
+    static List<Object> uprightStripParts() {
+        List<Object> parts = new ArrayList<>();
+        String[][] sides = {{"north|south", "east", "ns"}, {"north|south", "west", "ns"}, {"east|west", "north", "ew"}, {"east|west", "south", "ew"}};
+        for (String[] side : sides) {
+            parts.add(obj("when", obj("facing", side[0], side[1], "false", "upright", "true"),
+                    "apply", obj("model", ac("block/frame/strip_" + side[1] + "_" + side[2] + "_mid"))));
+            parts.add(obj("when", obj("facing", side[0], side[1], "false", "down", "true", "upright", "true"),
+                    "apply", obj("model", ac("block/frame/strip_" + side[1] + "_" + side[2] + "_low"))));
+            parts.add(obj("when", obj("facing", side[0], side[1], "false", "up", "true", "upright", "true"),
+                    "apply", obj("model", ac("block/frame/strip_" + side[1] + "_" + side[2] + "_high"))));
+        }
+        // Top and bottom: along the axis across the part, west to east for one facing north or south.
+        String[][] across = {{"north|south", "ns", "west", "east"}, {"east|west", "ew", "north", "south"}};
+        for (String cap : new String[] {"up", "down"}) {
+            for (String[] row : across) {
+                parts.add(obj("when", obj("facing", row[0], cap, "false", "upright", "true"),
+                        "apply", obj("model", ac("block/frame/strip_" + cap + "_" + row[1] + "_mid"))));
+                parts.add(obj("when", obj("facing", row[0], cap, "false", row[2], "true", "upright", "true"),
+                        "apply", obj("model", ac("block/frame/strip_" + cap + "_" + row[1] + "_low"))));
+                parts.add(obj("when", obj("facing", row[0], cap, "false", row[3], "true", "upright", "true"),
+                        "apply", obj("model", ac("block/frame/strip_" + cap + "_" + row[1] + "_high"))));
+            }
+        }
+        return parts;
     }
 
     /** The sides that get a glass pane when nothing of a colony is there. */
@@ -2697,24 +4461,31 @@ public class DataGen {
     static void colonyPart(String block, List<Object> extra) {
         uprightModel(block);
         List<Object> parts = new ArrayList<>();
+        List<Object> framed = new ArrayList<>();
         int[] rotations = {0, 90, 180, 270};
         for (int f = 0; f < 4; f++) {
             // In a colony built flat: the glass case. In one built upright: the upright nest.
-            parts.add(obj("when", obj("facing", HORIZONTAL[f], "upright", "false"),
+            framed.add(obj("when", obj("facing", HORIZONTAL[f], "upright", "false"),
                     "apply", obj("model", ac("block/" + block), "y", rotations[f] == 0 ? null : rotations[f])));
-            parts.add(obj("when", obj("facing", HORIZONTAL[f], "upright", "true"),
+            framed.add(obj("when", obj("facing", HORIZONTAL[f], "upright", "true"),
                     "apply", obj("model", ac("block/" + block + "_upright"), "y", rotations[f] == 0 ? null : rotations[f])));
         }
         for (String[] edge : EDGES) {
-            parts.add(obj("when", obj(edge[0], "false", edge[1], "false"), "apply", obj("model", ac("block/frame/" + edge[0] + "_" + edge[1]))));
+            framed.add(obj("when", obj(edge[0], "false", edge[1], "false"), "apply", obj("model", ac("block/frame/" + edge[0] + "_" + edge[1]))));
         }
         for (String side : GLASS) {
-            parts.add(obj("when", obj(side, "false", "upright", "false"), "apply", obj("model", ac("block/frame/glass_" + side))));
+            framed.add(obj("when", obj(side, "false", "upright", "false"), "apply", obj("model", ac("block/frame/glass_" + side))));
         }
         // An upright part's two glasses: the side it faces and the one behind, each unless another part stands against it.
         for (String[] axis : new String[][] {{"north|south", "north"}, {"north|south", "south"}, {"east|west", "east"}, {"east|west", "west"}}) {
-            parts.add(obj("when", obj("facing", axis[0], axis[1], "false", "upright", "true"), "apply", obj("model", ac("block/frame/pane_" + axis[1]))));
+            framed.add(obj("when", obj("facing", axis[0], axis[1], "false", "upright", "true"), "apply", obj("model", ac("block/frame/pane_" + axis[1]))));
         }
+        // Its other open sides, top and bottom: plaster strips, so nothing shows through between the core and the frame.
+        framed.addAll(uprightStripParts());
+        // Frame wood: all of the above, drawn with the plank texture of the block's wood.
+        parts.add(obj("apply", obj("type", ac("frame_wood"), "parts", framed)));
+        // Dyed glass: the stain, drawn only where the block's glass has a colour.
+        parts.add(obj("apply", obj("type", ac("dyed_glass"), "parts", stainParts())));
         parts.addAll(extra);
         write(ASSETS.resolve("blockstates/" + block + ".json"), obj("multipart", parts));
     }
@@ -2726,7 +4497,7 @@ public class DataGen {
     static void uprightModel(String block) {
         write(ASSETS.resolve("models/block/" + block + "_upright.json"), obj("parent", "minecraft:block/block",
                 "textures", obj("particle", ac("block/formicarium_panel"), "panel", ac("block/formicarium_panel"), "front", ac("block/" + block + "_front")),
-                "elements", arr(obj("from", arr(0, 0, 3.05), "to", arr(16, 16, 12.95), "faces", obj(
+                "elements", arr(obj("from", arr(0, 0, CORE_FRONT), "to", arr(16, 16, 16 - CORE_FRONT), "faces", obj(
                         "north", obj("uv", arr(0, 0, 16, 16), "texture", "#front"), "south", obj("uv", arr(16, 0, 0, 16), "texture", "#front"),
                         "west", face("#panel"), "east", face("#panel"), "up", face("#panel"), "down", face("#panel"))))));
     }
@@ -2742,6 +4513,274 @@ public class DataGen {
             models.add(obj("type", "minecraft:model", "model", ac("block/frame/glass_" + side)));
         }
         return obj("type", "minecraft:composite", "models", models);
+    }
+
+    // --- Inventory icons of the glass-case blocks ---
+
+    /** The blocks in a glass case: each shows in a slot as a model of its own, block/case_icon/<block>. */
+    static final Set<String> CASE_ICONS = Set.of("terrarium", "nest_chamber", "queen_chamber", "storage", "foraging_site", "harvesting_site",
+            "hunting_ground", "nether_foraging_site", "end_foraging_site", "colony_connector", "liquid_chamber", "tunnel_gallery", "fungus_garden",
+            "seed_larder", "crystal_grotto");
+
+    /** A case block's item: its slot model in a slot, the framed block ({@link #framedItem}) in the hand and everywhere else. */
+    static Map<String, Object> caseItem(String block, Map<String, Object> framed) {
+        if (!CASE_ICONS.contains(block)) {
+            return framedWood(dyeable(framed, "block/frame/stain_case"));
+        }
+        caseIconModel(block);
+        // A dyed one shows its colour in a slot too: stained glass on the open case (block/case_icon/stain).
+        Map<String, Object> icon = obj("type", "minecraft:model", "model", ac("block/case_icon/" + block));
+        return framedWood(obj("type", "minecraft:select", "property", "minecraft:display_context",
+                "cases", arr(obj("when", "gui", "model", dyeable(icon, "block/case_icon/stain"))),
+                "fallback", dyeable(framed, "block/frame/stain_case")));
+    }
+
+    /** A brood cluster's item: a few big eggs or grubs in a slot, the block's own scatter everywhere else. */
+    static Map<String, Object> clusterItem(String block) {
+        clusterIconModel(block);
+        return slotItem("block/case_icon/" + block, obj("type", "minecraft:model", "model", ac("block/" + block)));
+    }
+
+    /** An item that shows the model {@code slot} in a slot and {@code other} everywhere else. */
+    static Map<String, Object> slotItem(String slot, Map<String, Object> other) {
+        return obj("type", "minecraft:select", "property", "minecraft:display_context",
+                "cases", arr(obj("when", "gui", "model", obj("type", "minecraft:model", "model", ac(slot)))),
+                "fallback", other);
+    }
+
+    /** Height of the ground in a case's slot model, px: lower than in the world, so what stands on it can be bigger. */
+    static final double ICON_FLOOR = 5;
+
+    /**
+     * What every slot model of a case shares: the wooden tray, the soil under the block's own floor, and the frame of
+     * its two far sides. The corner towards the viewer is left open and there is no glass, so nothing lies over the inside.
+     */
+    static List<Object> caseIconShell() {
+        double f = FRAME;
+        double e = 16 - FRAME;
+        return arr(box(p(0, 0, 0), p(16, f, 16), "#frame", "#frame"), box(p(1, f, 1), p(15, ICON_FLOOR, 15), "#soil", "#top"),
+                box(p(0, f, 0), p(f, 16, f), "#frame", "#frame"), box(p(0, f, e), p(f, 16, 16), "#frame", "#frame"),
+                box(p(e, f, e), p(16, 16, 16), "#frame", "#frame"),
+                box(p(0, e, f), p(f, 16, e), "#frame", "#frame"), box(p(f, e, e), p(e, 16, 16), "#frame", "#frame"));
+    }
+
+    /** A box of a slot model that glows. */
+    static Map<String, Object> caseIconGlow(double[] from, double[] to, String texture, int light) {
+        Map<String, Object> part = box(from, to, texture, texture);
+        part.put("light_emission", light);
+        return part;
+    }
+
+    /** A box whose every face shows the same part of a texture, from (u, v): a crate's side, an egg's. */
+    static Map<String, Object> caseIconFaced(double[] from, double[] to, String texture, double u, double v) {
+        Map<String, Object> across = decorFace(texture, u, v, to[0] - from[0], to[1] - from[1]);
+        Map<String, Object> along = decorFace(texture, u, v, to[2] - from[2], to[1] - from[1]);
+        return obj("from", arr(from[0], from[1], from[2]), "to", arr(to[0], to[1], to[2]), "faces", obj(
+                "up", decorFace(texture, u, v, to[0] - from[0], to[2] - from[2]), "north", across, "south", across, "west", along, "east", along));
+    }
+
+    /** A big bone on a slot model's floor, along x, turned {@code angle} degrees: a 2 px shaft between two knobs, {@code half} px to an end. */
+    @SuppressWarnings("unchecked")
+    static List<Object> caseIconBone(double cx, double cz, double half, double angle) {
+        double y = ICON_FLOOR;
+        List<Object> parts = arr(box(p(cx - half + 2, y, cz - 1), p(cx + half - 2, y + 2, cz + 1), "#bone", "#bone"),
+                box(p(cx - half, y, cz - 2), p(cx - half + 2, y + 3, cz + 2), "#bone", "#bone"),
+                box(p(cx + half - 2, y, cz - 2), p(cx + half, y + 3, cz + 2), "#bone", "#bone"));
+        for (Object part : parts) {
+            if (angle != 0) {
+                ((Map<String, Object>) part).put("rotation", obj("angle", angle, "axis", "y", "origin", arr(cx, y, cz)));
+            }
+        }
+        return parts;
+    }
+
+    /** A big mushroom of a slot model: a stem {@code stem} px to a side and a cap {@code cap} px to a side with a crown on it. */
+    static List<Object> caseIconMushroom(double cx, double cz, double stem, double high, double cap, double capHigh, String texture) {
+        double y = ICON_FLOOR;
+        Map<String, Object> side = decorFace("#mushroom", 1, 8, stem * 2, Math.min(8, high));
+        List<Object> parts = arr(obj("from", arr(cx - stem, y, cz - stem), "to", arr(cx + stem, y + high, cz + stem), "faces", obj(
+                "north", side, "south", side, "west", side, "east", side)),
+                box(p(cx - cap, y + high, cz - cap), p(cx + cap, y + high + capHigh, cz + cap), texture, texture));
+        if (cap >= 2) {
+            parts.add(box(p(cx - cap + 1.5, y + high + capHigh, cz - cap + 1.5), p(cx + cap - 1.5, y + high + capHigh + 1, cz + cap - 1.5), texture, texture));
+        }
+        return parts;
+    }
+
+    /** A portal of a slot model: a frame of four beams and a lit pane in it, facing north. */
+    static List<Object> caseIconPortal(String frame, String pane) {
+        double y = ICON_FLOOR;
+        return arr(box(p(3, y, 8), p(13, y + 1.5, 10.5), frame, frame), box(p(3, y + 8.5, 8), p(13, y + 10, 10.5), frame, frame),
+                box(p(3, y + 1.5, 8), p(5, y + 8.5, 10.5), frame, frame), box(p(11, y + 1.5, 8), p(13, y + 8.5, 10.5), frame, frame),
+                caseIconGlow(p(5, y + 1.5, 9), p(11, y + 8.5, 9.5), pane, 12));
+    }
+
+    /** An egg of a slot model: {@code r} px from its middle to a side and {@code high} tall, narrower at both ends. */
+    static List<Object> caseIconEgg(double cx, double y, double cz, double r, double high, String texture) {
+        return arr(box(p(cx - r, y + 1, cz - r), p(cx + r, y + high - 1, cz + r), texture, texture),
+                box(p(cx - r + 1, y, cz - r + 1), p(cx + r - 1, y + 1, cz + r - 1), texture, texture),
+                box(p(cx - r + 1, y + high - 1, cz - r + 1), p(cx + r - 1, y + high, cz + r - 1), texture, texture));
+    }
+
+    /** block/case_icon/<block>: the block as a slot shows it, its own things made big enough to tell at that size. */
+    static void caseIconModel(String block) {
+        double y = ICON_FLOOR;
+        String wood = ac("block/terrarium_wood");
+        Map<String, Object> textures = obj("particle", wood, "frame", wood, "soil", ac("block/anthill_soil"), "top", ac("block/" + block + "_top"));
+        List<Object> parts = caseIconShell();
+        switch (block) {
+            case "terrarium" -> {
+                textures.putAll(obj("top", ac("block/case_icon/formicarium_top"), "north", ac("block/case_icon/formicarium_north"),
+                        "east", ac("block/case_icon/formicarium_east")));
+                // Soil up to near the top, its two open faces cut to show the nest, grass on it and a mound over the entrance.
+                parts.remove(1);
+                parts.addAll(arr(obj("from", arr(1, FRAME, 1), "to", arr(15, 12, 15), "faces", obj("down", face("#soil"), "up", face("#top"),
+                                "north", face("#north"), "east", face("#east"), "south", face("#soil"), "west", face("#soil"))),
+                        box(p(5, 12, 5), p(11, 13.5, 11), "#soil", "#soil"),
+                        obj("from", arr(6.5, 13.5, 6.5), "to", arr(9.5, 14.5, 9.5), "faces", obj("up", obj("texture", "#north", "uv", arr(0, 0, 3, 3)),
+                                "north", face("#soil"), "south", face("#soil"), "west", face("#soil"), "east", face("#soil")))));
+            }
+            case "nest_chamber" -> {
+                textures.putAll(obj("brood", ac("block/case_icon/brood"), "egg", ac("block/case_icon/egg")));
+                // A heap of brood at the back, three big eggs before it.
+                parts.addAll(arr(box(p(2, y, 6), p(11, y + 3, 14), "#brood", "#brood"), box(p(3, y + 3, 7.5), p(9.5, y + 5.5, 13), "#brood", "#brood"),
+                        box(p(4.5, y + 5.5, 9), p(8, y + 7, 12), "#brood", "#brood")));
+                parts.addAll(caseIconEgg(12, y, 4.5, 1.5, 4, "#egg"));
+                parts.addAll(caseIconEgg(8, y, 3.5, 1.5, 3.5, "#egg"));
+                parts.addAll(caseIconEgg(12.5, y, 9, 1.5, 3.5, "#egg"));
+            }
+            case "queen_chamber" -> {
+                textures.putAll(obj("top", ac("block/royal_chitin_block"), "gold", ac("block/case_icon/gold"), "jelly", ac("block/amber_block"),
+                        "queen", ac("block/case_icon/queen"), "gaster", ac("block/case_icon/gaster")));
+                // The golden dais and the Queen on it, her gaster to the back; a cell of royal jelly behind her.
+                parts.addAll(arr(box(p(2.5, y, 3.5), p(12.5, y + 1.5, 13.5), "#gold", "#gold"), box(p(4, y + 1.5, 5), p(11, y + 2.5, 12), "#gold", "#gold"),
+                        box(p(4, y + 2.5, 8), p(8.5, y + 6.5, 12), "#gaster", "#gaster"),
+                        box(p(8.5, y + 3, 7), p(10.5, y + 5.5, 10), "#queen", "#queen"),
+                        box(p(10.5, y + 3.5, 5), p(12.5, y + 6, 8), "#queen", "#queen"),
+                        box(p(11, y + 6, 5.5), p(12, y + 7, 7.5), "#gold", "#gold"),
+                        caseIconGlow(p(2, y, 2), p(4.5, y + 7, 4.5), "#jelly", 8)));
+            }
+            case "storage" -> {
+                textures.putAll(obj("top", ac("block/storage_inside"), "crate", ac("block/case_icon/crate"), "sack", ac("block/case_icon/sack")));
+                // Crates of three sizes in a heap, a sack before them.
+                parts.addAll(arr(caseIconFaced(p(2, y, 8), p(8, y + 6, 14), "#crate", 0, 0), caseIconFaced(p(8.5, y, 8.5), p(13.5, y + 5, 13.5), "#crate", 6, 0),
+                        caseIconFaced(p(3.5, y + 6, 9), p(7.5, y + 10, 13), "#crate", 11, 0), caseIconFaced(p(10, y, 2.5), p(14, y + 4, 6.5), "#crate", 11, 0),
+                        box(p(4, y, 3), p(8, y + 3, 6.5), "#sack", "#sack"), box(p(5, y + 3, 4), p(7, y + 4, 5.5), "#sack", "#sack")));
+            }
+            case "foraging_site" -> {
+                textures.putAll(obj("leaf", ac("block/case_icon/leaf"), "berry", ac("block/case_icon/berry"), "twig", ac("block/terrarium_wood")));
+                // What the foragers bring: a heap of leaves, berries, a twig.
+                parts.addAll(arr(box(p(2, y, 5), p(11, y + 1.5, 14), "#leaf", "#leaf"), box(p(3, y + 1.5, 7), p(9, y + 3, 13), "#leaf", "#leaf"),
+                        box(p(4.5, y + 3, 8.5), p(8, y + 4.5, 12), "#leaf", "#leaf"),
+                        box(p(10.5, y, 2.5), p(14, y + 3.5, 6), "#berry", "#berry"), box(p(11.5, y, 8), p(14, y + 2.5, 10.5), "#berry", "#berry"),
+                        box(p(8, y + 3.5, 3), p(11, y + 6, 6), "#berry", "#berry"),
+                        box(p(3, y, 2.5), p(9, y + 1, 3.5), "#twig", "#twig")));
+            }
+            case "harvesting_site" -> {
+                textures.putAll(obj("mushroom", ac("block/fungus_garden_mushroom"), "cap", ac("block/case_icon/red_cap")));
+                // A tall red mushroom at the back, a lower one before it.
+                parts.addAll(caseIconMushroom(6.5, 9.5, 1, 4.5, 4, 2.5, "#cap"));
+                parts.addAll(caseIconMushroom(11.5, 4.5, 1, 2, 2.5, 2, "#cap"));
+            }
+            case "hunting_ground" -> {
+                textures.putAll(obj("bone", ac("block/case_icon/bone"), "stone", ac("block/case_icon/rock")));
+                // A rock for cover at the back, a smaller one, and the bones of two catches.
+                parts.addAll(arr(box(p(2, y, 8), p(8, y + 4, 14), "#stone", "#stone"), box(p(3, y + 4, 9), p(7, y + 6, 13), "#stone", "#stone"),
+                        box(p(11, y, 11), p(14, y + 2, 14), "#stone", "#stone")));
+                parts.addAll(caseIconBone(9, 6, 5, -45));
+                parts.addAll(caseIconBone(4, 4, 3, 0));
+            }
+            case "nether_foraging_site" -> {
+                textures.putAll(obj("obsidian", ac("block/case_icon/obsidian"), "pane", ac("block/case_icon/portal")));
+                parts.addAll(caseIconPortal("#obsidian", "#pane"));
+            }
+            case "end_foraging_site" -> {
+                textures.putAll(obj("stone", ac("block/anthill_soil_pale"), "pane", ac("block/case_icon/rift")));
+                parts.addAll(caseIconPortal("#stone", "#pane"));
+            }
+            case "colony_connector" -> {
+                textures.putAll(obj("post", ac("block/chitin_block"), "gland", ac("block/case_icon/gland")));
+                // The post and its glowing gland, and the scent trail that leads away from it.
+                parts.addAll(arr(box(p(5.5, y, 7.5), p(8.5, y + 5, 10.5), "#post", "#post"),
+                        caseIconGlow(p(4.5, y + 5, 6.5), p(9.5, y + 9, 11.5), "#gland", 12), caseIconGlow(p(5.5, y + 9, 7.5), p(8.5, y + 10, 10.5), "#gland", 12),
+                        caseIconGlow(p(10.5, y, 6.5), p(12, y + 0.5, 8), "#gland", 12), caseIconGlow(p(12.5, y, 3.5), p(14, y + 0.5, 5), "#gland", 12),
+                        caseIconGlow(p(9, y, 2), p(10.5, y + 0.5, 3.5), "#gland", 12)));
+            }
+            case "liquid_chamber" -> {
+                textures.putAll(obj("pool", ac("block/case_icon/pool"), "replete", ac("block/case_icon/replete")));
+                // The pool, and full Liquid Ants hanging from the rack behind it.
+                parts.addAll(arr(box(p(4, y, 2), p(14, y + 1, 9), "#pool", "#pool"), box(p(2, y + 8.5, 11), p(14, y + 9.5, 12.5), "#frame", "#frame")));
+                parts.addAll(caseIconEgg(4.5, y + 3, 11.75, 1.5, 5.5, "#replete"));
+                parts.addAll(caseIconEgg(8.5, y + 4, 11.75, 1.5, 4.5, "#replete"));
+                parts.addAll(caseIconEgg(12, y + 3, 11.75, 1.5, 5.5, "#replete"));
+            }
+            case "tunnel_gallery" -> {
+                textures.put("mound", ac("block/tunnel_gallery_mound"));
+                // The hill, a crater on it and tunnel mouths in its sides.
+                parts.addAll(arr(box(p(2, y, 4), p(13, y + 3.5, 14), "#mound", "#mound"), box(p(3.5, y + 3.5, 6), p(11, y + 6.5, 12.5), "#mound", "#mound"),
+                        decorCrater(5.5, y + 6.5, 7.5, 4, y + 8),
+                        decorHole("north", 3, y, 4, 3, 3), decorHole("north", 8.5, y, 4, 3, 3), decorHole("east", 13, y, 6, 3, 3),
+                        decorHole("east", 13, y, 10.5, 2, 2), decorHole("north", 6, y + 3.5, 6, 3, 2), decorHole("east", 11, y + 3.5, 8, 3, 2)));
+            }
+            case "fungus_garden" -> {
+                textures.putAll(obj("top", ac("block/fungus_garden_moss"), "mushroom", ac("block/fungus_garden_mushroom"),
+                        "cap", ac("block/case_icon/brown_cap"), "moss", ac("block/fungus_garden_moss")));
+                // Moss all over, a cushion of it, the big brown mushroom and a small pale one.
+                parts.addAll(arr(box(p(8, y, 2), p(14, y + 1.5, 7), "#moss", "#moss"), box(p(2, y, 11), p(6, y + 1, 14), "#moss", "#moss")));
+                parts.addAll(caseIconMushroom(6, 8, 1, 4, 4, 2, "#cap"));
+                parts.addAll(decorMushroom(11.5, y + 1.5, 4.5, 0.5, 1.5, 3, 1, 10));
+                parts.addAll(decorMushroom(12.5, y, 10.5, 0.5, 1.5, 2, 1, 13));
+            }
+            case "seed_larder" -> {
+                textures.putAll(obj("seeds", ac("block/seed_larder_seeds"), "kernels", ac("block/seed_larder_kernels")));
+                // The great heap of grain, a small heap of kernels before it.
+                parts.addAll(arr(box(p(2, y, 4.5), p(11.5, y + 2.5, 14), "#seeds", "#seeds"), box(p(3.5, y + 2.5, 6), p(10, y + 5, 12.5), "#seeds", "#seeds"),
+                        box(p(5, y + 5, 7.5), p(8.5, y + 7, 11), "#seeds", "#seeds"),
+                        box(p(11, y, 2), p(14, y + 2, 5), "#kernels", "#kernels"), box(p(11.75, y + 2, 2.75), p(13.25, y + 3, 4.25), "#kernels", "#kernels")));
+            }
+            case "crystal_grotto" -> {
+                textures.putAll(obj("rock", ac("block/crystal_grotto_rock"), "crystal", ac("block/crystal_grotto_crystal")));
+                // Three big crystals on a rock, a shard before them.
+                parts.add(box(p(2, y, 5), p(12, y + 1.5, 14), "#rock", "#rock"));
+                parts.addAll(decorCrystal(6.5, y + 1.5, 9.5, 2, 6, "y", 0));
+                parts.addAll(decorCrystal(3.5, y + 1.5, 11.5, 1.5, 4, "x", 22.5));
+                parts.addAll(decorCrystal(10, y + 1.5, 8, 1.5, 3.5, "z", -22.5));
+                parts.addAll(decorCrystal(6, y + 1.5, 6.5, 1, 2.5, "x", -22.5));
+                parts.addAll(decorCrystal(12.5, y, 3.5, 1, 2.5, "y", 0));
+            }
+            default -> throw new IllegalStateException(block);
+        }
+        write(ASSETS.resolve("models/block/case_icon/" + block + ".json"), obj("parent", "minecraft:block/block", "textures", textures,
+                "elements", parts));
+    }
+
+    /** block/case_icon/<cluster>: a few eggs or grubs big enough to tell in a slot, where the block itself is a scatter of specks. */
+    static void clusterIconModel(String block) {
+        List<Object> parts = new ArrayList<>();
+        Map<String, Object> textures;
+        if (block.equals("ant_egg_cluster")) {
+            textures = obj("particle", ac("block/case_icon/egg"), "egg", ac("block/case_icon/egg"));
+            parts.addAll(caseIconEgg(4.5, 0, 11.5, 3, 8, "#egg"));
+            parts.addAll(caseIconEgg(11.5, 0, 11, 3, 7, "#egg"));
+            parts.addAll(caseIconEgg(5, 0, 4.5, 3, 7, "#egg"));
+            parts.addAll(caseIconEgg(12, 0, 4, 2.5, 6, "#egg"));
+            parts.addAll(caseIconEgg(8, 7, 8, 3, 7, "#egg"));
+        } else {
+            textures = obj("particle", ac("block/case_icon/grub"), "grub", ac("block/case_icon/grub"), "head", ac("block/case_icon/queen"));
+            // Three grubs: each a row of fat segments, a dark head at one end.
+            double[][] grubs = {{2, 0, 9, 13}, {3, 0, 2, 12}, {5, 5, 5.5, 11}};
+            for (double[] g : grubs) {
+                double x = g[0];
+                double y = g[1];
+                double z = g[2];
+                parts.addAll(arr(box(p(x, y + 0.5, z + 0.5), p(x + 2, y + 4, z + 4.5), "#grub", "#grub"),
+                        box(p(x + 2, y, z), p(x + g[3] - 4, y + 5, z + 5), "#grub", "#grub"),
+                        box(p(x + g[3] - 4, y + 0.5, z + 0.5), p(x + g[3] - 2, y + 4.5, z + 4.5), "#grub", "#grub"),
+                        box(p(x + g[3] - 2, y + 1, z + 1.5), p(x + g[3], y + 3.5, z + 3.5), "#head", "#head")));
+            }
+        }
+        write(ASSETS.resolve("models/block/case_icon/" + block + ".json"), obj("parent", "minecraft:block/block", "textures", textures,
+                "elements", parts));
     }
 
     static void facing(String block) {
@@ -2795,9 +4834,12 @@ public class DataGen {
         }
         for (String block : blocks) {
             boolean part = block.equals("terrarium") || Arrays.asList(STRUCTURES).contains(block);
-            write(items.resolve(block + ".json"), obj("model", part ? framedItem(block)
+            write(items.resolve(block + ".json"), obj("model", part ? caseItem(block, framedItem(block))
                     : obj("type", "minecraft:model", "model", ac("block/" + block))));
         }
+        // The Generator shows in a slot as it runs: idle it is the Droplet Centrifuge's twin at that size.
+        write(items.resolve("generator.json"), obj("model", slotItem("block/generator_on",
+                obj("type", "minecraft:model", "model", ac("block/generator")))));
     }
 
     static void particles() {
@@ -2879,15 +4921,82 @@ public class DataGen {
         write(ASSETS.resolve("models/block/" + name + ".json"), obj("parent", "minecraft:block/block", "textures", textures, "elements", elements));
     }
 
+    /** A step of a wild nest's mound: square, from x and z {@code a} to {@code b}, the top texture on it. */
+    static Map<String, Object> moundStep(double a, double y0, double b, double y1) {
+        return obj("from", arr(a, y0, a), "to", arr(b, y1, b), "faces", obj("down", face("#side"), "up", face("#top"),
+                "north", face("#side"), "south", face("#side"), "west", face("#side"), "east", face("#side")));
+    }
+
+    /**
+     * A bone on a site's floor: a shaft with a knob at each end, {@code half} px from its middle to an end, turned
+     * {@code angle} degrees about its middle (SiteVisuals has the same line as a prop).
+     */
+    static List<Object> bone(double cx, double y, double cz, double half, double angle) {
+        List<Object> parts = new ArrayList<>();
+        // Along the bone from, to; half its width; its height.
+        double[][] spans = {{-half + 0.8, half - 0.8, 0.4, 0.7}, {-half, -half + 0.8, 0.8, 0.9}, {half - 0.8, half, 0.8, 0.9}};
+        for (double[] s : spans) {
+            Map<String, Object> part = box(p(cx + s[0], y, cz - s[2]), p(cx + s[1], y + s[3], cz + s[2]), "#bone", "#bone");
+            if (angle != 0) {
+                part.put("rotation", obj("angle", angle, "axis", "y", "origin", arr(cx, y, cz)));
+            }
+            parts.add(part);
+        }
+        return parts;
+    }
+
+    /** A list of elements with more lists of them added. */
+    @SafeVarargs
+    static List<Object> with(List<Object> elements, List<Object>... more) {
+        for (List<Object> list : more) {
+            elements.addAll(list);
+        }
+        return elements;
+    }
+
+    /** A patch of a pile's texture as a face. */
+    static Map<String, Object> patch(double u0, double v0, double u1, double v1) {
+        return obj("uv", arr(u0, v0, u1, v1), "texture", "#all");
+    }
+
+    /** A box of an egg, with the patches of its top, its north and south sides and its west and east sides. */
+    static Map<String, Object> eggPart(double[] from, double[] to, Map<String, Object> top, Map<String, Object> northSouth, Map<String, Object> westEast) {
+        return obj("from", arr(from[0], from[1], from[2]), "to", arr(to[0], to[1], to[2]), "faces", obj(
+                "up", top, "north", northSouth, "south", northSouth, "west", westEast, "east", westEast));
+    }
+
+    /**
+     * An egg of the egg pile: 4 x 4 and 3 high, of two crossed boxes (so its corners stay open) and a cap, or a small
+     * one of 2 x 2. Its faces are patches of the texture from u {@code u}: the sides in rows 0-2, the egg from above
+     * in rows 3-6, the small one's top under it (TexGen broodClusters).
+     */
+    static List<Object> egg(double x, double y, double z, boolean small, int u) {
+        Map<String, Object> side = patch(u + 1, 0, u + 3, 2);
+        if (small) {
+            return arr(eggPart(p(x, y, z), p(x + 2, y + 2, z + 2), patch(u, 7, u + 2, 9), side, side));
+        }
+        Map<String, Object> wide = patch(u, 0, u + 4, 2);
+        Map<String, Object> capSide = patch(u, 2, u + 2, 3);
+        return arr(
+                eggPart(p(x, y, z + 1), p(x + 4, y + 2, z + 3), patch(u, 4, u + 4, 6), wide, side),
+                eggPart(p(x + 1, y, z), p(x + 3, y + 2, z + 4), patch(u + 1, 3, u + 3, 7), side, wide),
+                eggPart(p(x + 1, y + 2, z + 1), p(x + 3, y + 3, z + 3), patch(u + 1, 4, u + 3, 6), capSide, capSide));
+    }
+
+    /** A bead of a grub in the larva pile: 2 x 2 on the floor, 2 or 3 high, its patches at (u, v) of the texture. */
+    static Map<String, Object> bead(double x, double z, int high, int u, int v) {
+        Map<String, Object> side = obj("uv", arr(u, v + 3 - high, u + 2, v + 3), "texture", "#all");
+        return obj("from", arr(x, 0, z), "to", arr(x + 2, high, z + 2), "faces", obj(
+                "up", obj("uv", arr(u + 4, v, u + 6, v + 2), "texture", "#all"), "north", side, "south", side, "west", side, "east", side));
+    }
+
     static void customModels() {
         // The Formicarium: a wooden base and soil; its glass and frame come from the colony parts.
         model("terrarium", obj("particle", ac("block/terrarium_wood"), "wood", ac("block/terrarium_wood"), "side", ac("block/terrarium_wood"),
                 "top", "minecraft:block/rooted_dirt"), arr(floorBody(), soilCore()));
-        // Wild nests: a mound with an entrance on top.
-        write(ASSETS.resolve("models/block/ant_nest.json"), obj("parent", "minecraft:block/block", "textures", obj("particle", "#side"), "elements", arr(
-                box(p(1, 0, 1), p(15, 4, 15), "#side", "#side"), box(p(3, 4, 3), p(13, 7, 13), "#side", "#side"),
-                obj("from", arr(5, 7, 5), "to", arr(11, 9, 11), "faces", obj("down", face("#side"), "up", face("#top"), "north", face("#side"),
-                        "south", face("#side"), "west", face("#side"), "east", face("#side"))))));
+        // Wild nests: a mound of three steps, the entrance in the highest. The top texture lies over all three, so the ground shows from above.
+        write(ASSETS.resolve("models/block/ant_nest.json"), obj("parent", "minecraft:block/block", "textures", obj("particle", "#side"),
+                "elements", arr(moundStep(1, 0, 15, 4), moundStep(3, 4, 13, 7), moundStep(5, 7, 11, 9))));
         // The chambers: the same wooden floor under the same glass, each with its own floor and what lies on it.
         String wood = ac("block/terrarium_wood");
         for (String s : STRUCTURES) {
@@ -2908,12 +5017,13 @@ public class DataGen {
                         // A golden dais with a royal cell on it.
                         box(p(4, y, 4), p(12, y + 1, 12), "#gold", "#gold"), box(p(6, y + 1, 6), p(10, y + 3.5, 10), "#comb", "#comb")));
                 case "foraging_site" -> model(s, obj("particle", top, "side", wood, "top", top, "stick", "minecraft:block/oak_log",
-                        "bone", "minecraft:block/bone_block_side", "dirt", "minecraft:block/coarse_dirt"), arr(
+                        "bone", "minecraft:block/bone_block_side", "dirt", "minecraft:block/coarse_dirt"), with(arr(
                         floorBody(), soilCore(),
                         box(p(3, y, 3), p(6, y + 1, 6), "#dirt", "#dirt"), box(p(10, y, 10), p(13, y + 1.5, 13), "#dirt", "#dirt"),
                         obj("from", arr(9, y, 3), "to", arr(10, y + 1, 9), "rotation", obj("angle", 22.5, "axis", "y", "origin", arr(9.5, y + 0.5, 6)),
-                                "faces", obj("up", face("#stick"), "north", face("#stick"), "south", face("#stick"), "west", face("#stick"), "east", face("#stick"))),
-                        box(p(3, y, 11), p(6, y + 0.8, 12), "#bone", "#bone"), box(p(4, y, 10), p(5, y + 0.8, 13), "#bone", "#bone")));
+                                "faces", obj("up", face("#stick"), "north", face("#stick"), "south", face("#stick"),
+                                        "west", face("#stick"), "east", face("#stick")))),
+                        bone(4.5, y, 11.5, 2, 45)));
                 case "harvesting_site" -> model(s, obj("particle", top, "side", wood, "top", top, "stem", "minecraft:block/mushroom_stem",
                         "cap", "minecraft:block/red_mushroom_block", "cap2", "minecraft:block/brown_mushroom_block"), arr(
                         floorBody(), soilCore(),
@@ -2921,12 +5031,11 @@ public class DataGen {
                         box(p(11.5, y, 10.5), p(12.5, y + 4, 11.5), "#stem", "#stem"), box(p(10, y + 4, 9), p(14, y + 5, 13), "#cap2", "#cap2"),
                         box(p(11, y, 4), p(11.8, y + 1.2, 4.8), "#stem", "#stem"), box(p(10.4, y + 1.2, 3.4), p(12.4, y + 1.9, 5.4), "#cap", "#cap")));
                 case "hunting_ground" -> model(s, obj("particle", top, "side", wood, "top", top, "bone", "minecraft:block/bone_block_side",
-                        "stone", "minecraft:block/cobblestone"), arr(
+                        "stone", "minecraft:block/cobblestone"), with(arr(
                         floorBody(), soilCore(),
                         // Stones for cover and the bones of past catches.
-                        box(p(2, y, 2), p(5, y + 2, 5), "#stone", "#stone"), box(p(11, y, 10), p(14, y + 1.5, 13), "#stone", "#stone"),
-                        box(p(10, y, 3), p(13, y + 0.8, 4), "#bone", "#bone"), box(p(11, y, 2), p(12, y + 0.8, 5), "#bone", "#bone"),
-                        box(p(3, y, 11), p(7, y + 0.8, 12), "#bone", "#bone")));
+                        box(p(2, y, 2), p(5, y + 2, 5), "#stone", "#stone"), box(p(11, y, 10), p(14, y + 1.5, 13), "#stone", "#stone")),
+                        bone(11.5, y, 3.5, 2, -45), bone(5, y, 11.5, 2, 0)));
                 // The Storage: a plank pallet on the colony's soil, the store's heap on it (StructureRenderer).
                 default -> model(s, obj("particle", top, "side", wood, "top", "minecraft:block/coarse_dirt", "pallet", top), arr(
                         floorBody(), soilCore(),
@@ -2945,9 +5054,16 @@ public class DataGen {
 
     // --- Companions ---
 
-    static final String[][] COMPANION_COSTUMES = {{"pirate", "Pirate Ant Hat"}, {"explorer", "Explorer Ant Hat"}, {"miner", "Miner Ant Helmet"},
+    static final String[][] COMPANION_HATS = {{"pirate", "Pirate Ant Hat"}, {"explorer", "Explorer Ant Hat"}, {"miner", "Miner Ant Helmet"},
             {"crown", "Royal Ant Crown"}, {"chef", "Chef Ant Hat"}, {"flower", "Ant Flower Crown"}, {"backpack", "Ant Backpack"},
-            {"party", "Party Ant Hat"}};
+            {"party", "Party Ant Hat"}, {"wizard", "Wizard Ant Hat"}, {"cowboy", "Cowboy Ant Hat"}, {"top_hat", "Ant Top Hat"},
+            {"viking", "Viking Ant Helmet"}, {"winter", "Winter Ant Cap"}, {"propeller", "Propeller Ant Cap"}, {"straw", "Straw Ant Hat"},
+            {"detective", "Detective Ant Hat"}, {"jester", "Jester Ant Cap"}, {"halo", "Ant Halo"}};
+
+    /** A hat's item id; the backpack is no hat and has its own. */
+    static String hatId(String name) {
+        return name.equals("backpack") ? "ant_backpack" : "ant_hat_" + name;
+    }
 
     /** "Iron Ant" as a companion: "Iron Guard Ant". */
     static String guardName(String name) {
@@ -2956,10 +5072,10 @@ public class DataGen {
 
     static void companions() {
         List<String> items = new ArrayList<>(List.of("chitin_ant_plates", "hardened_chitin_ant_plates", "infernal_chitin_ant_plates",
-                "void_chitin_ant_plates", "ant_cart"));
-        for (String[] costume : COMPANION_COSTUMES) {
-            items.add("ant_costume_" + costume[0]);
-            LANG.put("item." + NS + ".ant_costume_" + costume[0], costume[1]);
+                "void_chitin_ant_plates", "ant_cart", "ant_wings", "ant_laser", "diamond_jaws"));
+        for (String[] hat : COMPANION_HATS) {
+            items.add(hatId(hat[0]));
+            LANG.put("item." + NS + "." + hatId(hat[0]), hat[1]);
         }
         for (String item : items) {
             write(ASSETS.resolve("models/item/" + item + ".json"), obj("parent", "minecraft:item/generated", "textures", obj("layer0", ac("item/" + item))));
@@ -2970,6 +5086,12 @@ public class DataGen {
         LANG.put("item." + NS + ".infernal_chitin_ant_plates", "Infernal Chitin Ant Plates");
         LANG.put("item." + NS + ".void_chitin_ant_plates", "Void Chitin Ant Plates");
         LANG.put("item." + NS + ".ant_cart", "Ant Cart");
+        LANG.put("item." + NS + ".ant_wings", "Ant Wings");
+        LANG.put("item." + NS + ".ant_laser", "Ant Laser");
+        LANG.put("item." + NS + ".diamond_jaws", "Diamond Jaws");
+        LANG.put("death.attack." + NS + ".ant_laser", "%1$s was burned by the laser of %2$s");
+        LANG.put("death.attack." + NS + ".ant_laser.player", "%1$s was burned by the laser of %2$s while fighting %3$s");
+        write(DATA.resolve("damage_type/ant_laser.json"), obj("message_id", NS + ".ant_laser", "exhaustion", 0.1, "scaling", "never"));
 
         // Recipes: each tier of plates is built on the one before.
         shaped("chitin_ant_plates", ac("chitin_ant_plates"), 1, new String[] {"CCC", "CSC", "C C"}, "C", ac("chitin_plate"), "S", "string");
@@ -2980,19 +5102,47 @@ public class DataGen {
         shaped("void_chitin_ant_plates", ac("void_chitin_ant_plates"), 1, new String[] {" C ", "CPC", " C "}, "C", ac("void_chitin"),
                 "P", ac("infernal_chitin_ant_plates"));
         shaped("ant_cart", ac("ant_cart"), 1, new String[] {"P P", "PPP", "IBI"}, "P", "#minecraft:planks", "I", "iron_nugget", "B", "stick");
-        shaped("ant_costume_pirate", ac("ant_costume_pirate"), 1, new String[] {" B ", "WGW"}, "B", "bone_meal", "W", "black_wool", "G", "gold_nugget");
-        shaped("ant_costume_explorer", ac("ant_costume_explorer"), 1, new String[] {" W ", "WLW"}, "W", "yellow_wool", "L", "leather");
-        shaped("ant_costume_miner", ac("ant_costume_miner"), 1, new String[] {" T ", "INI"}, "T", "torch", "I", "iron_nugget", "N", "yellow_dye");
-        shaped("ant_costume_crown", ac("ant_costume_crown"), 1, new String[] {"GEG", "GRG"}, "G", "gold_ingot", "E", "emerald", "R", "red_wool");
-        shaped("ant_costume_chef", ac("ant_costume_chef"), 1, new String[] {"WW", "WP"}, "W", "white_wool", "P", "paper");
-        shaped("ant_costume_flower", ac("ant_costume_flower"), 1, new String[] {"FFF", "FVF"}, "F", "#minecraft:small_flowers", "V", "vine");
-        shaped("ant_costume_backpack", ac("ant_costume_backpack"), 1, new String[] {"LWL", "LSL"}, "L", "leather", "W", "green_wool", "S", "string");
-        shaped("ant_costume_party", ac("ant_costume_party"), 1, new String[] {" Y ", "PSP"}, "Y", "yellow_dye", "P", "paper", "S", "string");
+        // The other equipment is dear: each takes a late-game treasure.
+        shaped("ant_wings", ac("ant_wings"), 1, new String[] {"MEM", "MVM", "M M"}, "M", "phantom_membrane", "E", "elytra", "V", ac("void_chitin"));
+        shaped("ant_laser", ac("ant_laser"), 1, new String[] {" A ", "RSR", "VEV"}, "A", "#c:gems/amethyst", "R", "#c:storage_blocks/redstone",
+                "S", "#c:nether_stars", "V", ac("void_chitin"), "E", "end_rod");
+        shaped("diamond_jaws", ac("diamond_jaws"), 1, new String[] {"B B", "DND", " C "}, "B", "#c:storage_blocks/diamond", "D", "#c:gems/diamond",
+                "N", "#c:ingots/netherite", "C", ac("infernal_chitin"));
+        shaped("ant_hat_pirate", ac("ant_hat_pirate"), 1, new String[] {" B ", "WGW"}, "B", "bone_meal", "W", "black_wool", "G", "gold_nugget");
+        shaped("ant_hat_explorer", ac("ant_hat_explorer"), 1, new String[] {" W ", "WLW"}, "W", "yellow_wool", "L", "leather");
+        shaped("ant_hat_miner", ac("ant_hat_miner"), 1, new String[] {" T ", "INI"}, "T", "torch", "I", "iron_nugget", "N", "yellow_dye");
+        shaped("ant_hat_crown", ac("ant_hat_crown"), 1, new String[] {"GEG", "GRG"}, "G", "gold_ingot", "E", "emerald", "R", "red_wool");
+        shaped("ant_hat_chef", ac("ant_hat_chef"), 1, new String[] {"WW", "WP"}, "W", "white_wool", "P", "paper");
+        shaped("ant_hat_flower", ac("ant_hat_flower"), 1, new String[] {"FFF", "FVF"}, "F", "#minecraft:small_flowers", "V", "vine");
+        shaped("ant_backpack", ac("ant_backpack"), 1, new String[] {"LWL", "LSL"}, "L", "leather", "W", "green_wool", "S", "string");
+        shaped("ant_hat_party", ac("ant_hat_party"), 1, new String[] {" Y ", "PSP"}, "Y", "yellow_dye", "P", "paper", "S", "string");
+        shaped("ant_hat_wizard", ac("ant_hat_wizard"), 1, new String[] {" D ", "WGW"}, "D", "glowstone_dust", "W", "blue_wool", "G", "gold_nugget");
+        shaped("ant_hat_cowboy", ac("ant_hat_cowboy"), 1, new String[] {" L ", "LIL"}, "L", "leather", "I", "iron_nugget");
+        shaped("ant_hat_top_hat", ac("ant_hat_top_hat"), 1, new String[] {" W ", "WRW"}, "W", "black_wool", "R", "red_dye");
+        shaped("ant_hat_viking", ac("ant_hat_viking"), 1, new String[] {"B B", "IGI"}, "B", "bone", "I", "iron_nugget", "G", "gold_nugget");
+        shaped("ant_hat_winter", ac("ant_hat_winter"), 1, new String[] {" S ", "RWR"}, "S", "snowball", "R", "red_wool", "W", "white_wool");
+        shaped("ant_hat_propeller", ac("ant_hat_propeller"), 1, new String[] {" S ", "RYB"}, "S", "stick", "R", "red_wool", "Y", "yellow_wool",
+                "B", "blue_wool");
+        shaped("ant_hat_straw", ac("ant_hat_straw"), 1, new String[] {" W ", "WBW"}, "W", "wheat", "B", "blue_dye");
+        shaped("ant_hat_detective", ac("ant_hat_detective"), 1, new String[] {" S ", "WLW"}, "S", "string", "W", "brown_wool", "L", "leather");
+        shaped("ant_hat_jester", ac("ant_hat_jester"), 1, new String[] {"G G", "PSW"}, "G", "gold_nugget", "P", "purple_wool", "S", "string",
+                "W", "green_wool");
+        shaped("ant_hat_halo", ac("ant_hat_halo"), 1, new String[] {" G ", "GDG", " G "}, "G", "gold_nugget", "D", "glowstone_dust");
 
         // A name tag in the crafting grid takes the owner off a tube.
         write(DATA.resolve("recipe/free_guard_ant.json"), obj("type", ac("free_guard_ant")));
+        // A colony block and a dye: the block with glass of that colour.
+        write(DATA.resolve("recipe/glass_dye.json"), obj("type", ac("glass_dye")));
+        // A colony block and a plank: the block with a frame of that wood.
+        write(DATA.resolve("recipe/frame_wood.json"), obj("type", ac("frame_wood")));
 
         write(DATA.resolve("tags/entity_type/no_companion_xp.json"), obj("values", arr()));
+        // Just Dire Things' Paradox Machine restores mobs from a snapshot: it would copy Guard Ants with their gear.
+        write(RES.resolve("data/justdirethings/tags/entity_type/paradox_deny.json"), obj("replace", false, "values",
+                arr(ac("wild_ant"), ac("guard_ant"))));
+        // Ender IO's Soul Vial, by hand or from a dispenser, would take a Guard Ant from its owner.
+        write(RES.resolve("data/enderio/tags/entity_type/soul_vial_deny_list.json"), obj("replace", false, "values",
+                arr(ac("wild_ant"), ac("guard_ant"))));
         write(DATA.resolve("tags/damage_type/companion_lasting_damage.json"), obj("values", arr("minecraft:wither", "minecraft:magic",
                 "minecraft:indirect_magic", "minecraft:on_fire", "minecraft:in_fire", "minecraft:freeze")));
         LANG.put("tag.entity_type." + NS + ".no_companion_xp", "No Companion Experience");
@@ -3003,7 +5153,7 @@ public class DataGen {
         advancement("companion_level_10", "companion", "chitin_ant_plates", "task", "Seasoned", "Have a Guard Ant reach level 10", companion("level_10"));
         advancement("companion_level_30", "companion_level_10", "void_chitin_ant_plates", "goal", "Old Soldier", "Have a Guard Ant reach level 30",
                 companion("level_30"));
-        secret("companion_sad", "companion", "minecraft:bundle", "All It Owns", "Show a Guard Ant a Bundle", companion("sad"));
+        secret("companion_sad", "companion", "minecraft:leather", "All It Owns", "Show a Guard Ant a piece of Leather", companion("sad"));
         secret("companion_jumping", "companion", "minecraft:rabbit_foot", "Eight Legs' Worth", "Give a Guard Ant a taste for leaping", companion("jumping"));
 
         String c = "companion." + NS + ".";
@@ -3024,6 +5174,7 @@ public class DataGen {
                 {m + "too_many", "You already have %s Guard Ants out"},
                 {m + "call.pheromone", "Calling a Guard Ant takes a Rally Pheromone"}, {m + "call.came", "%s comes to you"},
                 {m + "call.lost", "A Guard Ant you called could not be found"},
+                {m + "call.waiting", "%s comes once there is ground beside you"}, {m + "call.no_room", "No ground beside you for %s: the pheromone is back"},
                 {"gui." + NS + ".roster.title", "Your Guard Ants"},
                 {"gui." + NS + ".roster.empty", "None out. Use a Rally Pheromone on a wild ant."},
                 {"gui." + NS + ".roster.count", "%s of %s out"}, {"gui." + NS + ".roster.count.any", "%s out"},
@@ -3041,12 +5192,14 @@ public class DataGen {
                 {g + "command.guard", "It keeps this place clear of hostile mobs"},
                 {g + "pick_up", "Pick up"}, {g + "pick_up.hint", "Puts it in a tube, with all it has"},
                 {g + "cart", "Cart"}, {g + "cart.hint", "Shows what its cart holds"}, {g + "ant", "Ant"}, {g + "ant.hint", "Shows the ant itself"},
-                {g + "slot.armor", "Armor"}, {g + "slot.armor.hint", "Ant Plates"}, {g + "slot.costume", "Costume"},
-                {g + "slot.costume.hint", "A hat or a backpack, only for looks"}, {g + "slot.cart", "Cart"},
-                {g + "slot.cart.hint", "An Ant Cart makes it a Cart Ant"},
+                {g + "slot.armor", "Armor"}, {g + "slot.armor.hint", "Ant Plates"}, {g + "slot.hat", "Hat"},
+                {g + "slot.hat.hint", "A hat or a backpack, only for looks"}, {g + "slot.equipment", "Equipment"},
+                {g + "slot.equipment.hint", "An Ant Cart, Ant Wings, an Ant Laser or Diamond Jaws: one at a time"},
                 {t + "companion_armor", "+%s Armor"}, {t + "companion_armor.toughness", "+%s Armor Toughness"},
-                {t + "companion_gear", "Use on your Guard Ant"}, {t + "companion_costume", "Dress up your Guard Ant"},
-                {t + "ant_cart", "%s slots, pulled by your Guard Ant"},
+                {t + "companion_gear", "Use on your Guard Ant"}, {t + "companion_hat", "Dress up your Guard Ant"},
+                {t + "equipment.cart", "%s slots, pulled by your Guard Ant"}, {t + "equipment.wings", "It flies in a fight and beside you"},
+                {t + "equipment.laser", "A beam every %s seconds, from up to 16 blocks"}, {t + "equipment.jaws", "+%s%% bite damage"},
+                {t + "equipment.one", "Equipment: one piece at a time"},
                 {t + "guard_ant.trade", "Craft it with a name tag to free it for a new owner"},
                 {t + "guard_ant.free", "Belongs to whoever lets it out"},
                 {t + "guard_ant.level", "Level %s · Strength %s"}, {t + "guard_ant.health", "Health %s/%s"},
@@ -3126,11 +5279,11 @@ public class DataGen {
         shaped("hardened_chitin_axe", ac("hardened_chitin_axe"), 1, new String[] {"CC", "CS", " S"}, "C", h, "S", "stick");
         shaped("hardened_chitin_shovel", ac("hardened_chitin_shovel"), 1, new String[] {"C", "S", "S"}, "C", h, "S", "stick");
         shaped("hardened_chitin_hoe", ac("hardened_chitin_hoe"), 1, new String[] {"CC", " S", " S"}, "C", h, "S", "stick");
-        // The Reinforcements: two at a time, from the chitin and the dimension's rarer finds.
+        // The Reinforcements, from the chitin and the dimension's rarer finds: Infernal two at a time, Void one on a netherite upgrade template.
         shaped("infernal_reinforcement", ac("infernal_reinforcement"), 2, new String[] {"IBI", "MTM", "IBI"},
                 "I", ac("infernal_chitin"), "B", "blaze_rod", "M", "magma_cream", "T", "ghast_tear");
-        shaped("void_reinforcement", ac("void_reinforcement"), 2, new String[] {"VSV", "PEP", "VSV"},
-                "V", ac("void_chitin"), "S", "shulker_shell", "P", "popped_chorus_fruit", "E", "ender_eye");
+        shaped("void_reinforcement", ac("void_reinforcement"), 1, new String[] {"VSV", "PTP", "VSV"},
+                "V", ac("void_chitin"), "S", "shulker_shell", "P", "popped_chorus_fruit", "T", "netherite_upgrade_smithing_template");
         for (String reinforcement : new String[] {"infernal_reinforcement", "void_reinforcement"}) {
             write(models.resolve(reinforcement + ".json"), obj("parent", "minecraft:item/generated", "textures", obj("layer0", ac("item/" + reinforcement))));
             write(items.resolve(reinforcement + ".json"), obj("model", obj("type", "minecraft:model", "model", ac("item/" + reinforcement))));
@@ -3143,7 +5296,8 @@ public class DataGen {
                 "Smithing template: turns Infernal Chitin gear into Void with a netherite ingot.");
         LANG.put("tooltip." + NS + ".chitin_set.fire", " Fire Resistance");
         LANG.put("message." + NS + ".queen_grew", "Your %s Queen grew with her colony (Queen stage %s): %s +1");
-        LANG.put("gui." + NS + ".queen_grown", "Grown with her colony: stage %s");
+        LANG.put("gui." + NS + ".stage.earning", "At its limit: earns stage %s in about %s");
+        LANG.put("gui." + NS + ".stage.earned", "Stage %s earned over time: kept while the colony keeps its size");
         LANG.put("tooltip." + NS + ".queen_grown", "Grown with her colony to stage %s");
         LANG.put("tooltip." + NS + ".queen_grows", "Grows with her colony: %s minutes at a bigger stage (longer for each next one), then two traits +1 (up to level %s)");
         LANG.put("tooltip." + NS + ".queen_growing", "Growing into stage %s: %s min to go");
@@ -3257,12 +5411,21 @@ public class DataGen {
         // Its chests.
         write(DATA.resolve("loot_table/chests/giant_anthill.json"), obj("type", "minecraft:chest", "pools", arr(
                 obj("entries", arr(
-                        lootItem(c, 20, 2, 6), lootItem("minecraft:bone_meal", 15, 3, 8), lootItem(ac("ant_food"), 15, 2, 6),
+                        lootItem(c, 20, 2, 6), lootItem("minecraft:bone_meal", 10, 3, 8), lootItem(ac("ant_food"), 15, 2, 6),
                         lootItem("minecraft:gold_nugget", 10, 3, 9), lootItem("minecraft:iron_nugget", 10, 4, 10), lootItem(ac("test_tube"), 8, 1, 3),
-                        lootItem(ac("royal_jelly"), 5, 1, 2), lootItem(ac("rally_pheromone"), 4, 1, 1), lootItem("minecraft:raw_gold", 3, 1, 2),
-                        lootItem(ac("ant_resin"), 8, 1, 4), lootItem(ac("anthill_soil"), 6, 4, 12),
-                        lootItem(ac("diamond_fragment"), 3, 1, 4), lootItem("minecraft:emerald", 2, 1, 2), lootItem(ac("evolution_catalyst"), 1, 1, 1)),
-                        "rolls", obj("type", "minecraft:uniform", "max", 6, "min", 3)),
+                        lootItem(ac("royal_jelly"), 7, 1, 2), lootItem(ac("rally_pheromone"), 4, 1, 1), lootItem("minecraft:raw_gold", 4, 1, 3),
+                        lootItem(ac("ant_resin"), 10, 1, 4), lootItem(ac("anthill_soil"), 6, 4, 12),
+                        lootItem(ac("diamond_fragment"), 4, 1, 4), lootItem("minecraft:emerald", 3, 1, 2), lootItem(ac("evolution_catalyst"), 2, 1, 1)),
+                        "rolls", obj("type", "minecraft:uniform", "max", 7, "min", 4)),
+                // What the ants carried home.
+                obj("entries", arr(
+                        lootItem("minecraft:bone", 12, 2, 6), lootItem("minecraft:wheat_seeds", 10, 3, 8), lootItem("minecraft:string", 8, 2, 5),
+                        lootItem("minecraft:feather", 8, 2, 5), lootItem("minecraft:brown_mushroom", 7, 1, 4), lootItem("minecraft:sweet_berries", 7, 2, 6),
+                        lootItem("minecraft:apple", 6, 1, 3), lootItem("minecraft:leather", 6, 1, 3), lootItem("minecraft:red_mushroom", 5, 1, 3),
+                        lootItem("minecraft:rabbit_hide", 5, 1, 3), lootItem("minecraft:spider_eye", 5, 1, 3), lootItem("minecraft:honeycomb", 5, 1, 3),
+                        lootItem("minecraft:moss_block", 5, 2, 5), lootItem("minecraft:egg", 4, 1, 3), lootItem("minecraft:cocoa_beans", 4, 2, 5),
+                        lootItem("minecraft:slime_ball", 2, 1, 2)),
+                        "rolls", obj("type", "minecraft:uniform", "max", 4, "min", 2)),
                 obj("entries", arr(obj("type", "minecraft:empty", "weight", 3), lootItem(ac("chitin_helmet"), 1, 1, 1),
                         lootItem(ac("chitin_chestplate"), 1, 1, 1), lootItem(ac("chitin_leggings"), 1, 1, 1), lootItem(ac("chitin_boots"), 1, 1, 1),
                         lootItem(ac("chitin_pickaxe"), 1, 1, 1)), "rolls", 1)),
@@ -3283,8 +5446,13 @@ public class DataGen {
                         lootItem(ac("nether_ant_food"), 15, 2, 6), lootItem("minecraft:quartz", 15, 4, 12), lootItem("minecraft:gold_ingot", 12, 2, 6),
                         lootItem("minecraft:blaze_rod", 10, 1, 4), lootItem("minecraft:magma_cream", 10, 1, 4), lootItem(ac("hardened_chitin"), 10, 2, 5),
                         lootItem(ac("infernal_chitin"), 6, 1, 3), lootItem(ac("royal_jelly"), 6, 1, 3), lootItem("minecraft:ghast_tear", 4, 1, 2),
-                        lootItem(ac("evolution_catalyst"), 3, 1, 2), lootItem("minecraft:ancient_debris", 1, 1, 1)),
-                        "rolls", obj("type", "minecraft:uniform", "max", 6, "min", 3)),
+                        lootItem(ac("evolution_catalyst"), 3, 1, 2), lootItem("minecraft:ancient_debris", 2, 1, 1)),
+                        "rolls", obj("type", "minecraft:uniform", "max", 7, "min", 4)),
+                obj("entries", arr(
+                        lootItem("minecraft:nether_wart", 12, 2, 6), lootItem("minecraft:bone", 10, 2, 6), lootItem("minecraft:crimson_fungus", 8, 1, 4),
+                        lootItem("minecraft:warped_fungus", 8, 1, 4), lootItem("minecraft:leather", 6, 1, 3), lootItem("minecraft:porkchop", 5, 1, 3),
+                        lootItem("minecraft:shroomlight", 5, 1, 3), lootItem("minecraft:weeping_vines", 4, 2, 5), lootItem("minecraft:twisting_vines", 4, 2, 5)),
+                        "rolls", obj("type", "minecraft:uniform", "max", 3, "min", 2)),
                 obj("entries", arr(obj("type", "minecraft:empty", "weight", 4), lootItem(ac("chitin_shield"), 1, 1, 1),
                         lootItem("minecraft:netherite_scrap", 1, 1, 1)), "rolls", 1)),
                 "random_sequence", ac("chests/nether_anthill")));
@@ -3341,7 +5509,8 @@ public class DataGen {
             "terrariumFoodCapacity", "Formicarium food capacity",
             "visualDistance", "Ant draw distance",
             "rareFindMultiplier", "Rare find multiplier",
-            "bonusExponent", "Bonus exponent");
+            "bonusExponent", "Bonus exponent",
+            "terrariumCapacityPerUpgrade", "Formicarium capacity per upgrade");
 
     /** The info pages (the Formicarium's Species page, the book's species pages) and the book's how-to-play pages. */
     /** Names and texts of genetic research: the scanner, the laboratory's pages and the book's sections. */
@@ -3548,27 +5717,63 @@ public class DataGen {
                 {"climate.variants", "Any of its %s variants works"},
                 {"finds", "Its workers find:"}, {"farms", "Its farmers grow food (x%s) and harvest:"}, {"hunts", "Hunts at a Hunting Ground: %s"},
                 {"evolution", "Evolution:"}, {"evolves_into", "Into %s"}, {"evolves_from", "From %s"},
-                {"evolution.feed", "Feed the Formicarium %s"}, {"evolution.needs", "From stage %s and %s adults; %s%% a try, sure after %s tries"},
+                {"evolution.feed", "Feed the Formicarium %s"}, {"evolution.needs", "From stage %s and %s adults; %s%% a try, sure on try %s"},
                 {"chance", "%s%% of finds"}, {"from_stage", "From colony stage %s"}, {"signature", "Signature find (rare)"}};
         for (String[] entry : info) {
             LANG.put("info." + NS + "." + entry[0], entry[1]);
         }
+        String[][] interfaceText = {
+                {"book." + NS + ".search", "Search"}, {"book." + NS + ".search.none", "Nothing found"},
+                {"book." + NS + ".where", "Where to find"}, {"book." + NS + ".nest_block", "Nest: %s"},
+                {"book." + NS + ".nest_block.hint", "Use Tweezers on it to catch its ants: the first catch is a Queen."},
+                {"book." + NS + ".nest_dweller", "Moves into any wild ant nest in these biomes"},
+                {"book." + NS + ".special_food", "Special food: its eggs need it"},
+                {"book." + NS + ".tree.other", "Not reached from a wild species:"},
+                {"book." + NS + ".tree.again", "Its branches are shown where it first appears"},
+                {"gui." + NS + ".special_food.stored", "Stored: %s of %s"},
+                {"gui." + NS + ".special_food.hint", "Without it, eggs come at a tenth of the speed"},
+                {"gui." + NS + ".special_food.items", "Given by:"},
+                {"gui." + NS + ".special_food.none", "No item in this game gives it"},
+                {"gui." + NS + ".stage.top", "The highest stage"}, {"gui." + NS + ".stage.next", "For stage %s:"},
+                {"gui." + NS + ".stage.next.adults", "Adults: %s of %s"},
+                {"gui." + NS + ".stage.next.species", "A mineral or better species: yes"},
+                {"gui." + NS + ".stage.next.queen", "Queen's traits: average %s, needs %s, or earn it over time"},
+                {"gui." + NS + ".network.fit", "Fit"},
+                {"gui." + NS + ".network.fit.hint", "Shows the whole network. Mouse wheel: zoom in and out. Drag: move the picture."}};
+        LANG.put("message." + NS + ".storage_too_full", "This Storage holds %s items. Take them out first.");
+        for (String[] entry : interfaceText) {
+            LANG.put(entry[0], entry[1]);
+        }
         String[][] guide = {
+                {"tree", "Species Tree", String.join("\n",
+                        "Every species of the wild, A to Z, with what it can become under it. The small icon before a name says how: the material to feed the Formicarium, the Genetic Laboratory for a researched mutation, or the Queen Chamber for a hybrid crossed with another species.",
+                        "A species you have not met yet shows as ???. Hover over a name to see how it is made.")},
+                {"liquid", "Liquid Ants", String.join("\n",
+                        "Liquid Ants carry a crop full of fluid, like honeypot ants. Their only job is at a Liquid Chamber, where they give droplets of their fluid. Of the other species only Cow Ants work there, giving milk.",
+                        "Honeypot Ants, a hybrid of Blossom and Farmer Ants, become Water Ants when a Water Bucket is put in their Formicarium's feed slot (a click with the bucket opens the screen), and Lava Ants with a Lava Bucket in the Nether.",
+                        "The Droplet Centrifuge spins droplets into fluid. It runs on FE: put a Generator next to it, or any mod's cable. Take the fluid out with a bucket, a tank or pipes.",
+                        "Liquid Ants eat more than other ants and bring in almost no food: keep their colony fed.")},
+                {"home_nests", "Home Nests", String.join("\n",
+                        "Break a wild Ant Nest with a Silk Touch tool and place it anywhere: it becomes a home nest. A few worker ants of its species move in and never attack you.",
+                        "In daylight and dry weather (in the Nether and the End, always) they go out to the crops and plants nearby: they help growing plants along, harvest ripe crops, replant them and carry the harvest home.",
+                        "The harvest goes into the nest's store of nine stacks; hoppers and pipes take it out on any side. An ant that dies is replaced after a while. Breaking the nest drops the store, and its ants go wild.")},
                 {"start", "Getting Started", String.join("\n",
                         "Craft Tweezers and some Test Tubes. Find wild ants or an Ant Nest and use the Tweezers on them: the ants go into an empty Test Tube in your inventory. Your first catch from a nest is always a Queen. After that Queens are rare; nests give one now and then.",
-                        "Place a Formicarium, put the Queen Test Tube in, then some Ant Food. The Queen starts laying eggs at once: a Formicarium works on its own.",
-                        "The Formicarium's screen shows the colony: its ants, genes, jobs and numbers, and on the Info page what its ants are like.",
+                        "Place a Formicarium, put the Queen Test Tube in, then Ant Food. A Queen alone lays her first eggs once the food bar is full (10 Ant Food): a Formicarium works on its own.",
+                        "The Formicarium's screen shows the colony: its ants, genes, jobs and numbers (Visual view for a quick look, Detailed for every number), and on the Info page what its ants are like.",
                         "To move a colony, take it out in Test Tubes: an empty tube in the Queen slot takes the Queen out, empty tubes in the feed slot fill with ants (up to 1,000 each), and the Colony page's Take out buttons do the same from your inventory. Then break the Formicarium and put the tubes into a new one. Ants left inside a broken Formicarium are lost.")},
                 {"chambers", "The Colony Build", String.join("\n",
                         "Chambers are additions. Put one against the Formicarium, or against a chamber already in the colony, on any side (above and below too): it joins, and the glass between them goes: the whole build becomes one glass case. A colony takes up to 32.",
                         "Build upward and the colony becomes an upright nest: once more of its blocks are stacked (one right over another) than stand flat on the ground, every block shows its own chamber, carved into the earth between a glass at the front and one at the back, and tunnels join it to the blocks beside, above and below. With as many stacked as flat it stays as it was; with more flat ones it is glass cases again. A tower or a wall of them is one nest, and the ants walk through all of it.",
-                        "Nest Chamber: eggs at full speed, faster larvae, room for 3,000 adults and 1,500 larvae. Without one the Queen lays at half speed and only 60 adults fit.",
+                        "Nest Chamber: eggs at full speed, faster larvae, room for 3,000 adults and 1,500 larvae. Without one the Queen lays at half speed and only 60 adults fit. A colony that cannot grow any bigger still earns its next stage over time.",
                         "Foraging Site: workers find the species' resources. It sends its finds to the Storage, and holds 9 stacks while the Storage is full.",
                         "Harvesting Site: Farmer Ants grow food and harvest there.",
-                        "Hunting Ground: hunter species (Army Ants and the ants that evolve into hunters) kill mobs there: the mobs' loot, and food from what they catch.",
+                        "Hunting Ground: hunter species (Army Ants and the ants that evolve into hunters, and with other mods the hunters of their mobs) kill mobs there: the mobs' loot, and food from what they catch.",
                         "Storage: more room for finds, and food room.",
                         "Queen Chamber: raises new Queens.",
-                        "A chamber exactly as near to two Formicariums joins neither.")},
+                        "Tunnel Gallery, Fungus Garden, Seed Larder and Crystal Grotto are decoration: they join a colony like a chamber and show ants walking, and do nothing else.",
+                        "A chamber stays in the colony it joined; another Formicarium never takes it. A free chamber touching two colonies joins the nearer one, and one exactly as near to both joins neither. To move a chamber to another colony, break it and place it again.",
+                        "Use a dye on a colony block to colour its glass (a Water Bucket washes it clear) and any vanilla planks to change its frame (oak planks set it back). The earth inside follows the colony's species.")},
                 {"climate", "Climate", String.join("\n",
                         "Every species likes a climate: temperate, cold, hot, underground or nether. In the wrong one the colony loses health, less with good Environmental Resistance.",
                         "A block under the Formicarium fixes it: snow or ice make it cold, sand or sandstone hot, grass or dirt temperate, stone or deepslate underground, netherrack or magma nether. The Formicarium's Info page shows the blocks for your colony.")},
@@ -3581,7 +5786,7 @@ public class DataGen {
                         "Each site takes up to 256 ants, more with Population Upgrades. Its screen sets how many it wants; Auto takes all it can.",
                         "The more ants on a job, the more they find, a little less for each extra ant. Only Farmer species farm, and only hunter species hunt: the Info page says which.")},
                 {"evolution", "Evolution", String.join("\n",
-                        "Some species adapt by themselves: feed the Formicarium the right material once the colony is big enough (the Info page lists it). A try may fail, but one always works after enough tries. An Evolution Catalyst helps.",
+                        "Some species adapt by themselves: feed the Formicarium the right material once the colony is big enough (the Info page lists it). A try may fail, but one always works after enough tries. An Evolution Catalyst helps. Blossom Ants fed any dye become Dye Ants, which bring the dyes: put the dye into the Formicarium's feed slot (a click with a dye colours the glass instead).",
                         "Mineral and endgame species are not fed into being: they are species mutations, researched and then made in the Genetic Laboratory (see Genetic Research).",
                         "A Queen Chamber raises daughter Queens from the colony's Queen; with a Genetic Sample of another species it can raise a hybrid.")},
                 {"genetics", "Genetics", String.join("\n",
@@ -3599,10 +5804,11 @@ public class DataGen {
                 {"companions", "Guard Ants", String.join("\n",
                         "A Rally Pheromone used on a wild ant makes it your Guard Ant; used on a Formicarium, the colony gives up ants for one of its species, as strong as its Queen's Hunting Strength. It keeps its species and looks, and grows.",
                         "Right-click it for its screen: a name, its level, what it wears and its orders. Sneak and right-click gives the next order: follow, stay, guard. It learns from every kill it lands itself, mends when it rests, and ant food heals it at once.",
-                        "Ant Plates are its armor, a costume is only for looks, and an Ant Cart makes it carry nine stacks. An empty Test Tube picks it up with all it has. A tube opens only for its owner: craft it with a name tag to pass the ant on.",
+                        "Ant Plates are its armor, a hat is only for looks. One piece of equipment goes in its equipment slot: an Ant Cart to carry nine stacks, Ant Wings, an Ant Laser or Diamond Jaws. An empty Test Tube picks it up with all it has. A tube opens only for its owner: craft it with a name tag to pass the ant on.",
+                        "It fights what hurts you and what you hit, but a creeper or a ghast only once you hit it. Explosions hurt it less. On Stay it minds only what comes for it or for you.",
                         "Use the pheromone in the air to see your Guard Ants and where they are, and to call one to you for a pheromone. It can die, and then leaves what it had.")},
                 {"automation", "Automation", String.join("\n",
-                        "Hoppers and pipes can feed the Formicarium and Queen Chambers, and empty Storage and Foraging Sites. A Storage with an Automation Upgrade pushes its finds into the container under it.",
+                        "Hoppers and pipes can feed the Formicarium and Queen Chambers, and empty Storage and Foraging Sites. A Storage with an Automation Upgrade pushes its finds into the containers around it, the one below first; a redstone signal pauses it. A Storage holding more than 128 items can't be broken: take them out first.",
                         "Comparators read a Formicarium's food, a site's workforce, or how full a store is. A redstone signal pauses a site: its ants go elsewhere.")}};
         for (String[] page : guide) {
             LANG.put("guide." + NS + "." + page[0] + ".title", page[1]);
@@ -3681,7 +5887,7 @@ public class DataGen {
         String[] numerals = {"I", "II", "III", "IV"};
         String[][] upgradeNames = {{"speed", "Speed"}, {"food_efficiency", "Food Efficiency"}, {"simulation", "Simulation"}, {"storage", "Storage"},
                 {"breeding", "Breeding"}, {"genetic", "Genetic"}, {"hunting", "Hunting"}, {"automation", "Automation"}, {"population", "Population"},
-                {"evolution", "Evolution"}};
+                {"evolution", "Evolution"}, {"range", "Range"}};
         for (String[] u : upgradeNames) {
             for (int t = 1; t <= 4; t++) {
                 l.put("item." + NS + "." + u[0] + "_upgrade_" + t, "Colony " + u[1] + " Upgrade " + numerals[t - 1]);
@@ -3741,6 +5947,10 @@ public class DataGen {
         }
         l.put("tooltip." + NS + ".tweezers.terrarium", "On a Formicarium: take workers (sneak: eggs) to start another colony.");
         l.put("tooltip." + NS + ".colony_scanner", "Right-click a Formicarium or colony structure for a report.");
+        l.put("tooltip." + NS + ".glass_dye", "%s glass");
+        for (String wood : FRAME_WOODS) {
+            l.put("tooltip." + NS + ".frame_wood." + wood, title(wood) + " frame");
+        }
 
         l.put("tooltip." + NS + ".ant_test_tube.count", "%s %s");
         l.put("tooltip." + NS + ".ant_test_tube.use", "Put into a Formicarium of the same species (or an empty one).");
@@ -3761,7 +5971,8 @@ public class DataGen {
         // A heading per place, then short values under it, like vanilla's "When in Main Hand:" lines.
         String[][] places = {{"sites", "In job sites:"}, {"nest", "In Nest Chambers:"}, {"queen", "In Queen Chambers:"},
                 {"lab", "In the Genetic Lab:"}, {"centrifuge", "In the Droplet Centrifuge:"}, {"terrarium", "In the Formicarium:"}, {"terrarium_or_site", "In the Formicarium or a job site:"},
-                {"terrarium_and_nest", "In the Formicarium & Nest Chambers:"}, {"storage", "In Storage:"}, {"hunting", "In Hunting Grounds:"}};
+                {"terrarium_and_nest", "In the Formicarium & Nest Chambers:"}, {"storage", "In Storage:"}, {"hunting", "In Hunting Grounds:"},
+                {"connector", "In the Colony Connector:"}};
         for (String[] place : places) {
             l.put("tooltip." + NS + ".upgrade_place." + place[0], place[1]);
         }
@@ -3779,22 +5990,28 @@ public class DataGen {
                 {"storage.food", "+%s food room"},
                 {"breeding.eggs", "+%s%% egg laying"},
                 {"breeding.queen", "+%s%% Queen rearing"},
+                {"breeding.growth", "+%s%% Queen growth"},
+                {"breeding.stages", "+%s%% stage earning"},
                 {"genetic.lab", "-%s%% material cost"},
                 {"genetic.queen", "+%s%% mutation chance"},
                 {"hunting", "+%s%% hunting strength"},
-                {"automation", "Pushes %s items/s down"},
+                {"automation", "Pushes %s items/s out"},
                 {"population.terrarium", "+%s adults housed"},
                 {"population.nest", "+%s%% room"},
                 {"population.sites", "+%s ants each"},
-                {"evolution", "+%s%% evolution chance"}};
+                {"evolution", "+%s%% evolution chance"},
+                {"evolution.lab", "-%s%% mutation FE and time"},
+                {"range", "+%s%% range"},
+                {"range.any", "Any distance"}};
         for (String[] effect : effects) {
             l.put("tooltip." + NS + ".upgrade_effect." + effect[0], effect[1]);
         }
         String[][] upgradeTips = {{"speed", "Faster work in chambers, the lab and the Centrifuge, faster larvae."}, {"food_efficiency", "Less food eaten."},
                 {"simulation", "Formicarium: more offline catch-up (numbers only, no entities)."}, {"storage", "Storage: more slots and more food room."},
-                {"breeding", "Faster egg laying and Queen rearing."}, {"genetic", "Cheaper lab work; more mutations in Queen Chambers."},
-                {"hunting", "Hunting Ground: stronger hunters, more catches, fewer losses."}, {"automation", "Storage: pushes its finds into the container below."},
-                {"population", "More ants housed, or more working in one chamber."}, {"evolution", "Formicarium: better evolution chances."}};
+                {"breeding", "Faster egg laying and Queen rearing; in the Formicarium, faster Queen growth and earned stages."}, {"genetic", "Cheaper lab work; more mutations in Queen Chambers."},
+                {"hunting", "Hunting Ground: stronger hunters, more catches, fewer losses."}, {"automation", "Storage: pushes its finds into the containers around it, the one below first. Redstone pauses it."},
+                {"population", "More ants housed, or more working in one chamber."}, {"evolution", "Formicarium: better evolution chances."},
+                {"range", "Colony Connector: links reach further; tier IV reaches any distance in the dimension."}};
         for (String[] u : upgradeTips) {
             l.put("tooltip." + NS + ".upgrade." + u[0], u[1]);
         }
@@ -3842,7 +6059,7 @@ public class DataGen {
                 {"missing_connection", "Not part of a colony: put it against a Formicarium or its chambers"},
                 {"storage_full", "Storage full"},
                 {"incompatible_species", "Incompatible species"}, {"insufficient_materials", "Insufficient materials (or colony not ready)"},
-                {"two_colonies", "As near to two Formicariums: it joins neither"}, {"unknown_species", "Unknown species (missing data)"},
+                {"unknown_species", "Unknown species (missing data)"},
                 {"no_storage", "No Storage or Foraging Site: the harvest has nowhere to go"}, {"no_special_food", "Eggs lack their special food"},
                 {"climate", "Wrong climate for this species"},
                 {"low_health", "Colony health is low"}, {"no_nest_chamber", "No Nest Chamber: slow eggs, little room"},
@@ -3863,16 +6080,14 @@ public class DataGen {
                 {"slot.output", "Output"}, {"slot.output.hint", "Empty Test Tubes and leftovers come out here"},
                 {"slot.upgrade", "Upgrade slot"}, {"slot.upgrade.species", "Its species: more or better finds"},
                 {"slot.upgrade.more", "Higher tiers do more; they add up."},
-                {"transforming", "Transforming from %s: %s%%"}, {"genetics_of", "%s, generation %s"}, {"no_mutations", "No mutations"},
+                {"genetics_of", "%s, generation %s"}, {"no_mutations", "No mutations"},
                 {"mutations", "Mutations:"}, {"jobs_header", "Working sites - %s ants home"}, {"job_workers", "%s / %s ants"},
                 {"no_jobs", "No Foraging Site, Harvesting Site or Hunting Ground"},
                 {"auto", "Auto"}, {"auto.hint", "Auto: as many ants as the chamber holds"}, {"per_minute", "/min"}, {"less_10", "-10"}, {"less_1", "-1"},
                 {"more_1", "+1"}, {"more_10", "+10"}, {"farm.hint", "Needs Farmer Ants (or a species that farms)"},
-                {"stat.eggs", "Eggs laid"}, {"stat.raised", "Adults raised"}, {"stat.food_in", "Food in"}, {"stat.food_from_storage", " of it from Storage"}, {"stat.food_out", "Food eaten"},
-                {"stat.finds", "Finds"}, {"stat.hunts", "Hunts"}, {"stat.deaths", "Deaths"},
-                {"stat.larvae_room", "Larvae room"}, {"stat.structures", "Chambers"}, {"stat.found_total", "Found in total"},
-                {"evolution_attempts", "Evolution attempts: %s, catalysts: %s"}, {"upgrades", "Upgrades"}, {"linked", "Part of a colony"}, {"not_linked", "Not joined to a Formicarium"},
-                {"contested", "As near to two Formicariums: joins neither"},
+                {"stat.larvae_room", "Larvae room: %s"},
+                {"evolution_attempts", "Evolution attempts: %s, catalysts: %s"}, {"linked", "Part of a colony"}, {"not_linked", "Not joined to a Formicarium"},
+                {"contested", "Joins no colony: two Formicariums are equally close"},
                 {"site.workers", "Workers %s/%s (want %s)"}, {"site.hunters", "Hunters %s/%s (want %s)"},
                 {"site.farmers", "Farmers %s/%s (want %s)"}, {"site.rate", "%s finds per minute"},
                 {"site.hunt_rate", "%s hunts per minute"}, {"site.food_rate", "%s food per minute"}, {"site.store", "Finds wait here while the Storage is full"},
@@ -3891,8 +6106,8 @@ public class DataGen {
                 {"queen_chamber.cross.no_pair", "No cross: %s and %s make no hybrid. Their traits still mix."},
                 {"queen_chamber.cross.same", "Same species, so no hybrid. The new Queen mixes the two Queens' traits."},
                 {"slot.qc_output", "New Queen"}, {"slot.qc_output.hint", "The finished Queen Test Tube comes out here"},
-                {"queen_chamber.needs", "Rearing needs:"}, {"lab.queen", "Queen"}, {"lab.materials", "Materials"}, {"lab.fuel", "Fuel"},
-                {"lab.range", "Within 2 blocks of the controller, 1 up or down."}, {"lab.insert_queen", "Insert a Queen Test Tube"},
+                {"queen_chamber.needs", "Rearing needs:"}, {"lab.materials", "Materials"}, 
+                {"lab.insert_queen", "Insert a Queen Test Tube"},
                 {"lab.upgrade", "Upgrade"}, {"lab.reroll", "Reroll"}, {"lab.mutate", "Mutate"}, {"lab.sample", "Copy"}, {"lab.purge", "Purge"},
                 {"lab.reroll.hint", "Reroll Serum in the catalyst slot: rerolls the trait, never lower and never above level 6"},
                 {"lab.mutate.hint", "A catalyst in the catalyst slot gives its mutation"},
@@ -3903,13 +6118,13 @@ public class DataGen {
                 {"station.efficiency", "Efficient"}, {"station.extraction.hint", "More finds"}, {"station.processing.hint", "Finds come processed"},
                 {"station.efficiency.hint", "Less food, more signature finds"},
                 {"station.hint", "Base or upgrade + 4/8/16 signature items"},
-                {"lab.title", "Genetic Laboratory"}, {"lab.online", "ONLINE"}, {"lab.offline", "NO POWER"}, {"lab.no_queen", "No specimen"},
+                {"lab.offline", "NO POWER"}, {"lab.no_queen", "No specimen"},
                 {"lab.insert", "Add a Queen"}, {"lab.energy_label", "Energy"}, {"lab.level_short", "Lv %s"}, {"lab.cancel_button", "Cancel"},
                 {"lab.max_button", "Perfected"},
                 {"lab.catalyst_gives", "This catalyst gives: %s"}, {"lab.working.upgrade", "Raising %s... %s%%"}, {"lab.working.reroll", "Rerolling %s... %s%%"},
                 {"lab.working.mutate", "Inducing a mutation... %2$s%%"}, {"lab.working.purge", "Purging a harmful mutation... %2$s%%"},
                 {"lab.working.sample", "Copying her genes... %2$s%%"},
-                {"lab.hint", "Select a trait, put its materials below, then Upgrade"}, {"lab.trait_hint", "%s: %s"}, {"lab.time", "Takes %s s"}, {"lab.have", "Have %s, need %s"},
+                {"lab.trait_hint", "%s: %s"}, {"lab.time", "Takes %s s"}, {"lab.have", "Have %s, need %s"},
                 {"lab.materials_hint", "Materials go in the slots under the costs"},
                 {"lab.power_hint", "Runs on FE: put a Generator, or any mod's cable, next to it"},
                 {"lab.mutation_cap", "This Queen already carries %s beneficial mutations, the most one can (flaws don't count)"},
@@ -3942,8 +6157,7 @@ public class DataGen {
                 {"scanner." + NS + ".site", "%s / %s ants, %s per minute"}, {"tooltip." + NS + ".queen.lineage", "Lineage: %s"},
                 {"book." + NS + ".kind", "%s, tier %s, %s"}, {"book." + NS + ".wild", "Wild in: %s"},
                 {"book." + NS + ".not_wild", "Not found in the wild"}, {"book." + NS + ".diet", "Eats plain food"},
-                {"book." + NS + ".diet_special", "Eggs need %s food"}, {"book." + NS + ".finds", "Finds:"}, {"book." + NS + ".farms", "Grows:"},
-                {"book." + NS + ".evolution", "%s -> %s (%s%%)"}};
+                {"book." + NS + ".diet_special", "Eggs need %s food"}};
         for (String[] m : messages) {
             l.put(m[0], m[1]);
         }
@@ -3955,14 +6169,14 @@ public class DataGen {
                 {"effect.food", "Food use %s"}, {"effect.eggs", "Eggs %s"}, {"effect.growth", "Growth %s"}, {"effect.soldiers", "Hunting %s"},
                 {"effect.farming", "Farming %s"}, {"effect.special", "Signature finds %s"}, {"effect.cold_resistant", "Cold resistant"},
                 {"effect.heat_resistant", "Heat resistant"}, {"chance", "Chance: %s%% per attempt"},
-                {"guaranteed", "Guaranteed after %s attempts"}, {"needs_stage", "Colony stage %s, %s adults"}, {"time", "%s s"},
+                {"guaranteed", "Guaranteed on attempt %s"}, {"needs_stage", "Colony stage %s, %s adults"}, {"time", "%s s"},
                 {"weight", "Weight %s"}, {"stage", "From stage %s"}, {"special", "Signature find"}, {"climate", "Climate: %s"},
                 {"diet", "Eggs need %s food (%s each)"}, {"rate", "%s finds/min per worker"},
                 {"food_rate", "%s food/min per farmer"}, {"strength", "Hunting strength x%s"},
                 {"loot", "Drops from this mob's own loot table"},
                 {"trophy", "From stage %3$s also %1$s, from %2$s%% of catches"}, {"hybrid_chance", "Chance: %s%% with both parents at trait level %s"},
                 {"hybrid_quality", "Higher traits raise the chance, lower ones cut it"},
-                {"catalyst", "Catalyst in the Mutation Chamber"}, {"random", "Random only (weight %s)"}, {"negative", "Harmful"},
+                {"catalyst", "Catalyst: Genetic Laboratory, Editing page"}, {"random", "Random only (weight %s)"}, {"negative", "Harmful"},
                 {"level_step", "Level %s -> %s"}, {"energy", "%s FE"}, {"eggs_info", "%s eggs/min, hatch in %s min"},
                 {"larvae_info", "Grows in %s min (species x%s)"}, {"needs", "Needs:"}, {"structures", "Structures:"},
                 {"material_count", "%s signature items"}, {"tier", "Tier %s"}};
@@ -4054,20 +6268,25 @@ public class DataGen {
         write(DATA.resolve("tags/worldgen/biome/has_structure/end_anthill.json"), obj("values", arr("minecraft:end_highlands", "minecraft:end_midlands")));
         write(DATA.resolve("loot_table/chests/end_anthill.json"), obj("type", "minecraft:chest", "pools", arr(
                 obj("entries", arr(
-                        lootItem(ac("chitin_plate"), 18, 2, 6), lootItem("minecraft:chorus_fruit", 16, 3, 9), lootItem("minecraft:end_stone", 12, 4, 12),
-                        lootItem("minecraft:ender_pearl", 10, 1, 3), lootItem(ac("crystal_ant_food"), 10, 2, 5), lootItem("minecraft:popped_chorus_fruit", 8, 2, 6),
-                        lootItem(ac("infernal_chitin"), 6, 1, 3), lootItem(ac("void_chitin"), 4, 1, 2), lootItem(ac("royal_jelly"), 6, 1, 3),
-                        lootItem("minecraft:shulker_shell", 2, 1, 1), lootItem(ac("evolution_catalyst"), 3, 1, 2)),
-                        "rolls", obj("type", "minecraft:uniform", "max", 6, "min", 3))),
+                        lootItem(ac("chitin_plate"), 18, 2, 6), lootItem("minecraft:end_stone", 8, 4, 12),
+                        lootItem("minecraft:ender_pearl", 10, 1, 3), lootItem(ac("crystal_ant_food"), 10, 2, 5),
+                        lootItem(ac("infernal_chitin"), 6, 1, 3), lootItem(ac("void_chitin"), 5, 1, 2), lootItem(ac("royal_jelly"), 6, 1, 3),
+                        lootItem("minecraft:shulker_shell", 3, 1, 1), lootItem(ac("evolution_catalyst"), 3, 1, 2)),
+                        "rolls", obj("type", "minecraft:uniform", "max", 6, "min", 3)),
+                obj("entries", arr(
+                        lootItem("minecraft:chorus_fruit", 14, 3, 9), lootItem("minecraft:popped_chorus_fruit", 8, 2, 6),
+                        lootItem("minecraft:phantom_membrane", 6, 1, 3), lootItem("minecraft:chorus_flower", 5, 1, 2)),
+                        "rolls", obj("type", "minecraft:uniform", "max", 3, "min", 2))),
                 "random_sequence", ac("chests/end_anthill")));
         // A treasure chamber: what the ants hoarded.
         write(DATA.resolve("loot_table/chests/anthill_treasure.json"), obj("type", "minecraft:chest", "pools", arr(
                 obj("entries", arr(
                         lootItem("minecraft:gold_ingot", 14, 2, 5), lootItem(ac("diamond_fragment"), 12, 2, 6), lootItem(ac("emerald_fragment"), 10, 2, 6),
                         lootItem(ac("royal_jelly"), 12, 2, 4), lootItem(ac("ant_resin"), 10, 2, 6), lootItem("minecraft:amethyst_shard", 8, 2, 6),
-                        lootItem(ac("evolution_catalyst"), 5, 1, 2), lootItem(ac("nuptial_pheromone"), 4, 1, 2), lootItem("minecraft:diamond", 2, 1, 1),
-                        lootItem(ac("chiseled_royal_chitin"), 3, 1, 2)),
-                        "rolls", obj("type", "minecraft:uniform", "max", 6, "min", 4)),
+                        lootItem(ac("evolution_catalyst"), 6, 1, 2), lootItem(ac("nuptial_pheromone"), 4, 1, 2), lootItem("minecraft:diamond", 3, 1, 1),
+                        lootItem(ac("chiseled_royal_chitin"), 3, 1, 2), lootItem("minecraft:honey_bottle", 6, 1, 3),
+                        lootItem("minecraft:resin_clump", 6, 2, 6), lootItem("minecraft:golden_apple", 2, 1, 1)),
+                        "rolls", obj("type", "minecraft:uniform", "max", 7, "min", 5)),
                 obj("entries", arr(obj("type", "minecraft:empty", "weight", 2), lootItem(ac("chitin_sword"), 1, 1, 1), lootItem(ac("chitin_shield"), 1, 1, 1),
                         lootItem(ac("crystal_core"), 1, 1, 1)), "rolls", 1)),
                 "random_sequence", ac("chests/anthill_treasure")));
@@ -4076,8 +6295,12 @@ public class DataGen {
                 obj("entries", arr(
                         lootItem(ac("ant_food"), 20, 3, 8), lootItem("minecraft:wheat_seeds", 15, 4, 12), lootItem("minecraft:sweet_berries", 12, 3, 8),
                         lootItem("minecraft:sugar", 12, 2, 6), lootItem("minecraft:honeycomb", 6, 1, 3), lootItem("minecraft:brown_mushroom", 8, 2, 5),
-                        lootItem(ac("royal_jelly"), 4, 1, 2), lootItem("minecraft:glow_berries", 5, 2, 5), lootItem(ac("fungal_block"), 5, 1, 3)),
-                        "rolls", obj("type", "minecraft:uniform", "max", 5, "min", 3))),
+                        lootItem(ac("royal_jelly"), 5, 1, 2), lootItem("minecraft:glow_berries", 5, 2, 5), lootItem(ac("fungal_block"), 5, 1, 3),
+                        lootItem("minecraft:apple", 8, 1, 4), lootItem("minecraft:carrot", 6, 1, 4), lootItem("minecraft:potato", 6, 1, 4),
+                        lootItem("minecraft:red_mushroom", 6, 1, 4), lootItem("minecraft:beetroot_seeds", 6, 2, 6), lootItem("minecraft:melon_seeds", 5, 2, 5),
+                        lootItem("minecraft:pumpkin_seeds", 5, 2, 5), lootItem("minecraft:cocoa_beans", 5, 2, 5), lootItem("minecraft:egg", 4, 1, 3),
+                        lootItem("minecraft:honey_bottle", 3, 1, 2)),
+                        "rolls", obj("type", "minecraft:uniform", "max", 6, "min", 4))),
                 "random_sequence", ac("chests/anthill_food")));
         // A midden: what a Brush works out of the refuse heap's suspicious gravel (or sand).
         write(DATA.resolve("loot_table/archaeology/anthill_midden.json"), obj("type", "minecraft:archaeology", "pools", arr(
@@ -4214,28 +6437,33 @@ public class DataGen {
                     write(items.resolve(id + ".json"), obj("model", obj("type", "minecraft:model", "model", ac("block/" + id + "_bottom"))));
                 }
                 case "cluster" -> {
-                    // A pile on the floor: eggs (pearly ovals standing up) or larvae (curled grubs lying down).
+                    // A pile on the floor: round eggs with gaps between them and one on top of the rest, or grubs curled into a C.
                     boolean eggs = id.equals("ant_egg_cluster");
                     List<Object> elements = new ArrayList<>();
-                    double[][] spots = eggs
-                            ? new double[][] {{3, 3, 2, 3}, {6, 2.5, 2, 3.5}, {9.5, 3.5, 2, 3}, {4.5, 6.5, 2, 3.5}, {8, 6.5, 2, 3}, {11, 7, 2, 3.5},
-                            {3.5, 10, 2, 3}, {7, 10, 2, 3.5}, {10.5, 10.5, 2, 3}, {6, 13, 2, 2.5}}
-                            : new double[][] {{3, 3, 5, 2}, {9, 4, 4, 2}, {4, 8, 6, 2}, {11, 9, 3, 2}, {5, 12, 5, 2}};
-                    for (double[] s : spots) {
-                        double w = s[2];
-                        double h = s[3];
-                        double depth = eggs ? w : 2;
-                        elements.add(obj("from", arr(s[0], 0, s[1]), "to", arr(s[0] + w, eggs ? h : 2, s[1] + depth), "faces", obj(
-                                "up", obj("uv", arr(0, 0, w, depth), "texture", "#all"),
-                                "north", obj("uv", arr(0, 0, w, eggs ? h : 2), "texture", "#all"),
-                                "south", obj("uv", arr(8, 0, 8 + w, eggs ? h : 2), "texture", "#all"),
-                                "west", obj("uv", arr(0, 8, depth, 8 + (eggs ? h : 2)), "texture", "#all"),
-                                "east", obj("uv", arr(8, 8, 8 + depth, 8 + (eggs ? h : 2)), "texture", "#all"))));
+                    if (eggs) {
+                        // x, y, z, its size (1, or 0 for a small one), its make (the sheet's u / 4).
+                        int[][] spots = {{1, 0, 1, 1, 0}, {6, 0, 2, 1, 1}, {11, 0, 1, 1, 0}, {3, 0, 6, 1, 2}, {8, 0, 7, 1, 1}, {13, 0, 6, 0, 2},
+                                {1, 0, 11, 1, 1}, {6, 0, 11, 0, 0}, {11, 0, 11, 1, 2}, {4, 2, 3, 1, 0}};
+                        for (int[] s : spots) {
+                            elements.addAll(egg(s[0], s[1], s[2], s[3] == 0, s[4] * 4));
+                        }
+                    } else {
+                        // A grub is a row of beads (x, z, height) from its head on.
+                        int[][][] grubs = {
+                                {{4, 1, 2}, {2, 1, 3}, {1, 3, 3}, {2, 5, 3}, {4, 5, 2}},
+                                {{9, 2, 2}, {11, 2, 3}, {12, 4, 3}, {11, 6, 3}, {9, 6, 2}},
+                                {{2, 12, 2}, {2, 10, 3}, {4, 9, 3}, {6, 10, 3}, {6, 12, 2}},
+                                {{10, 10, 2}, {12, 10, 2}, {13, 12, 2}, {11, 13, 2}}};
+                        for (int[][] grub : grubs) {
+                            for (int i = 0; i < grub.length; i++) {
+                                elements.add(bead(grub[i][0], grub[i][1], grub[i][2], i % 2 * 8, i == 0 ? 4 : 0));
+                            }
+                        }
                     }
                     write(models.resolve(id + ".json"), obj("parent", "minecraft:block/block", "textures", obj("all", texture, "particle", texture),
                             "elements", elements));
                     write(states.resolve(id + ".json"), obj("variants", obj("", obj("model", ac("block/" + id)))));
-                    write(items.resolve(id + ".json"), obj("model", obj("type", "minecraft:model", "model", ac("block/" + id))));
+                    write(items.resolve(id + ".json"), obj("model", clusterItem(id)));
                 }
                 default -> throw new IllegalStateException(d.model());
             }
@@ -4343,7 +6571,7 @@ public class DataGen {
             }
         }
         for (String chamber : NEW_CHAMBERS) {
-            selfDrop(chamber);
+            colonyDrop(chamber);
         }
         // Block tags vanilla uses for these shapes.
         List<Object> stairs = new ArrayList<>();
@@ -4426,12 +6654,40 @@ public class DataGen {
     }
 
     /**
-     * Weights of the nuggets Vibranium and Unobtainium Ants bring from expeditions, among about 120 and 60 of other finds.
-     * Set by the yield the user asked for: about 4 and 3 nuggets an hour from each of three full sites (256 ants), as
-     * OreModGameTests measures it a minute at a time. One long step caps a site at 256 finds and measures nothing.
+     * Weights of the nuggets Vibranium and Unobtainium Ants bring from expeditions, among about 119 and 62 of other finds:
+     * 4 and 3 an hour from one standard site (256 ants, no upgrades, a plain Queen, the right climate), before lifted() raises them.
+     * OreModGameTests measures them a minute at a time: one long step caps a site at 256 finds.
      */
-    static final double VIBRANIUM_NUGGETS = 0.26;
-    static final double UNOBTAINIUM_NUGGETS = 0.12;
+    static final double VIBRANIUM_NUGGETS = 0.1363;
+    static final double UNOBTAINIUM_NUGGETS = 0.06095;
+    /** Allthemodium Ants' nuggets and raw ore at home, among 80 of rock: 5 an hour and a raw ore in eight before rebalanced() lifts the nuggets to about 9.3. */
+    static final double ALLTHEMODIUM_NUGGETS = 72.66;
+    static final double ALLTHEMODIUM_RAW = 1.82;
+    /**
+     * What the rare-find rebalance did to Allthemodium's nuggets: their share of the stage 3 finds at home, after rebalanced()
+     * over before (about 1.86). Vibranium and Unobtainium nuggets on their expeditions rise by the same factor.
+     */
+    static double metalLift() {
+        Species atm = SPECIES.stream().filter(s -> s.id().equals("allthemodium")).findFirst().orElseThrow();
+        return nuggetShare(atm.outputs().stream().map(o -> rebalanced(o, atm.tier())).toList()) / nuggetShare(atm.outputs());
+    }
+
+    private static double nuggetShare(List<Out> outputs) {
+        double total = outputs.stream().filter(o -> o.stage() <= 3).mapToDouble(Out::weight).sum();
+        return outputs.stream().filter(o -> o.stage() <= 3 && o.item().equals("c:nuggets/allthemodium")).mapToDouble(Out::weight).sum() / total;
+    }
+
+    /** A Vibranium or Unobtainium nugget's expedition weight after the same lift, to five places. */
+    static double lifted(double weight) {
+        return Math.round(weight * metalLift() * 100000) / 100000.0;
+    }
+
+    /** Ancient debris on a Nether expedition: as often as a Netherite Ant's scrap at home (the rare-find boost applies on top, see ownTreasure). */
+    static final double ANCIENT_DEBRIS = 0.00958;
+    /** Dragon's breath on an End expedition: as often as a Dragon Ant's at home (the boost applies on top; tuned to the home rate). */
+    static final double DRAGON_BREATH = 0.1528;
+    /** Infernal Chitin on a Nether expedition (Void Chitin on an End one takes three quarters): a few an hour from a tier 4 site. */
+    static final double EXPEDITION_CHITIN = 0.16;
     /**
      * The chance with each find that ants adapted to the Nether or the End turn up its trail pheromone in another
      * dimension: very small, a pheromone in an hour or two from one full site, where a colony living there finds 40.
@@ -4454,19 +6710,15 @@ public class DataGen {
                 Out.of("soul_sand", 10).json(), Out.of("basalt", 8).json(), Out.of("magma_cream", 8).json(), Out.of("soul_soil", 6).json(),
                 Out.of("crimson_fungus", 5).json(), Out.of("warped_fungus", 5).json(), Out.of("blaze_powder", 6).atStage(2).json(),
                 Out.of("shroomlight", 3).atStage(2).json(), Out.of("gold_nugget", 6).withCount(2).atStage(2).json(),
-                Out.of("blaze_rod", 1.5).atStage(3).json(), Out.of("gilded_blackstone", 0.6).atStage(3).asSpecial().json(),
-                Out.of("ghast_tear", 0.6).atStage(3).asSpecial().json(), Out.of(ac("infernal_chitin"), 0.8).atStage(3).asSpecial().json(),
+                Out.of("gilded_blackstone", 0.6).atStage(3).asSpecial().json(),
+                Out.of("ghast_tear", 0.6).atStage(3).asSpecial().json(), Out.of(ac("infernal_chitin"), EXPEDITION_CHITIN).atStage(3).asSpecial().json(),
                 // Froglights: what a frog makes of a magma cube. Rare, one colour as likely as another.
                 Out.of("ochre_froglight", FROGLIGHTS).atStage(3).asSpecial().json(), Out.of("verdant_froglight", FROGLIGHTS).atStage(3).asSpecial().json(),
                 Out.of("pearlescent_froglight", FROGLIGHTS).atStage(3).asSpecial().json());
-        Map<String, Object> debris = Out.of("ancient_debris", 0.08).atStage(4).asSpecial().json();
-        debris.put("species", arr(ac("netherite"), ac("wither")));
-        nether.add(debris);
-        Map<String, Object> rose = Out.of("wither_rose", 0.3).atStage(3).asSpecial().json();
-        rose.put("species", arr(ac("wither"), ac("soul")));
-        nether.add(rose);
+        nether.add(ownTreasure(Out.of("ancient_debris", ANCIENT_DEBRIS).atStage(4).asSpecial(), "netherite", "wither"));
+        nether.add(ownTreasure(Out.of("wither_rose", 0.3).atStage(3).asSpecial(), "wither", "soul"));
         // Allthemodium's Nether metal, for its own ants only (a tag: nothing while that mod is away).
-        Map<String, Object> vibranium = Out.of("c:nuggets/vibranium", VIBRANIUM_NUGGETS).atStage(3).asSpecial().asTag().json();
+        Map<String, Object> vibranium = Out.of("c:nuggets/vibranium", lifted(VIBRANIUM_NUGGETS)).atStage(3).asSpecial().asTag().json();
         vibranium.put("species", arr(ac("vibranium")));
         nether.add(vibranium);
         write(DATA.resolve("antcolonies/expedition/nether.json"), obj("site", "nether_foraging_site", "adapted", ac("nether_adapted"), "rate", 0.8,
@@ -4475,11 +6727,9 @@ public class DataGen {
                 Out.of("end_stone", 25).json(), Out.of("chorus_fruit", 18).json(), Out.of("obsidian", 4).json(),
                 Out.of("purpur_block", 6).atStage(2).json(), Out.of("ender_pearl", 5).atStage(2).json(), Out.of("end_rod", 2).atStage(3).json(),
                 Out.of("chorus_flower", 1).atStage(2).asSpecial().json(), Out.of("shulker_shell", 0.4).atStage(3).asSpecial().json(),
-                Out.of(ac("void_chitin"), 0.6).atStage(3).asSpecial().json());
-        Map<String, Object> breath = Out.of("dragon_breath", 0.15).atStage(4).asSpecial().json();
-        breath.put("species", arr(ac("dragon")));
-        end.add(breath);
-        Map<String, Object> unobtainium = Out.of("c:nuggets/unobtainium", UNOBTAINIUM_NUGGETS).atStage(3).asSpecial().asTag().json();
+                Out.of(ac("void_chitin"), EXPEDITION_CHITIN * 0.75).atStage(3).asSpecial().json());
+        end.add(ownTreasure(Out.of("dragon_breath", DRAGON_BREATH).atStage(4).asSpecial(), "dragon"));
+        Map<String, Object> unobtainium = Out.of("c:nuggets/unobtainium", lifted(UNOBTAINIUM_NUGGETS)).atStage(3).asSpecial().asTag().json();
         unobtainium.put("species", arr(ac("unobtainium")));
         end.add(unobtainium);
         write(DATA.resolve("antcolonies/expedition/end.json"), obj("site", "end_foraging_site", "adapted", ac("end_adapted"), "rate", 0.7,
@@ -4516,22 +6766,20 @@ public class DataGen {
         double y = FLOOR;
         // The little portals: a frame on the floor near the front glass, its pane swirling while ants are out on expeditions.
         String[][] sites = {{"nether_foraging_site", "minecraft:block/obsidian", "minecraft:block/nether_portal", "minecraft:block/netherrack",
-                "minecraft:block/soul_soil", "minecraft:block/crying_obsidian"},
-                {"end_foraging_site", "minecraft:block/end_stone_bricks", ac("block/end_rift"), "minecraft:block/end_stone", "minecraft:block/chorus_plant",
-                        "minecraft:block/end_portal_frame_eye"}};
+                "minecraft:block/soul_soil"},
+                {"end_foraging_site", "minecraft:block/end_stone_bricks", ac("block/end_rift"), "minecraft:block/end_stone", "minecraft:block/chorus_plant"}};
         for (String[] site : sites) {
             String id = site[0];
             String top = ac("block/" + id + "_top");
-            model(id, obj("particle", top, "side", wood, "top", top, "frame", site[1], "lump", site[3], "lump2", site[4], "cap", site[5]), arr(
+            model(id, obj("particle", top, "side", wood, "top", top, "frame", site[1], "lump", site[3], "lump2", site[4]), arr(
                     floorBody(), soilCore(),
                     box(p(4, y, 3), p(5, 13, 5), "#frame", "#frame"), box(p(11, y, 3), p(12, 13, 5), "#frame", "#frame"),
                     box(p(4, 12, 3), p(12, 13, 5), "#frame", "#frame"), box(p(5, y, 3), p(11, y + 1, 5), "#frame", "#frame"),
-                    box(p(7, 13, 3.5), p(9, 14, 4.5), "#cap", "#cap"),
                     box(p(2, y, 10), p(5, y + 1.5, 13), "#lump", "#lump"), box(p(11, y, 11), p(13, y + 1, 13), "#lump2", "#lump2")));
             for (String state : new String[] {"active", "dormant"}) {
                 String pane = state.equals("active") ? site[2] : site[1];
                 model(id + "_" + state, obj("particle", pane, "pane", pane), arr(obj("from", arr(5, y + 1, 3.5), "to", arr(11, 12, 4.5), "faces", obj(
-                        "north", obj("uv", arr(5, 4, 11, 11), "texture", "#pane"), "south", obj("uv", arr(5, 4, 11, 11), "texture", "#pane")),
+                        "north", obj("uv", arr(5, 4, 11, 15 - y), "texture", "#pane"), "south", obj("uv", arr(5, 4, 11, 15 - y), "texture", "#pane")),
                         "light_emission", state.equals("active") ? 12 : null)));
             }
             List<Object> extra = new ArrayList<>();
@@ -4563,7 +6811,7 @@ public class DataGen {
                 List<Object> models = (List<Object>) item.get("models");
                 models.add(1, obj("type", "minecraft:model", "model", ac("block/" + id + "_active")));
             }
-            write(ASSETS.resolve("items/" + id + ".json"), obj("model", item));
+            write(ASSETS.resolve("items/" + id + ".json"), obj("model", caseItem(id, item)));
         }
     }
 
@@ -4608,7 +6856,7 @@ public class DataGen {
                 {"gear", "Chitin Gear", String.join("\n",
                         "Chitin tools and armor come in four tiers. Chitin (from Chitin Plates) is iron level; Hardened is crafted the same way from Hardened Chitin and lasts three times as long.",
                         "Infernal: at a smithing table, a Hardened piece with an Infernal Reinforcement and an Infernal Chitin. Diamond level and fireproof. Void: an Infernal piece with a Void Reinforcement and a netherite ingot. Past netherite.",
-                        "Reinforcements are crafted two at a time: Infernal from Infernal Chitin, blaze rods, magma cream and a ghast tear; Void from Void Chitin, shulker shells, popped chorus fruit and an eye of ender.",
+                        "Infernal Reinforcements are crafted two at a time from Infernal Chitin, blaze rods, magma cream and a ghast tear; a Void Reinforcement, one at a time, from Void Chitin, shulker shells, popped chorus fruit and a netherite upgrade template.",
                         "Any four chitin armor pieces are a full set: wild ants leave you alone, until you raid their anthill. The lowest tier you wear sets the rest: digging 20, 25, 30 or 40% faster, and from Infernal up Fire Resistance.")},
                 {"founding", "Founding a Colony", String.join("\n",
                         "Every anthill has a Queen to catch. Put her into a completely empty Formicarium on her own and she founds a colony: fill the food bar (ten Ant Food) and she lays her first eggs. When her first 10 workers are grown, the colony is founded.",
@@ -4616,11 +6864,12 @@ public class DataGen {
                         "Food keeps a colony working: with less than 10 minutes of food left it slows down, and with none it starves. Farmer Ants at Harvesting Sites grow food, and Colony Connectors bring it from other colonies.")},
                 {"expeditions", "Expeditions", String.join("\n",
                         "Take a colony to the Nether (or the End) and let it forage there: now and then its Foraging Sites find a Nether (or End) Trail Pheromone.",
-                        "Back home, build a Nether Foraging Site (obsidian, Infernal Chitin, a Foraging Site and two Nether Trail Pheromones) or an End Foraging Site (end stone bricks, Void Chitin, an eye of ender, a Foraging Site and two End Trail Pheromones).",
+                        "Back home, build a Nether Foraging Site (obsidian, Infernal Chitin, a Foraging Site and two Nether Trail Pheromones) or an End Foraging Site (end stone bricks, Void Chitin, an eye of ender, a Foraging Site and an End Trail Pheromone).",
                         "Nether-adapted ants (Warped, Fire, Inferno, Soul, Netherite, Wither, Crimson) and End-adapted ants (Chorus, Ender, Dragon) then go on expeditions through its little portal and bring back that dimension's finds. Nothing really travels: no power and no chunk loading.")},
                 {"connectors", "Colony Connectors", String.join("\n",
                         "Connectors come in the mid game, after the Nether: one takes Infernal Chitin, a Nether Trail Pheromone, Blaze Rods and a Magma Block.",
-                        "A Colony Connector joins a colony like any chamber. Connectors with the same channel colour in one dimension link their colonies when they are at most 30 blocks apart (on x and on z), as long as both are loaded.",
+                        "A Colony Connector joins a colony like any chamber. Connectors with the same channel colour in one dimension link their colonies when they are at most 30 blocks apart (on x and on z), as long as both are loaded. They trade only with connectors of the same owner or team.",
+                        "Its two upgrade slots take Colony Range Upgrades: tiers I to III reach 50%, 100% and 200% further, tier IV any distance in its dimension.",
                         "Each connector has its own settings. Food: Send gives the food a colony has above what it keeps; Receive takes food up to that connector's own fill level, so three receivers on one channel can fill to 30%, 55% and 90%.",
                         "Items: Send moves the items named in its filter out of the colony's Storage to colonies that Receive. Food items go into the food slot of colonies that receive food, never into their Storage.",
                         "A sender also sets how much is in a package, how often one leaves, and who gets it: everyone, in turns, or the hungriest first. A line on the screen says why nothing moves when nothing does.",
@@ -4656,7 +6905,7 @@ public class DataGen {
         l.put(g + "view.click", "Click to switch (remembered)");
         // Overview.
         l.put(g + "food_balance", "Food: +%s, -%s");
-        l.put(g + "efficiency", "work %s");
+        l.put(g + "efficiency", "Work speed: %s");
         l.put(g + "founding", "Founding");
         l.put(g + "founding.feed", "fill her food bar");
         l.put(g + "founding.brood", "her first workers");
@@ -4671,15 +6920,19 @@ public class DataGen {
         l.put("status." + NS + ".low_food", "Food running low: the colony slows down");
         l.put("status." + NS + ".nothing_to_focus", "Nothing of that kind to look for: gathering as Balanced");
         l.put("status." + NS + ".disabled", "Turned off");
-        l.put("status." + NS + ".no_soldiers", "No soldiers");
-        String[][] shorts = {{"no_queen", "No Queen"}, {"no_food", "No food"}, {"no_workers", "No workers"}, {"no_soldiers", "No soldiers"},
+        l.put("status." + NS + ".too_few_adults", "Too few adults to raise a Queen");
+        l.put("status." + NS + ".laying_limited", "Laying limits the colony: more eggs, not more room, would grow it");
+        l.put("status." + NS + ".no_power", "Not enough power (FE) for this");
+        String[][] shorts = {{"no_queen", "No Queen"}, {"no_food", "No food"}, {"no_workers", "No workers"}, {"too_few_adults", "Too few adults"},
+                {"laying_limited", "Laying limit"},
                 {"missing_connection", "Not joined"}, {"storage_full", "Storage full"}, {"incompatible_species", "Wrong ants"},
-                {"insufficient_materials", "Not ready"}, {"two_colonies", "Two colonies"}, {"unknown_species", "Unknown species"},
-                {"no_storage", "No Storage"}, {"no_special_food", "Special food"}, {"climate", "Wrong climate"}, {"low_health", "Low health"},
+                {"insufficient_materials", "Not ready"}, {"unknown_species", "Unknown species"},
+                {"no_storage", "No Storage"}, {"no_special_food", "No special food"}, {"climate", "Wrong climate"}, {"low_health", "Low health"},
                 {"no_nest_chamber", "No Nest Chamber"}, {"population_full", "Nest full"}, {"starving", "Starving!"}, {"working", "Working"},
                 {"paused", "Paused"}, {"wrong_dimension", "Wrong dimension"}, {"founding", "Founding"}, {"low_food", "Low food"},
                 {"nothing_to_focus", "Nothing to focus"}, {"disabled", "Off"},
-                {"needs_laboratory", "Lab mutation"}, {"not_researched", "Not researched"}, {"queen_not_grown", "Queen too young"}};
+                {"needs_laboratory", "Lab mutation"}, {"not_researched", "Not researched"}, {"queen_not_grown", "Queen too young"},
+                {"no_power", "No power"}};
         for (String[] s : shorts) {
             l.put("status." + NS + "." + s[0] + ".short", s[1]);
         }
@@ -4691,7 +6944,7 @@ public class DataGen {
         l.put(g + "card.specialists", "Jobs");
         l.put(g + "card.click", "Click for details");
         l.put(g + "card.queen.none", "Put a Queen Test Tube in the Queen slot.");
-        l.put(g + "card.queen.laying", "Lays %s eggs");
+        l.put(g + "card.queen.laying", "Lays %s eggs a minute");
         l.put(g + "card.queen.best", "Best: %s");
         l.put(g + "card.queen.founded", "Founded this colony on her own");
         l.put(g + "card.eggs.laid", "Laid: %s");
@@ -4705,23 +6958,35 @@ public class DataGen {
         l.put(g + "card.job", "%s: %s");
         l.put(g + "card.hunters", "A hunter species: it works Hunting Grounds");
         l.put(g + "card.farmers", "A farming species: it grows food at Harvesting Sites");
+        // The Overview's lower half: the brood pipeline, the food row and the stage earned over time.
+        l.put(g + "overview.average", "Rates are averages of the last minute");
+        l.put(g + "overview.lasts", "Lasts %s");
+        l.put(g + "overview.filling", "Filling up");
+        l.put(g + "overview.full", "Stays full");
+        l.put(g + "overview.empty", "Out of food");
+        l.put(g + "overview.hours", "%s h");
+        l.put(g + "overview.stage_in", "Stage %s in %s");
+        l.put(g + "overview.ants", "Ants");
+        l.put(g + "overview.brood", "Eggs and larvae");
+        l.put(g + "overview.growth", "Growth");
+        l.put(g + "overview.no_problems", "No problems");
+        l.put(g + "overview.larvae_full", "Larvae room full: eggs wait to hatch");
         // Jobs and the chambers' settings.
         l.put(g + "mode", "What it looks for");
         l.put(g + "mode.click", "Click for the next mode");
-        String[][] modes = {{"balanced", "Balanced", "Bal", "Every find at its usual share"},
-                {"mineral", "Mineral Gathering", "Min", "Ores, metals, gems, dusts and stone come three times as often, the rest far less"},
-                {"organic", "Organic Gathering", "Org", "Plants, seeds, shells, bones and the like come three times as often, minerals far less"}};
+        String[][] modes = {{"balanced", "Balanced", "Every find at its usual share"},
+                {"mineral", "Mineral Gathering", "Ores, metals, gems, dusts and stone come three times as often, the rest far less"},
+                {"organic", "Organic Gathering", "Plants, seeds, shells, bones and the like come three times as often, minerals far less"}};
         for (String[] m : modes) {
             l.put(g + "mode." + m[0], m[1]);
-            l.put(g + "mode." + m[0] + ".short", m[2]);
-            l.put(g + "mode." + m[0] + ".hint", m[3]);
+            l.put(g + "mode." + m[0] + ".hint", m[2]);
         }
         l.put(g + "priority", "Priority");
         l.put(g + "priority.0", "Low priority");
         l.put(g + "priority.1", "Normal priority");
         l.put(g + "priority.2", "High priority");
         l.put(g + "priority.short.0", "Low");
-        l.put(g + "priority.short.1", "Norm");
+        l.put(g + "priority.short.1", "Normal");
         l.put(g + "priority.short.2", "High");
         l.put(g + "priority.hint", "Sites of higher priority get their ants first. Click to change.");
         l.put(g + "site.on", "On");
@@ -4738,9 +7003,9 @@ public class DataGen {
         l.put(g + "production.stored", "Stored: %s");
         l.put(g + "production.rate", "Found: about %s a minute");
         l.put(g + "production.rate_measured", "Brought in: %s a minute (last %s min)");
-        l.put(g + "production.window", "%s min");
+        l.put(g + "production.window", "last %s min");
         l.put(g + "production.window.hint", "Items per minute: the average of what the ants really brought in over the last %s minutes (up to 30). It stays when the Storage is emptied.");
-        l.put(g + "production.estimate", "est.");
+        l.put(g + "production.estimate", "estimate");
         l.put(g + "production.estimate.hint", "Estimated from the sites' rates until the ants have brought something in.");
         // Network.
         l.put(g + "network.none", "No colonies linked yet. Put a Colony Connector against this colony, pick a channel colour, and do the same at "
@@ -4790,9 +7055,7 @@ public class DataGen {
         l.put(g + "site.place", "%s from the Formicarium (%s)");
         l.put(g + "site.tile.hint", "Click to open it in Detailed view");
         l.put(g + "stats.collecting", "Collecting: a sample every %s seconds while the colony runs.");
-        l.put(g + "stats.span", "Last %s minutes");
         l.put(g + "stats.ago", "%s minutes ago");
-        l.put(g + "stats.range", "From %s to %s");
         l.put(g + "stats.average", "Average %s, now %s");
         l.put(g + "trait.level", "Level %s: %s");
         // The Colony Connector's screen.
@@ -4800,7 +7063,10 @@ public class DataGen {
         l.put(c + "name", "Name");
         l.put(c + "channel", "Channel");
         l.put(c + "channel.hint", "Connectors of one colour within %s blocks form a network");
-        l.put(c + "colonies", "%s colonies in range");
+        l.put(c + "channel.hint.any", "Connectors of one colour in this dimension form a network");
+        l.put(c + "range", "Range: %s blocks");
+        l.put(c + "range.any", "Range: any distance");
+        l.put(c + "colonies", "Colonies in range: %s");
         l.put(c + "view.visual.hint", "Visual Mode: bars and short notes");
         l.put(c + "view.detailed.hint", "Detailed Mode: exact numbers and rates per minute");
         l.put(c + "food", "Food");
@@ -4852,7 +7118,11 @@ public class DataGen {
         l.put(c + "stock.none", "Sends all of it");
         l.put(c + "stock.hint", "Scroll to change how many stay");
         l.put(c + "flow.short", "+%s -%s");
-        l.put(c + "flow", "%s colonies in range; food in %s, out %s; items in %s, out %s a minute");
+        l.put(c + "owner", "Owner: %s");
+        l.put(c + "unclaimed", "No owner yet: it trades with every connector until a player claims it");
+        l.put(c + "unclaimed.closed", "No owner yet: it trades with no connector until a player claims it");
+        l.put(c + "claim", "Claim");
+        l.put(c + "claim.hint", "Makes it yours: it then trades only with your connectors and your team's");
         l.put(c + "note.off", "Off");
         l.put(c + "note.no_colony", "Not part of a colony");
         l.put(c + "note.paused", "Paused by redstone");
@@ -5240,7 +7510,7 @@ public class DataGen {
         Map<String, Object> species = obj("tier", liquid.tier(), "category", "liquid",
                 "look", obj("body", "#" + liquid.body(), "gaster", "#" + liquid.plates(), "accent", "#" + liquid.plates(), "pattern", "plain",
                         "glow", liquid.glow() ? true : null, "crop", "#" + liquid.crop()),
-                "climate", liquid.climate(),
+                "climate", liquid.climate(), "soil", SOILS.get(liquid.id()),
                 "diet", obj("consumption", liquid.food()),
                 "liquid", obj("fluid", liquid.others().isEmpty() ? liquid.fluid() : liquid.sources().stream().map(source -> (Object) source[1]).toList(),
                         "droplet", ac(liquid.droplet()), "rate", liquid.rate()),
@@ -5342,11 +7612,11 @@ public class DataGen {
                 box(p(3, 13, 7.5), p(13, 14, 8.5), "#rack", "#rack"),
                 box(p(5, 10, 7), p(7, 13, 9), "#gourd", "#gourd"), box(p(7.5, 9.6, 7), p(9.5, 13, 9), "#gourd", "#gourd"),
                 box(p(10, 10.4, 7), p(12, 13, 9), "#gourd", "#gourd"),
-                obj("from", arr(4.5, y, 5.5), "to", arr(11.5, y + 1, 10.5), "faces", obj("up", face("#pool"), "north", face("#bowl"), "south", face("#bowl"),
+                obj("from", arr(4.5, y, 5.5), "to", arr(11.5, y + 1, 10.5), "faces", obj("up", obj("uv", arr(0, 0, 7, 5), "texture", "#pool"), "north", face("#bowl"), "south", face("#bowl"),
                         "west", face("#bowl"), "east", face("#bowl")))));
         colonyPart("liquid_chamber");
-        write(ASSETS.resolve("items/liquid_chamber.json"), obj("model", framedItem("liquid_chamber")));
-        selfDrop("liquid_chamber");
+        write(ASSETS.resolve("items/liquid_chamber.json"), obj("model", caseItem("liquid_chamber", framedItem("liquid_chamber"))));
+        colonyDrop("liquid_chamber");
         shaped("liquid_chamber", ac("liquid_chamber"), 1, new String[] {"BHB", "DMD", "DCD"}, "B", "glass_bottle", "H", "honeycomb", "D", "clay",
                 "M", "packed_mud", "C", "chest");
         l.put("block." + NS + ".liquid_chamber", "Liquid Chamber");
@@ -5417,7 +7687,207 @@ public class DataGen {
         l.put("jei." + NS + ".centrifuging.fluid", "%s mB of %s");
     }
 
+    // --- The colony decorations ---
+
+    /** The decorative colony blocks, in DecorKind's order: id, name, tooltip. */
+    static final String[][] COLONY_DECOR = {
+            {"tunnel_gallery", "Tunnel Gallery", "Plain tunnels for a colony's ants to walk through. Decoration only: it joins the colony and does nothing else."},
+            {"fungus_garden", "Fungus Garden", "Moss and small mushrooms for a colony's ants to wander among. Decoration only: it joins the colony and does nothing else."},
+            {"seed_larder", "Seed Larder", "Heaps of seeds that a colony's ants fuss over. Decoration only: it joins the colony and does nothing else."},
+            {"crystal_grotto", "Crystal Grotto", "Amethyst crystals for a colony's ants to roam among. Decoration only: it joins the colony and does nothing else."}};
+
+    /**
+     * The colony decorations: their glass-case models (props on the colony's ground; SiteVisuals keeps the boxes its ants
+     * walk round in step), the upright nest (colonyPart), items, drops, recipes and names. Textures: TexGen colonyDecor.
+     */
+    static void colonyDecor() {
+        String wood = ac("block/terrarium_wood");
+        double y = FLOOR + DECOR_BED;
+        for (String[] decor : COLONY_DECOR) {
+            String id = decor[0];
+            String top = ac("block/" + id + "_top");
+            Map<String, Object> textures = obj("particle", top, "side", wood, "top", top);
+            List<Object> elements = arr(floorBody(), soilCore());
+            elements.addAll(decorBed());
+            switch (id) {
+                case "tunnel_gallery" -> {
+                    // A covered run of heaped soil round two sides, a mouth at either end and holes in its roof; a crater hill.
+                    textures.put("mound", ac("block/tunnel_gallery_mound"));
+                    elements.addAll(arr(box(p(4, y, 4), p(12.5, y + 1.5, 6.5), "#mound", "#mound"),
+                            box(p(10, y, 6.5), p(12.5, y + 1.5, 11.5), "#mound", "#mound"),
+                            decorHole("west", 4, y, 4.5, 2, 1), decorHole("south", 10.5, y, 11.5, 2, 1),
+                            decorHole("up", 6, y + 1.5, 5, 1, 1), decorHole("up", 8.5, y + 1.5, 4.5, 1, 1),
+                            decorHole("up", 11, y + 1.5, 7.5, 1, 1), decorHole("up", 11, y + 1.5, 9.5, 1, 1),
+                            box(p(3.5, y, 8), p(8.5, y + 0.8, 13), "#mound", "#mound"),
+                            decorCrater(4, y + 0.8, 8.5, 4, y + 1.8),
+                            box(p(9, y, 12), p(9.5, y + 0.5, 12.5), "#mound", "#mound"),
+                            box(p(8, y, 7), p(9, y + 0.5, 7.5), "#mound", "#mound")));
+                }
+                case "fungus_garden" -> {
+                    // Cushions of moss, a low carpet between them, a big brown mushroom, an ochre one and small pale ones.
+                    textures.putAll(obj("moss", ac("block/fungus_garden_moss"), "mushroom", ac("block/fungus_garden_mushroom")));
+                    elements.addAll(arr(box(p(3, y, 8.5), p(7.5, y + 1, 13), "#moss", "#moss"),
+                            box(p(4, y + 1, 9.5), p(6.5, y + 1.8, 12), "#moss", "#moss"),
+                            box(p(9, y, 3), p(13, y + 0.8, 6.5), "#moss", "#moss"),
+                            box(p(10, y + 0.8, 3.5), p(12.5, y + 1.4, 5.5), "#moss", "#moss"),
+                            box(p(8.5, y, 9), p(12.5, y + 0.4, 12.5), "#moss", "#moss"),
+                            box(p(3.5, y, 3.5), p(7, y + 0.4, 7), "#moss", "#moss")));
+                    elements.addAll(decorMushroom(5, y + 0.4, 5, 1, 2.6, 5, 1.6, 0));
+                    elements.addAll(decorCap(5, y + 4.6, 5, 3, 0.7, 1, 1, 5));
+                    elements.addAll(decorMushroom(10.5, y + 0.4, 10.5, 0.5, 1.8, 4, 1, 6));
+                    elements.addAll(decorMushroom(5.2, y + 1.8, 10.8, 0.5, 1.2, 3, 1, 10));
+                    elements.addAll(decorMushroom(11.2, y + 1.4, 4.5, 0.5, 1, 2, 1, 13));
+                    elements.addAll(decorMushroom(6.9, y + 1, 12.3, 0.5, 0.8, 2, 1, 13));
+                    elements.addAll(decorMushroom(12.4, y, 8, 0.5, 0.8, 2, 1, 13));
+                }
+                case "seed_larder" -> {
+                    // The great heap of grain, and smaller heaps of kernels, of pips and of more grain round it.
+                    textures.putAll(obj("seeds", ac("block/seed_larder_seeds"), "kernels", ac("block/seed_larder_kernels"),
+                            "pips", ac("block/seed_larder_pips")));
+                    elements.addAll(arr(box(p(4.5, y, 5), p(10.5, y + 1.1, 10.5), "#seeds", "#seeds"),
+                            box(p(5.5, y, 4), p(9.5, y + 1.1, 5), "#seeds", "#seeds"),
+                            box(p(5.5, y, 10.5), p(9.5, y + 1.1, 11.5), "#seeds", "#seeds"),
+                            box(p(5.5, y + 1.1, 6), p(9.5, y + 2.2, 10), "#seeds", "#seeds"),
+                            box(p(6.5, y + 1.1, 5), p(8.5, y + 2.2, 6), "#seeds", "#seeds"),
+                            box(p(6, y + 2.2, 6.5), p(9, y + 3.2, 9.5), "#seeds", "#seeds"),
+                            box(p(6.75, y + 3.2, 7.25), p(8.25, y + 3.9, 8.75), "#seeds", "#seeds"),
+                            box(p(11, y, 11), p(13.5, y + 0.8, 13.5), "#kernels", "#kernels"),
+                            box(p(11.5, y + 0.8, 11.5), p(13, y + 1.5, 13), "#kernels", "#kernels"),
+                            box(p(11.5, y, 2.5), p(13.5, y + 0.8, 4.5), "#pips", "#pips"),
+                            box(p(12, y + 0.8, 3), p(13, y + 1.3, 4), "#pips", "#pips"),
+                            box(p(2.5, y, 12), p(4.5, y + 0.7, 13.5), "#seeds", "#seeds")));
+                }
+                default -> {
+                    // A stand of amethyst on a rock of geode stone, a smaller stand, and lone shards.
+                    textures.putAll(obj("rock", ac("block/crystal_grotto_rock"), "crystal", ac("block/crystal_grotto_crystal")));
+                    elements.addAll(arr(box(p(4, y, 4), p(9, y + 0.8, 9), "#rock", "#rock"),
+                            box(p(9.5, y, 9.5), p(12.5, y + 0.6, 12.5), "#rock", "#rock")));
+                    elements.addAll(decorCrystal(6.5, y + 0.8, 6.5, 1, 3.4, "y", 0));
+                    elements.addAll(decorCrystal(4.8, y + 0.8, 6.2, 0.75, 2.4, "z", 22.5));
+                    elements.addAll(decorCrystal(8.2, y + 0.8, 5.8, 0.75, 2.8, "z", -22.5));
+                    elements.addAll(decorCrystal(6, y + 0.8, 8.2, 0.75, 2, "x", 22.5));
+                    elements.addAll(decorCrystal(7, y + 0.8, 4.8, 0.5, 1.6, "x", -22.5));
+                    elements.addAll(decorCrystal(11, y + 0.6, 11, 0.75, 2.6, "y", 0));
+                    elements.addAll(decorCrystal(10, y + 0.6, 11.6, 0.5, 1.4, "z", 22.5));
+                    elements.addAll(decorCrystal(11.8, y + 0.6, 10, 0.5, 1.8, "x", -22.5));
+                    elements.addAll(decorCrystal(11.5, y, 5, 0.5, 1.5, "y", 0));
+                    elements.addAll(decorCrystal(4.5, y, 11.5, 0.5, 1.1, "y", 0));
+                }
+            }
+            model(id, textures, elements);
+            colonyPart(id);
+            write(ASSETS.resolve("items/" + id + ".json"), obj("model", caseItem(id, framedItem(id))));
+            colonyDrop(id);
+            LANG.put("block." + NS + "." + id, decor[1]);
+            LANG.put("tooltip." + NS + "." + id, decor[2]);
+        }
+        // Cheap, two at a time: glass, planks, a little dirt and what each one shows.
+        shaped("tunnel_gallery", ac("tunnel_gallery"), 2, new String[] {"GPG", "PDP"}, "G", "glass", "P", "#minecraft:planks", "D", "coarse_dirt");
+        shaped("fungus_garden", ac("fungus_garden"), 2, new String[] {"GMG", "PRP"}, "G", "glass", "P", "#minecraft:planks", "M", "moss_block",
+                "R", "brown_mushroom");
+        shaped("seed_larder", ac("seed_larder"), 2, new String[] {"GSG", "PDP"}, "G", "glass", "P", "#minecraft:planks", "S", "wheat_seeds",
+                "D", "coarse_dirt");
+        shaped("crystal_grotto", ac("crystal_grotto"), 2, new String[] {"GAG", "PDP"}, "G", "glass", "P", "#minecraft:planks", "A", "amethyst_shard",
+                "D", "coarse_dirt");
+        LANG.put("config.jade.plugin_" + NS + ".decor", "Decorative colony block");
+        LANG.put("jade." + NS + ".decor.species", "Part of a %s colony");
+        LANG.put("jade." + NS + ".decor.colony", "Part of a colony");
+    }
+
+    /** How high a decoration's own floor lies on the colony's ground, px. */
+    static final double DECOR_BED = 0.2;
+
+    /** A decoration's own floor as a low bed on the colony's ground: a square with its corners cut off. */
+    static List<Object> decorBed() {
+        double y1 = FLOOR + DECOR_BED;
+        return arr(box(p(4.5, FLOOR, 3), p(11.5, y1, 13), "#top", "#top"), box(p(3, FLOOR, 4.5), p(4.5, y1, 11.5), "#top", "#top"),
+                box(p(11.5, FLOOR, 4.5), p(13, y1, 11.5), "#top", "#top"));
+    }
+
+    /** A face that shows its own part of a texture, (u, v) and {@code w} by {@code h} texels from there. */
+    static Map<String, Object> decorFace(String texture, double u, double v, double w, double h) {
+        return obj("uv", arr(u, v, u + w, v + h), "texture", texture);
+    }
+
+    /** A mound's top step, {@code size} px square from (x, z): its top the crater painted in the mound texture's corner. */
+    static Map<String, Object> decorCrater(double x, double y0, double z, double size, double y1) {
+        Map<String, Object> side = face("#mound");
+        return obj("from", arr(x, y0, z), "to", arr(x + size, y1, z + size), "faces", obj("up", decorFace("#mound", 0, 0, size, size),
+                "north", side, "south", side, "west", side, "east", side));
+    }
+
+    /**
+     * A dark hole on a mound's face: a tunnel mouth {@code along} px wide and {@code high} tall from (x, y, z) on a side,
+     * or a hole {@code along} by {@code high} in its top.
+     */
+    static Map<String, Object> decorHole(String side, double x, double y, double z, double along, double high) {
+        double out = 0.02;
+        return switch (side) {
+            case "up" -> obj("from", arr(x, y, z), "to", arr(x + along, y + out, z + high), "faces", obj("up", decorFace("#mound", 4, 0, along, high)));
+            case "west" -> obj("from", arr(x - out, y, z), "to", arr(x, y + high, z + along), "faces", obj(side, decorFace("#mound", 4, 0, along, high)));
+            case "east" -> obj("from", arr(x, y, z), "to", arr(x + out, y + high, z + along), "faces", obj(side, decorFace("#mound", 4, 0, along, high)));
+            case "north" -> obj("from", arr(x, y, z - out), "to", arr(x + along, y + high, z), "faces", obj(side, decorFace("#mound", 4, 0, along, high)));
+            default -> obj("from", arr(x, y, z), "to", arr(x + along, y + high, z + out), "faces", obj(side, decorFace("#mound", 4, 0, along, high)));
+        };
+    }
+
+    /** A mushroom cap {@code size} px across and {@code high} thick about (cx, cz), a wide one with its corners cut: top at (u, v), rim at (u, rim). */
+    static List<Object> decorCap(double cx, double y, double cz, int size, double high, int u, int v, int rim) {
+        double half = size / 2.0;
+        double rimHigh = Math.max(1, Math.round(high));
+        // Four px and wider: the middle from side to side, and a strip before and behind it a pixel shorter at either end.
+        double[][] strips = size < 4 ? new double[][] {{0, 0, size, size}}
+                : new double[][] {{0, 1, size, size - 2}, {1, 0, size - 2, 1}, {1, size - 1, size - 2, 1}};
+        List<Object> parts = new ArrayList<>();
+        for (double[] s : strips) {
+            double x0 = cx - half + s[0];
+            double z0 = cz - half + s[1];
+            Map<String, Object> across = decorFace("#mushroom", u + s[0], rim, s[2], rimHigh);
+            Map<String, Object> along = decorFace("#mushroom", u + s[1], rim, s[3], rimHigh);
+            parts.add(obj("from", arr(x0, y, z0), "to", arr(x0 + s[2], y + high, z0 + s[3]), "faces", obj(
+                    "up", decorFace("#mushroom", u + s[0], v + s[1], s[2], s[3]), "down", decorFace("#mushroom", 5 + s[0], 9 + s[1], s[2], s[3]),
+                    "north", across, "south", across, "west", along, "east", along)));
+        }
+        return parts;
+    }
+
+    /**
+     * A mushroom: a stem {@code stem} px from its middle to a side and {@code high} tall, and a cap {@code cap} px square
+     * whose top is at (u, 0) on the sheet and whose rim is under it.
+     */
+    static List<Object> decorMushroom(double cx, double y, double cz, double stem, double high, int cap, double capHigh, int u) {
+        Map<String, Object> side = decorFace("#mushroom", 1, 8, stem * 2, Math.min(8, high));
+        List<Object> parts = arr(obj("from", arr(cx - stem, y, cz - stem), "to", arr(cx + stem, y + high, cz + stem), "faces", obj(
+                "north", side, "south", side, "west", side, "east", side)));
+        parts.addAll(decorCap(cx, y + high, cz, cap, capHigh, u, 0, cap));
+        return parts;
+    }
+
+    /**
+     * A crystal with a point: {@code half} px from its middle to a side, {@code high} tall under the point, leant
+     * {@code angle} degrees about an axis through its foot. Its faces are the crystal texture's lit, plain and shaded strips.
+     */
+    static List<Object> decorCrystal(double cx, double y, double cz, double half, double high, String axis, double angle) {
+        List<Object> parts = new ArrayList<>();
+        double[][] boxes = {{half, y, y + high, 2}, {half / 2, y + high, y + high + half, 0}};
+        for (double[] b : boxes) {
+            double w = b[0] * 2;
+            double tall = Math.min(b[2] - b[1], 14);
+            Map<String, Object> part = obj("from", arr(cx - b[0], b[1], cz - b[0]), "to", arr(cx + b[0], b[2], cz + b[0]), "faces", obj(
+                    "up", decorFace("#crystal", 12, b[3] * 2, w, w), "north", decorFace("#crystal", 0, b[3], w, tall),
+                    "east", decorFace("#crystal", 4, b[3], w, tall), "south", decorFace("#crystal", 4, b[3], w, tall),
+                    "west", decorFace("#crystal", 8, b[3], w, tall)));
+            if (angle != 0) {
+                part.put("rotation", obj("angle", angle, "axis", axis, "origin", arr(cx, y, cz)));
+            }
+            part.put("light_emission", 4);
+            parts.add(part);
+        }
+        return parts;
+    }
+
     public static void main(String[] args) {
+        Legacy1201.clean();
         species();
         liquids();
         evolutions();
@@ -5439,6 +7909,8 @@ public class DataGen {
         newFeatures();
         chitinTiers();
         colonyUpdate();
+        colonyDecor();
+        frameWoodModels();
         researchLang();
         configLang();
         guideLang();
@@ -5446,6 +7918,12 @@ public class DataGen {
         sounds();
         ftbFaces();
         lang();
+        for (String id : SOILS.keySet()) {
+            if (!java.nio.file.Files.exists(DATA.resolve(NS + "/species/" + id + ".json"))) {
+                throw new IllegalStateException("SOILS names no species " + id);
+            }
+        }
+        Legacy1201.run();
         System.out.println("Wrote " + written + " files.");
     }
 

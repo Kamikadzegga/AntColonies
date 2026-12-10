@@ -13,7 +13,7 @@
     "consumption": 1.6
   },
   "liquid": {
-    "fluid": "enderio:fluid_nutrient_distillation_still",
+    "fluid": "enderio:nutrient_distillation",
     "droplet": "antcolonies:nutrient_distillation_droplet",
     "rate": 0.1
   },
@@ -34,15 +34,15 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "enderio"
     },
     {
       "type": "antcolonies:registered",
       "registry": "minecraft:fluid",
-      "value": "enderio:fluid_nutrient_distillation_still"
+      "value": "enderio:nutrient_distillation"
     },
     {
       "type": "antcolonies:registered",

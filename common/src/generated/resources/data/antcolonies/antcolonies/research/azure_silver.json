@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/azure_silver",
+  "material": "#forge:ingots/azure_silver",
   "species": "antcolonies:azure_silver",
   "tier": "advanced",
   "catalysts": [
@@ -8,9 +8,9 @@
       "count": 1
     }
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "silentgear"
     }
   ]

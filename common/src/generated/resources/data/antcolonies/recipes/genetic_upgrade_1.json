@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "X": {
+      "item": "antcolonies:genetic_circuit"
+    },
+    "B": {
+      "item": "antcolonies:upgrade_base"
+    }
+  },
+  "pattern": [" X ", "XBX", " X "],
+  "result": {
+    "item": "antcolonies:genetic_upgrade_1"
+  }
+}

@@ -9,6 +9,7 @@
     "crop": "#34566C"
   },
   "climate": "hot",
+  "soil": "dark",
   "diet": {
     "consumption": 1.9
   },
@@ -34,9 +35,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "oritech"
     },
     {

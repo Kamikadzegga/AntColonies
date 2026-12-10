@@ -1,0 +1,46 @@
+{
+  "from": "antcolonies:bullet",
+  "to": "antcolonies:bestiary",
+  "item": "iceandfire:troll_tusk",
+  "chance": 0.06,
+  "guaranteed_after": 24,
+  "min_stage": 2,
+  "min_population": 400,
+  "lab_amount": 8,
+  "forge:conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "iceandfire"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "iceandfire:troll_tusk"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "iceandfire:stymphalian_bird"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "iceandfire:ghost"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "iceandfire:siren"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "iceandfire:dread_ghoul"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "iceandfire:dread_thrall"
+    }
+  ]
+}

@@ -7,12 +7,12 @@ import com.antcolonies.AntColonies;
 import com.antcolonies.client.ClientHooks;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import com.antcolonies.port.ByteBufCodecs;
+import com.antcolonies.port.StreamCodec;
+import com.antcolonies.port.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import com.antcolonies.port.RegisterPayloadHandlersEvent;
+import com.antcolonies.port.IPayloadContext;
 
 /**
  * Server to one client: everything that player knows, their own part and their team's part apart.
@@ -24,10 +24,10 @@ public record KnowledgePayload(Knowledge personal, Optional<Knowledge> team, Lis
     public static final Type<KnowledgePayload> TYPE = new Type<>(AntColonies.id("knowledge"));
 
     /** One new discovery. */
-    public record News(Knowledge.Kind kind, Identifier id) {
+    public record News(Knowledge.Kind kind, ResourceLocation id) {
         static final StreamCodec<ByteBuf, News> STREAM_CODEC = StreamCodec.composite(
                 Knowledge.Kind.STREAM_CODEC, News::kind,
-                Identifier.STREAM_CODEC, News::id,
+                ByteBufCodecs.IDENTIFIER, News::id,
                 News::new);
     }
 
@@ -43,7 +43,7 @@ public record KnowledgePayload(Knowledge personal, Optional<Knowledge> team, Lis
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(TYPE, STREAM_CODEC, KnowledgePayload::handle);
+        event.registrar(AntColonies.NETWORK_VERSION).playToClient(TYPE, STREAM_CODEC, KnowledgePayload::handle);
     }
 
     private static void handle(KnowledgePayload payload, IPayloadContext context) {

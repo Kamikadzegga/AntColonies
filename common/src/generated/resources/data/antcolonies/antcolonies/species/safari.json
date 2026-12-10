@@ -1,0 +1,165 @@
+{
+  "tier": 1,
+  "category": "hunter",
+  "look": {
+    "body": "#6A4A24",
+    "gaster": "#D0A050",
+    "accent": "#F4E4C0",
+    "pattern": "speckled",
+    "size": 1.1
+  },
+  "climate": "hot",
+  "soil": "earth",
+  "diet": {
+    "consumption": 1.2
+  },
+  "production": {
+    "rate": 0.5,
+    "outputs": [
+      {
+        "item": "minecraft:grass",
+        "weight": 14
+      },
+      {
+        "item": "minecraft:stick",
+        "weight": 3.333
+      },
+      {
+        "item": "minecraft:bone",
+        "weight": 8
+      },
+      {
+        "item": "minecraft:dead_bush",
+        "weight": 6
+      },
+      {
+        "item": "minecraft:feather",
+        "weight": 6
+      }
+    ]
+  },
+  "combat": {
+    "strength": 1.0,
+    "targets": [
+      {
+        "entity": "livingthings:ostrich",
+        "weight": 14
+      },
+      {
+        "entity": "livingthings:crab",
+        "weight": 14
+      },
+      {
+        "entity": "livingthings:giraffe",
+        "weight": 12
+      },
+      {
+        "entity": "livingthings:elephant",
+        "weight": 10
+      },
+      {
+        "entity": "livingthings:flamingo",
+        "weight": 10
+      },
+      {
+        "entity": "livingthings:peacock",
+        "weight": 10
+      },
+      {
+        "entity": "livingthings:lion",
+        "weight": 8
+      },
+      {
+        "entity": "livingthings:shark",
+        "weight": 8
+      },
+      {
+        "entity": "livingthings:snail",
+        "weight": 8
+      },
+      {
+        "entity": "livingthings:koala",
+        "weight": 6
+      }
+    ]
+  },
+  "rearing": {
+    "cost": [
+      {
+        "ingredient": "antcolonies:royal_jelly",
+        "count": 1
+      },
+      {
+        "ingredient": "livingthings:shark_tooth",
+        "count": 4
+      }
+    ],
+    "time": 3600
+  },
+  "breeding": {
+    "eggs": 1.0,
+    "growth": 1.0
+  },
+  "signature_item": "livingthings:shark_tooth",
+  "forge:conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "livingthings"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "livingthings:shark_tooth"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:ostrich"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:crab"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:giraffe"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:elephant"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:flamingo"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:peacock"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:lion"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:shark"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:snail"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:koala"
+    }
+  ]
+}

@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "underground",
+  "soil": "dark",
   "diet": {
     "consumption": 1.4,
     "special_food": "crystal",
@@ -19,20 +20,20 @@
     "rate": 0.45,
     "outputs": [
       {
-        "tag": "c:gems/black_quartz",
+        "tag": "forge:gems/black_quartz",
         "weight": 40
       },
       {
-        "tag": "c:dusts/black_quartz",
+        "tag": "forge:dusts/black_quartz",
         "weight": 12
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 12
+        "weight": 4
       },
       {
         "item": "minecraft:calcite",
-        "weight": 6,
+        "weight": 2,
         "min_stage": 2
       }
     ]
@@ -57,9 +58,9 @@
     "eggs": 0.85,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "actuallyadditions"
     }
   ]

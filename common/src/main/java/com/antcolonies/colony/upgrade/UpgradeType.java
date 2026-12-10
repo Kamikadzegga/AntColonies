@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 
 import net.minecraft.util.StringRepresentable;
 
-/** The ten generic upgrades. Each comes in tiers 1-4; several in one block add up. */
+/** The eleven generic upgrades. Each comes in tiers 1-4; several in one block add up. */
 public enum UpgradeType implements StringRepresentable {
     /** Faster work at working sites, Genetic Laboratory processing, larvae growth in Nest Chambers. */
     SPEED("speed"),
@@ -25,7 +25,9 @@ public enum UpgradeType implements StringRepresentable {
     /** More ants housed (Terrarium, Nest Chamber) or working at one site. */
     POPULATION("population"),
     /** Better evolution chances (Terrarium only). */
-    EVOLUTION("evolution");
+    EVOLUTION("evolution"),
+    /** Colony Connector only: reaches further (tiers 1-3 by a percentage, tier 4 any distance in the dimension). */
+    RANGE("range");
 
     public static final Codec<UpgradeType> CODEC = StringRepresentable.fromEnum(UpgradeType::values);
     public static final int MAX_TIER = 4;

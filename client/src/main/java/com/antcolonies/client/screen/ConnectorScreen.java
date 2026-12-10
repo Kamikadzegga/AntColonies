@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.antcolonies.colony.model.Colony;
+import com.antcolonies.colony.network.ConnectorNetwork;
 import com.antcolonies.colony.network.ConnectorNote;
+import com.antcolonies.colony.upgrade.UpgradeEffects;
 import com.antcolonies.content.blockentity.ConnectorSettings;
 import com.antcolonies.content.blockentity.StructureBlockEntity;
 import com.antcolonies.content.blockentity.TerrariumBlockEntity;
@@ -14,18 +16,18 @@ import com.antcolonies.content.menu.StructureMenu;
 import com.antcolonies.core.config.AntConfig;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import com.antcolonies.port.ClientPacketDistributor;
 import org.jspecify.annotations.Nullable;
 
 /** A Colony Connector: its name and channel, what it does with food and with items, how it sends, and its filter. */
@@ -44,6 +46,10 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
     private static final int VALUE_W = 36;
     private static final int MORE_X = 96;
     private static final String G = "gui.antcolonies.connector.";
+    /** The view button's top, the highest thing drawn: from it to the hotbar's bottom is 240 rows, a 240 px window. */
+    private static final int CONTENT_TOP = 5;
+    /** The Claim button's width, at the right of the inventory's line. */
+    private static final int CLAIM_W = 36;
 
     private EditBox name;
     /** The name last sent, so closing does not send it again. */
@@ -62,6 +68,16 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
         return AntConfig.client(AntConfig.DETAILED_COLONY_VIEW);
     }
 
+    @Override
+    protected int contentTop() {
+        return CONTENT_TOP;
+    }
+
+    @Override
+    protected int contentBottom() {
+        return StructureMenu.inventoryY(menu.structure().kind()) + 58 + 17; // under the hotbar's slots
+    }
+
     // --- The name box ---
 
     @Override
@@ -72,7 +88,9 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
         name.setMaxLength(ConnectorSettings.MAX_NAME);
         name.setValue(old);
         Colony colony = colony();
-        name.setHint(colony == null ? Component.translatable(G + "name") : Tooltips.species(colony.species()));
+        Component hint = colony == null ? Component.translatable(G + "name") : Tooltips.species(colony.species());
+        // The newer game greys an unstyled hint itself; 1.20.1 draws it in the text colour.
+        name.setHint(hint.getStyle().isEmpty() ? hint.copy().withStyle(ChatFormatting.DARK_GRAY) : hint);
         addRenderableWidget(name);
     }
 
@@ -83,34 +101,34 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
 
     private void sendName() {
         String typed = ConnectorSettings.clean(name.getValue());
-        if (!typed.equals(savedName()) && !typed.equals(sent)) {
+        if (menu.mayChange() && !typed.equals(savedName()) && !typed.equals(sent)) {
             sent = typed;
             ClientPacketDistributor.sendToServer(new RenameConnectorPayload(typed));
         }
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
-        if (name.isFocused() && !event.isEscape()) {
-            if (event.isConfirmation()) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (name.isFocused() && keyCode != 256 && menu.mayChange()) {
+            if ((keyCode == 257 || keyCode == 335)) {
                 sendName();
                 setFocused(null);
                 return true;
             }
             // Letters that are keys too (the inventory key) belong to the name.
-            name.keyPressed(event);
+            name.keyPressed(keyCode, scanCode, modifiers);
             return true;
         }
-        return super.keyPressed(event);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (name.isFocused() && !name.isMouseOver(event.x(), event.y())) {
+    public boolean mouseClicked(double eventX, double eventY, int eventButton) {
+        if (name.isFocused() && !name.isMouseOver(eventX, eventY)) {
             sendName();
             setFocused(null);
         }
-        return super.mouseClicked(event, doubleClick);
+        return super.mouseClicked(eventX, eventY, eventButton);
     }
 
     /** The name goes out before the close: after it the server no longer has this connector's menu open. */
@@ -130,10 +148,30 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
     // --- The page ---
 
     @Override
-    protected void extractPage(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void renderLabels(GuiGraphics graphics, int xm, int ym) {
+        super.renderLabels(graphics, xm, ym);
+        stockCounts(graphics);
+        // Whose it is, on the inventory's line at the right: it trades only with its owner's connectors and their team's.
+        ConnectorSettings settings = menu.structure().connector();
+        if (settings == null) {
+            return;
+        }
+        String text = settings.owner != null ? Component.translatable(G + "owner", settings.ownerName).getString()
+                : Component.translatable(settings.open ? G + "unclaimed" : G + "unclaimed.closed").getString();
+        int left = inventoryLabelX + font.width(playerInventoryTitle) + 8;
+        // An unowned one has its Claim button at the end of the line.
+        int right = imageWidth - 8 - (settings.owner == null ? CLAIM_W + 4 : 0);
+        String shown = fit(text, right - left);
+        int x = right - font.width(shown);
+        graphics.drawString(font, shown, x, inventoryLabelY, settings.owner != null ? DIM : WARN, false);
+        noteDrawn(shown, leftPos + x, topPos + inventoryLabelY);
+    }
+
+    @Override
+    protected void extractPage(GuiGraphics graphics, int mouseX, int mouseY) {
         channelSwatches.clear();
         String view = Component.translatable(detailed() ? "gui.antcolonies.view.detailed" : "gui.antcolonies.view.visual").getString();
-        toggle(imageWidth - 48, 4, 40, 13, view, BUTTON_VIEW, List.of(Component.translatable("gui.antcolonies.view"),
+        toggle(imageWidth - 48, CONTENT_TOP, 40, 13, view, BUTTON_VIEW, List.of(Component.translatable("gui.antcolonies.view"),
                 Component.translatable(detailed() ? G + "view.detailed.hint" : G + "view.visual.hint").withStyle(ChatFormatting.GRAY),
                 Component.translatable("gui.antcolonies.view.click").withStyle(ChatFormatting.DARK_GRAY)), detailed());
         // Beside the title: whether it has a colony, and how many others it reaches.
@@ -150,21 +188,54 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
         for (int c = 0; c < 16; c++) {
             int bx = 130 + c * 7;
             button(bx, 19, 7, 12, "", StructureMenu.CHANNEL + c, List.of(Component.translatable("gui.antcolonies.network.channel",
-                    Component.translatable("color.minecraft." + DyeColor.byId(c).getName())),
-                    Component.translatable(G + "channel.hint", AntConfig.get(AntConfig.CONNECTOR_RANGE)).withStyle(ChatFormatting.GRAY)), true);
+                    Component.translatable("color.minecraft." + DyeColor.byId(c).getName())), channelHint().withStyle(ChatFormatting.GRAY)), true);
             channelSwatches.add(new int[] {bx, 19, c, c == channel ? 1 : 0});
         }
         foodPanel(graphics);
         itemPanel(graphics);
         sendingRow(graphics);
+        ConnectorSettings settings = menu.structure().connector();
+        if (settings != null && settings.owner == null) {
+            boolean may = minecraft.player != null && !minecraft.player.isSpectator();
+            button(imageWidth - 8 - CLAIM_W, inventoryLabelY - 2, CLAIM_W, 12, Component.translatable(G + "claim").getString(), StructureMenu.CLAIM,
+                    List.of(Component.translatable(G + "claim"), Component.translatable(G + "claim.hint").withStyle(ChatFormatting.GRAY)), may);
+        }
         // Over the filter: what its slots mean now.
         boolean sendsItems = menu.data(StructureBlockEntity.DATA_ITEM_MODE) == ConnectorSettings.SEND;
         boolean allBut = menu.data(StructureBlockEntity.DATA_FILTER_MODE) == ConnectorSettings.ALL_BUT;
         String filter = Component.translatable(G + (!sendsItems ? "filter.unused" : allBut ? "filter.all_but.label" : "filter.only.label")).getString();
-        label(graphics, fit(filter, 162), StructureMenu.CONNECTOR_SLOT_X, StructureMenu.FILTER_Y - 11, sendsItems ? LABEL : FAINT);
+        // On the same line, over the two Range Upgrade slots: how far this connector reaches.
+        int range = menu.data(StructureBlockEntity.DATA_REACH);
+        boolean upgraded = range != AntConfig.get(AntConfig.CONNECTOR_RANGE);
+        String reachLine = reachText(range).getString();
+        int reachX = StructureMenu.CONNECTOR_UPGRADE_X + 34 - font.width(reachLine);
+        label(graphics, reachLine, reachX, StructureMenu.FILTER_Y - 11, upgraded ? GOOD : DIM);
+        label(graphics, fit(filter, reachX - 6 - StructureMenu.CONNECTOR_SLOT_X), StructureMenu.CONNECTOR_SLOT_X, StructureMenu.FILTER_Y - 11,
+                sendsItems ? LABEL : FAINT);
+        readOnly();
     }
 
-    private void foodPanel(GuiGraphicsExtractor graphics) {
+    /** Someone else's connector is only looked at: its buttons go inactive (the chosen modes stay lit) and its name cannot be typed. */
+    private void readOnly() {
+        boolean may = menu.mayChange();
+        name.setEditable(may);
+        if (!may) {
+            buttons.replaceAll(b -> b.id() == BUTTON_VIEW || b.selected() ? b
+                    : new Button(b.x(), b.y(), b.w(), b.h(), b.label(), b.id(), b.tooltip(), false, false));
+        }
+    }
+
+    private static Component reachText(int reach) {
+        return reach == ConnectorNetwork.ANY_DISTANCE ? Component.translatable(G + "range.any") : Component.translatable(G + "range", reach);
+    }
+
+    private MutableComponent channelHint() {
+        int reach = menu.data(StructureBlockEntity.DATA_REACH);
+        return reach == ConnectorNetwork.ANY_DISTANCE ? Component.translatable(G + "channel.hint.any")
+                : Component.translatable(G + "channel.hint", reach);
+    }
+
+    private void foodPanel(GuiGraphics graphics) {
         int x = FOOD_X + 4;
         int y = PANEL_Y;
         drawWell(graphics, leftPos + FOOD_X, topPos + y, PANEL_W, PANEL_H);
@@ -200,7 +271,7 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
         note(graphics, note, x, y + 53);
     }
 
-    private void itemPanel(GuiGraphicsExtractor graphics) {
+    private void itemPanel(GuiGraphics graphics) {
         int x = ITEMS_X + 4;
         int y = PANEL_Y;
         drawWell(graphics, leftPos + ITEMS_X, topPos + y, PANEL_W, PANEL_H);
@@ -229,10 +300,10 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
     }
 
     /** Speed and order: how this connector sends, food and items alike. */
-    private void sendingRow(GuiGraphicsExtractor graphics) {
+    private void sendingRow(GuiGraphics graphics) {
         boolean sends = menu.data(StructureBlockEntity.DATA_FOOD_MODE) == ConnectorSettings.SUPPLY
                 || menu.data(StructureBlockEntity.DATA_ITEM_MODE) == ConnectorSettings.SEND;
-        int speed = Math.clamp(menu.data(StructureBlockEntity.DATA_INTERVAL), 0, ConnectorSettings.INTERVALS.length - 1);
+        int speed = Mth.clamp(menu.data(StructureBlockEntity.DATA_INTERVAL), 0, ConnectorSettings.INTERVALS.length - 1);
         int seconds = ConnectorSettings.INTERVALS[speed];
         int x = FOOD_X + 4;
         label(graphics, Component.translatable(G + "speed"), x, SENDING_Y + 2, sends ? LABEL : FAINT);
@@ -244,7 +315,7 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
         } else {
             pips(graphics, x, SENDING_Y, speed + 1, ConnectorSettings.INTERVALS.length, sends ? 0xFF6CF08A : 0xFF2B3B48);
         }
-        int order = Math.clamp(menu.data(StructureBlockEntity.DATA_ORDER), 0, 2);
+        int order = Mth.clamp(menu.data(StructureBlockEntity.DATA_ORDER), 0, 2);
         int ox = ITEMS_X + 4;
         label(graphics, Component.translatable(G + "order"), ox, SENDING_Y + 2, sends ? LABEL : FAINT);
         button(ox + LESS_X, SENDING_Y, PANEL_W - 8 - LESS_X, 12, Component.translatable(G + "order." + order).getString(),
@@ -255,7 +326,7 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
     // --- Parts ---
 
     /** A panel's title; right of it what moved a minute (Detailed) or dots running the way it moves (Visual). */
-    private void header(GuiGraphicsExtractor graphics, int x, int y, String key, double in, double out, ConnectorNote note, int color) {
+    private void header(GuiGraphics graphics, int x, int y, String key, double in, double out, ConnectorNote note, int color) {
         label(graphics, Component.translatable(key), x, y + 3, LABEL);
         int right = x + PANEL_W - 8;
         if (detailed()) {
@@ -283,15 +354,15 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
         }
     }
 
-    private void stepper(GuiGraphicsExtractor graphics, int x, int y, String key, int less, int more, boolean canLess, boolean canMore,
+    private void stepper(GuiGraphics graphics, int x, int y, String key, int less, int more, boolean canLess, boolean canMore,
                          Component hint) {
         label(graphics, Component.translatable(key), x, y + 2, LABEL);
         button(x + LESS_X, y, 12, 12, "-", less, List.of(hint), canLess);
         button(x + MORE_X, y, 12, 12, "+", more, List.of(hint), canMore);
     }
 
-    private void packageRow(GuiGraphicsExtractor graphics, int x, int y, int index, int[] sizes, int cap, int less, int more, String hintKey) {
-        int at = Math.clamp(index, 0, sizes.length - 1);
+    private void packageRow(GuiGraphics graphics, int x, int y, int index, int[] sizes, int cap, int less, int more, String hintKey) {
+        int at = Mth.clamp(index, 0, sizes.length - 1);
         int size = Math.min(sizes[at], cap);
         stepper(graphics, x, y, G + "package", less, more, at > 0, at < sizes.length - 1 && sizes[at] < cap,
                 Component.translatable(hintKey, size));
@@ -302,17 +373,17 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
         }
     }
 
-    private void value(GuiGraphicsExtractor graphics, int x, int y, String text) {
+    private void value(GuiGraphics graphics, int x, int y, String text) {
         value(graphics, x, y, text, LABEL);
     }
 
     /** A stepper's value, centred between its buttons. */
-    private void value(GuiGraphicsExtractor graphics, int x, int y, String text, int color) {
+    private void value(GuiGraphics graphics, int x, int y, String text, int color) {
         label(graphics, text, x + VALUE_X + (VALUE_W - font.width(text) + 1) / 2, y + 2, color);
     }
 
     /** A stepper's value as a row of pips. */
-    private void pips(GuiGraphicsExtractor graphics, int x, int y, int lit, int total, int color) {
+    private void pips(GuiGraphics graphics, int x, int y, int lit, int total, int color) {
         int pitch = total > 6 ? 4 : 6;
         int left = leftPos + x + VALUE_X + (VALUE_W - total * pitch + 1) / 2;
         for (int i = 0; i < total; i++) {
@@ -323,15 +394,15 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
     }
 
     /** The colony's own food bar with a mark at the level set. */
-    private void level(GuiGraphicsExtractor graphics, int x, int y, double has, double set) {
+    private void level(GuiGraphics graphics, int x, int y, double has, double set) {
         int left = leftPos + x + VALUE_X + 1;
         drawBar(graphics, left, topPos + y + 3, VALUE_W - 2, 6, has, 0xFFE0B040);
-        int mark = left + (int) Math.round((VALUE_W - 3) * Math.clamp(set, 0, 1));
+        int mark = left + (int) Math.round((VALUE_W - 3) * Mth.clamp(set, 0, 1));
         graphics.fill(mark, topPos + y + 1, mark + 1, topPos + y + 11, 0xFFFFFFFF);
     }
 
     /** Why it moves or doesn't: two lines at most, the rest on hover. */
-    private void note(GuiGraphicsExtractor graphics, ConnectorNote note, int x, int y) {
+    private void note(GuiGraphics graphics, ConnectorNote note, int x, int y) {
         int color = switch (note.tone()) {
             case GOOD -> GOOD;
             case QUIET -> DIM;
@@ -368,32 +439,46 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
     }
 
     /** Over each named item, like a stack's count: how many of it stay in the Storage. */
-    @Override
-    protected void extractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY) {
-        super.extractSlot(graphics, slot, mouseX, mouseY);
-        if (!filterSlot(slot) || !slot.hasItem() || menu.data(StructureBlockEntity.DATA_FILTER_MODE) == ConnectorSettings.ALL_BUT) {
+    private void stockCounts(GuiGraphics graphics) {
+        if (menu.data(StructureBlockEntity.DATA_FILTER_MODE) == ConnectorSettings.ALL_BUT) {
             return;
         }
-        int stock = menu.data(StructureBlockEntity.DATA_STOCK + slot.getContainerSlot());
-        if (stock > 0) {
-            String text = stock >= 1000 ? stock / 1000 + "k" : String.valueOf(stock);
-            graphics.nextStratum();
-            graphics.text(font, text, slot.x + 17 - font.width(text), slot.y + 9, 0xFFFFE08A, true);
+        for (Slot slot : menu.slots) {
+            if (!filterSlot(slot) || !slot.hasItem()) {
+                continue;
+            }
+            int stock = menu.data(StructureBlockEntity.DATA_STOCK + slot.getContainerSlot());
+            if (stock > 0) {
+                String text = stock >= 1000 ? stock / 1000 + "k" : String.valueOf(stock);
+                itemCount(graphics, text, slot.x + 17 - font.width(text), slot.y + 9, 0xFFFFE08A);
+            }
         }
     }
 
     @Override
-    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double x, double y, double scrollY) {
         if (filterSlot(hoveredSlot) && hoveredSlot.hasItem() && scrollY != 0
                 && menu.data(StructureBlockEntity.DATA_FILTER_MODE) == ConnectorSettings.ONLY) {
             onButton((scrollY > 0 ? StructureMenu.STOCK_MORE : StructureMenu.STOCK_LESS) + hoveredSlot.getContainerSlot());
             return true;
         }
-        return super.mouseScrolled(x, y, scrollX, scrollY);
+        return super.mouseScrolled(x, y, scrollY);
     }
 
     @Override
-    protected void extractPageTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void drawSlotBackground(GuiGraphics graphics, Slot slot, int x, int y) {
+        super.drawSlotBackground(graphics, slot, x, y);
+        if (slot.container == menu.structure().upgrades() && !slot.hasItem()) {
+            drawGlyph(graphics, "upgrade", x, y);
+        }
+    }
+
+    @Override
+    protected void extractPageTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (hoveredSlot != null && hoveredSlot.container == menu.structure().upgrades() && !hoveredSlot.hasItem()) {
+            graphics.renderComponentTooltip(font, UpgradeEffects.Host.of(menu.structure().kind()).slotLines(), mouseX, mouseY);
+            return;
+        }
         if (!filterSlot(hoveredSlot)) {
             return;
         }
@@ -413,7 +498,7 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
             }
             lines.add(Component.translatable(G + "filter.clear").withStyle(ChatFormatting.DARK_GRAY));
         }
-        graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+        graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
     }
 
     // --- Buttons ---
@@ -426,18 +511,21 @@ public class ConnectorScreen extends AntScreen<StructureMenu> {
             clickSound();
             return;
         }
+        if (!menu.mayChange()) {
+            return;
+        }
         super.onButton(id);
     }
 
     @Override
-    protected void drawButton(GuiGraphicsExtractor graphics, Button button, boolean hovered) {
+    protected void drawButton(GuiGraphics graphics, Button button, boolean hovered) {
         super.drawButton(graphics, button, hovered);
         for (int[] swatch : channelSwatches) {
             if (button.x() == leftPos + swatch[0] && button.y() == topPos + swatch[1]) {
-                int color = 0xFF000000 | DyeColor.byId(swatch[2]).getTextureDiffuseColor();
+                int color = 0xFF000000 | dyeRgb(DyeColor.byId(swatch[2]));
                 graphics.fill(button.x() + 1, button.y() + 1, button.x() + button.w() - 1, button.y() + button.h() - 1, color);
                 if (swatch[3] == 1) {
-                    graphics.outline(button.x() - 1, button.y() - 1, button.w() + 2, button.h() + 2, 0xFFFFFFFF);
+                    graphics.renderOutline(button.x() - 1, button.y() - 1, button.w() + 2, button.h() + 2, 0xFFFFFFFF);
                 }
             }
         }

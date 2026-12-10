@@ -9,19 +9,23 @@ import com.antcolonies.core.registry.ModDecor;
 
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.FlowerBedBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.MultifaceBlock;
+import net.minecraft.world.level.block.PinkPetalsBlock;
 import net.minecraft.world.level.block.PointedDripstoneBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.neoforged.neoforge.common.Tags;
+import net.minecraftforge.common.Tags;
 
 /** What an anthill looks like where it stands: its mound's shape and earth, its tunnels' walls, and what grows on and around it. */
 public enum AnthillTheme {
@@ -38,6 +42,7 @@ public enum AnthillTheme {
     BIRCH(Shape.CONE),
     DARK_FOREST(Shape.DOME),
     FLOWER(Shape.CONE),
+    /** 1.20.1 has no pale garden: never picked by biome, kept for its name; its blocks are the closest 1.20.1 ones. */
     PALE_GARDEN(Shape.MOSSY),
     BAMBOO(Shape.CONE),
     OLD_GROWTH(Shape.DOME),
@@ -161,9 +166,6 @@ public enum AnthillTheme {
         if (biome.is(Tags.Biomes.IS_MUSHROOM)) {
             return MUSHROOM;
         }
-        if (biome.is(Biomes.PALE_GARDEN)) {
-            return PALE_GARDEN;
-        }
         if (biome.is(Tags.Biomes.IS_SWAMP) || biome.is(Biomes.MANGROVE_SWAMP)) {
             return SWAMP;
         }
@@ -177,41 +179,70 @@ public enum AnthillTheme {
             return SAVANNA;
         }
         // Ice before snow, and snow before the trees it lies on.
-        if (biome.is(Tags.Biomes.IS_ICY)) {
+        if (in(biome, IS_ICY, Biomes.ICE_SPIKES, Biomes.FROZEN_PEAKS)) {
             return ICE;
         }
         if (biome.is(Tags.Biomes.IS_SNOWY)) {
             return SNOWY;
         }
         if (biome.is(BiomeTags.IS_TAIGA)) {
-            return biome.is(Tags.Biomes.IS_OLD_GROWTH) ? OLD_GROWTH : TAIGA;
+            return in(biome, IS_OLD_GROWTH, Biomes.OLD_GROWTH_PINE_TAIGA, Biomes.OLD_GROWTH_SPRUCE_TAIGA) ? OLD_GROWTH : TAIGA;
         }
         if (biome.is(Biomes.CHERRY_GROVE)) {
             return CHERRY;
         }
-        if (biome.is(Tags.Biomes.IS_BIRCH_FOREST)) {
+        if (in(biome, IS_BIRCH_FOREST, Biomes.BIRCH_FOREST, Biomes.OLD_GROWTH_BIRCH_FOREST)) {
             return BIRCH;
         }
-        if (biome.is(Tags.Biomes.IS_DARK_FOREST)) {
+        if (in(biome, IS_DARK_FOREST, Biomes.DARK_FOREST)) {
             return DARK_FOREST;
         }
-        if (biome.is(Tags.Biomes.IS_FLOWER_FOREST) || biome.is(Tags.Biomes.IS_FLORAL)) {
+        if (in(biome, IS_FLOWER_FOREST, Biomes.FLOWER_FOREST) || in(biome, IS_FLORAL, Biomes.SUNFLOWER_PLAINS, Biomes.MEADOW)) {
             return FLOWER;
         }
         if (biome.is(BiomeTags.IS_BEACH)) {
             return BEACH;
         }
         // Bare rock last: a mountain that is also a forest or a meadow keeps that look.
-        if (biome.is(Tags.Biomes.IS_STONY_SHORES) || biome.is(Tags.Biomes.IS_WINDSWEPT) || biome.is(Tags.Biomes.IS_MOUNTAIN_PEAK)
+        if (in(biome, IS_STONY_SHORES, Biomes.STONY_SHORE) || in(biome, IS_WINDSWEPT, Biomes.WINDSWEPT_HILLS, Biomes.WINDSWEPT_GRAVELLY_HILLS,
+                Biomes.WINDSWEPT_FOREST, Biomes.WINDSWEPT_SAVANNA) || biome.is(Tags.Biomes.IS_PEAK)
                 || biome.is(Biomes.STONY_PEAKS)) {
             return MOUNTAIN;
         }
         return TEMPERATE;
     }
 
+    // --- 1.20.1 has no such c: biome tags: the tag (some mods fill it) or the vanilla biomes newer versions put in it ---
+
+    private static final TagKey<Biome> IS_ICY = common("is_icy");
+    private static final TagKey<Biome> IS_OLD_GROWTH = common("is_old_growth");
+    private static final TagKey<Biome> IS_BIRCH_FOREST = common("is_birch_forest");
+    private static final TagKey<Biome> IS_DARK_FOREST = common("is_dark_forest");
+    private static final TagKey<Biome> IS_FLOWER_FOREST = common("is_flower_forest");
+    private static final TagKey<Biome> IS_FLORAL = common("is_floral");
+    private static final TagKey<Biome> IS_STONY_SHORES = common("is_stony_shores");
+    private static final TagKey<Biome> IS_WINDSWEPT = common("is_windswept");
+
+    private static TagKey<Biome> common(String name) {
+        return TagKey.create(Registries.BIOME, new ResourceLocation("c", name));
+    }
+
+    @SafeVarargs
+    private static boolean in(Holder<Biome> biome, TagKey<Biome> tag, ResourceKey<Biome>... members) {
+        if (biome.is(tag)) {
+            return true;
+        }
+        for (ResourceKey<Biome> member : members) {
+            if (biome.is(member)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** A Nether anthill's look: by the biome, or by its name where another mod has its own forest, valley or delta. */
     public static AnthillTheme ofNether(Holder<Biome> biome) {
-        String name = biome.unwrapKey().map(key -> key.identifier().getPath()).orElse("");
+        String name = biome.unwrapKey().map(key -> key.location().getPath()).orElse("");
         if (biome.is(Biomes.CRIMSON_FOREST) || name.contains("crimson")) {
             return CRIMSON;
         }
@@ -340,9 +371,9 @@ public enum AnthillTheme {
             case FLOWER -> top ? roll < 0.55 ? Blocks.GRASS_BLOCK : roll < 0.8 ? Blocks.MOSS_BLOCK : roll < 0.92 ? Blocks.ROOTED_DIRT
                     : Blocks.FLOWERING_AZALEA_LEAVES
                     : roll < 0.45 ? ModDecor.ANTHILL_SOIL.get() : roll < 0.7 ? Blocks.DIRT : roll < 0.9 ? Blocks.ROOTED_DIRT : Blocks.COARSE_DIRT;
-            case PALE_GARDEN -> top ? roll < 0.6 ? Blocks.PALE_MOSS_BLOCK : roll < 0.8 ? Blocks.PALE_OAK_LEAVES : roll < 0.92 ? Blocks.PALE_OAK_WOOD
+            case PALE_GARDEN -> top ? roll < 0.6 ? Blocks.MOSS_BLOCK : roll < 0.8 ? Blocks.DARK_OAK_LEAVES : roll < 0.92 ? Blocks.DARK_OAK_WOOD
                     : Blocks.ROOTED_DIRT
-                    : roll < 0.4 ? ModDecor.ANTHILL_SOIL.get() : roll < 0.65 ? Blocks.ROOTED_DIRT : roll < 0.85 ? Blocks.PALE_MOSS_BLOCK
+                    : roll < 0.4 ? ModDecor.ANTHILL_SOIL.get() : roll < 0.65 ? Blocks.ROOTED_DIRT : roll < 0.85 ? Blocks.MOSS_BLOCK
                     : Blocks.COARSE_DIRT;
             case BAMBOO -> top ? roll < 0.38 ? Blocks.PODZOL : roll < 0.58 ? Blocks.MOSS_BLOCK : roll < 0.9 ? Blocks.BAMBOO_BLOCK : Blocks.MUD
                     : roll < 0.4 ? Blocks.MUD : roll < 0.6 ? Blocks.PODZOL : roll < 0.8 ? ModDecor.ANTHILL_SOIL.get() : Blocks.BAMBOO_BLOCK;
@@ -368,20 +399,21 @@ public enum AnthillTheme {
     public BlockState topping(double roll, boolean onMound) {
         return switch (this) {
             case SNOWY -> onMound || roll < 0.5 ? Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 1 + (int) (roll * 10) % 3) : null;
-            case CHERRY -> roll < (onMound ? 0.35 : 0.3) ? Blocks.PINK_PETALS.defaultBlockState().setValue(FlowerBedBlock.AMOUNT, 1 + (int) (roll * 40) % 4)
-                    .setValue(FlowerBedBlock.FACING, Direction.from2DDataValue((int) (roll * 97) % 4)) : null;
+            case CHERRY -> roll < (onMound ? 0.35 : 0.3) ? Blocks.PINK_PETALS.defaultBlockState().setValue(PinkPetalsBlock.AMOUNT, 1 + (int) (roll * 40) % 4)
+                    .setValue(PinkPetalsBlock.FACING, Direction.from2DDataValue((int) (roll * 97) % 4)) : null;
             case MUSHROOM -> roll < (onMound ? 0.1 : 0.04) ? (roll < 0.05 ? Blocks.RED_MUSHROOM : Blocks.BROWN_MUSHROOM).defaultBlockState() : null;
             case TAIGA -> !onMound && roll < 0.12 ? Blocks.FERN.defaultBlockState() : null;
             case JUNGLE -> !onMound && roll < 0.1 ? Blocks.FERN.defaultBlockState() : onMound && roll < 0.05 ? Blocks.MOSS_CARPET.defaultBlockState() : null;
             case DESERT, BADLANDS -> !onMound && roll < 0.035 ? Blocks.DEAD_BUSH.defaultBlockState() : null;
             case SAVANNA -> !onMound && roll < 0.05 ? Blocks.DEAD_BUSH.defaultBlockState() : null;
             case NETHER -> onMound && roll < 0.06 ? Blocks.CRIMSON_ROOTS.defaultBlockState() : null;
-            case BIRCH -> roll < 0.22 ? flowerBed(Blocks.WILDFLOWERS, roll) : !onMound && roll < 0.34 ? litter(roll) : null;
+            // 1.20.1 has no wildflowers nor leaf litter: daisies and dandelions, and bare ground.
+            case BIRCH -> roll < 0.22 ? (roll < 0.11 ? Blocks.DANDELION : Blocks.OXEYE_DAISY).defaultBlockState() : null;
             case DARK_FOREST -> roll < (onMound ? 0.06 : 0.05) ? (roll < 0.02 ? Blocks.RED_MUSHROOM : Blocks.BROWN_MUSHROOM).defaultBlockState()
-                    : !onMound && roll < 0.17 ? litter(roll) : null;
+                    : null;
             case FLOWER -> roll < (onMound ? 0.4 : 0.18) ? FLOWERS[(int) (roll * 1000) % FLOWERS.length].defaultBlockState() : null;
-            case PALE_GARDEN -> onMound ? roll < 0.35 ? Blocks.PALE_MOSS_CARPET.defaultBlockState() : null
-                    : roll < 0.05 ? Blocks.CLOSED_EYEBLOSSOM.defaultBlockState() : roll < 0.17 ? Blocks.PALE_MOSS_CARPET.defaultBlockState() : null;
+            case PALE_GARDEN -> onMound ? roll < 0.35 ? Blocks.MOSS_CARPET.defaultBlockState() : null
+                    : roll < 0.05 ? Blocks.LILY_OF_THE_VALLEY.defaultBlockState() : roll < 0.17 ? Blocks.MOSS_CARPET.defaultBlockState() : null;
             case BAMBOO -> roll < 0.07 ? Blocks.BAMBOO_SAPLING.defaultBlockState() : !onMound && roll < 0.15 ? Blocks.FERN.defaultBlockState() : null;
             case OLD_GROWTH -> roll < (onMound ? 0.08 : 0.12) ? Blocks.FERN.defaultBlockState()
                     : !onMound && roll < 0.16 ? Blocks.BROWN_MUSHROOM.defaultBlockState() : null;
@@ -393,16 +425,6 @@ public enum AnthillTheme {
             case END_HIGHLANDS -> onMound && roll < 0.05 ? Blocks.CHORUS_FLOWER.defaultBlockState() : null;
             default -> null;
         };
-    }
-
-    /** Petals or wildflowers: one to four of them, turned any way. */
-    private static BlockState flowerBed(Block block, double roll) {
-        return block.defaultBlockState().setValue(FlowerBedBlock.AMOUNT, 1 + (int) (roll * 400) % 4)
-                .setValue(FlowerBedBlock.FACING, Direction.from2DDataValue((int) (roll * 970) % 4));
-    }
-
-    private static BlockState litter(double roll) {
-        return Blocks.LEAF_LITTER.defaultBlockState().trySetValue(BlockStateProperties.HORIZONTAL_FACING, Direction.from2DDataValue((int) (roll * 970) % 4));
     }
 
     public BlockState trail() {
@@ -483,9 +505,9 @@ public enum AnthillTheme {
                     : roll < 0.45 ? ModDecor.PACKED_ANTHILL_SOIL.get() : roll < 0.65 ? Blocks.ROOTED_DIRT : roll < 0.85 ? Blocks.MOSS_BLOCK
                     : Blocks.COARSE_DIRT;
             // Pale wood, and the resin that seeps from it.
-            case PALE_GARDEN -> floor ? roll < 0.5 ? Blocks.PALE_MOSS_BLOCK : ModDecor.ANTHILL_SOIL.get()
-                    : roll < 0.4 ? ModDecor.PACKED_ANTHILL_SOIL.get() : roll < 0.62 ? Blocks.PALE_OAK_WOOD : roll < 0.8 ? Blocks.STRIPPED_PALE_OAK_WOOD
-                    : roll < 0.94 ? Blocks.PALE_MOSS_BLOCK : Blocks.RESIN_BLOCK;
+            case PALE_GARDEN -> floor ? roll < 0.5 ? Blocks.MOSS_BLOCK : ModDecor.ANTHILL_SOIL.get()
+                    : roll < 0.4 ? ModDecor.PACKED_ANTHILL_SOIL.get() : roll < 0.62 ? Blocks.DARK_OAK_WOOD : roll < 0.8 ? Blocks.STRIPPED_BIRCH_WOOD
+                    : roll < 0.94 ? Blocks.MOSS_BLOCK : Blocks.HONEYCOMB_BLOCK;
             case BAMBOO -> floor ? roll < 0.4 ? Blocks.PODZOL : roll < 0.7 ? Blocks.MUD : Blocks.MOSS_BLOCK
                     : roll < 0.35 ? Blocks.PACKED_MUD : roll < 0.6 ? Blocks.BAMBOO_BLOCK : roll < 0.75 ? Blocks.STRIPPED_BAMBOO_BLOCK
                     : ModDecor.PACKED_ANTHILL_SOIL.get();
@@ -510,7 +532,7 @@ public enum AnthillTheme {
         return switch (this) {
             case TEMPERATE, TAIGA, CHERRY, SAVANNA, BIRCH, DARK_FOREST, FLOWER, OLD_GROWTH -> roll < 0.05 ? Blocks.HANGING_ROOTS.defaultBlockState() : null;
             case JUNGLE, SWAMP, BAMBOO -> roll < 0.05 ? Blocks.HANGING_ROOTS.defaultBlockState() : roll < 0.11 ? lichen : null;
-            case PALE_GARDEN -> roll < 0.08 ? Blocks.PALE_HANGING_MOSS.defaultBlockState() : null;
+            case PALE_GARDEN -> roll < 0.08 ? Blocks.HANGING_ROOTS.defaultBlockState() : null;
             case CRIMSON -> roll < 0.07 ? Blocks.WEEPING_VINES.defaultBlockState() : null;
             // Stone drips: small stalactites.
             case MOUNTAIN -> roll < 0.04 ? Blocks.POINTED_DRIPSTONE.defaultBlockState().setValue(PointedDripstoneBlock.TIP_DIRECTION, Direction.DOWN) : null;
@@ -524,7 +546,7 @@ public enum AnthillTheme {
             case JUNGLE -> roll < 0.18 ? Blocks.MOSS_CARPET.defaultBlockState() : null;
             case SNOWY, ICE -> roll < 0.15 ? Blocks.SNOW.defaultBlockState() : null;
             case FLOWER, BAMBOO -> roll < 0.08 ? Blocks.MOSS_CARPET.defaultBlockState() : null;
-            case PALE_GARDEN -> roll < 0.15 ? Blocks.PALE_MOSS_CARPET.defaultBlockState() : null;
+            case PALE_GARDEN -> roll < 0.15 ? Blocks.MOSS_CARPET.defaultBlockState() : null;
             case TAIGA -> roll < 0.06 ? Blocks.MOSS_CARPET.defaultBlockState() : null;
             default -> null;
         };
@@ -539,7 +561,7 @@ public enum AnthillTheme {
             case BIRCH -> Blocks.BIRCH_WOOD;
             case DARK_FOREST -> Blocks.DARK_OAK_WOOD;
             case CHERRY -> Blocks.CHERRY_WOOD;
-            case PALE_GARDEN -> Blocks.PALE_OAK_WOOD;
+            case PALE_GARDEN -> Blocks.DARK_OAK_WOOD;
             case SAVANNA -> Blocks.ACACIA_WOOD;
             case JUNGLE -> Blocks.JUNGLE_WOOD;
             case BAMBOO -> Blocks.BAMBOO_BLOCK;
@@ -588,7 +610,7 @@ public enum AnthillTheme {
     /** What hangs from the ceilings of the rooms, if anything does. */
     public BlockState hanging() {
         Block block = switch (this) {
-            case PALE_GARDEN -> Blocks.PALE_HANGING_MOSS;
+            case PALE_GARDEN -> Blocks.HANGING_ROOTS;
             case NETHER, CRIMSON -> Blocks.WEEPING_VINES;
             case DESERT, BADLANDS, BEACH, SNOWY, ICE, MOUNTAIN, WARPED, SOUL_VALLEY, BASALT, END, END_HIGHLANDS -> null;
             default -> Blocks.HANGING_ROOTS;
@@ -602,7 +624,7 @@ public enum AnthillTheme {
             case TAIGA, OLD_GROWTH, DARK_FOREST, MUSHROOM -> roll < 0.5 ? Blocks.BROWN_MUSHROOM : Blocks.RED_MUSHROOM;
             case SNOWY, ICE -> Blocks.SNOW;
             case DESERT, BADLANDS, BEACH, SAVANNA -> Blocks.DEAD_BUSH;
-            case PALE_GARDEN -> Blocks.PALE_MOSS_CARPET;
+            case PALE_GARDEN -> Blocks.MOSS_CARPET;
             case MOUNTAIN -> roll < 0.5 ? Blocks.POINTED_DRIPSTONE : Blocks.MOSS_CARPET;
             case NETHER, CRIMSON -> roll < 0.6 ? Blocks.CRIMSON_ROOTS : Blocks.CRIMSON_FUNGUS;
             case WARPED -> roll < 0.4 ? Blocks.WARPED_ROOTS : roll < 0.7 ? Blocks.NETHER_SPROUTS : Blocks.WARPED_FUNGUS;

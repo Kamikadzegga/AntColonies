@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/froststeel",
+  "material": "#forge:ingots/froststeel",
   "species": "antcolonies:froststeel",
   "tier": "advanced",
   "catalysts": [
@@ -11,9 +11,9 @@
   "requires": [
     "antcolonies:cloggrum"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "undergarden"
     }
   ]

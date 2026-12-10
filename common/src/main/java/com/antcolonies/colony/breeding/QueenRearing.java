@@ -17,15 +17,16 @@ import com.antcolonies.core.registry.ModRegistries;
 import com.antcolonies.colony.species.AntSpecies;
 import com.antcolonies.colony.species.Cost;
 import com.antcolonies.colony.upgrade.UpgradeType;
+import com.antcolonies.port.ItemData;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.Nullable;
 
 /** Queen Chambers raise new Queens: a daughter of the colony's Queen, crossed with a Genetic Sample if one is given. */
@@ -52,7 +53,7 @@ public final class QueenRearing {
     public static final Cross NO_CROSS = new Cross(CrossState.NO_SAMPLE, null, 0, 0);
 
     /** What crossing a sample into a colony of {@code species} would do. */
-    public static Cross cross(HolderLookup.Provider registries, Identifier species, @Nullable QueenData queen, @Nullable QueenData sample) {
+    public static Cross cross(HolderLookup.Provider registries, ResourceLocation species, @Nullable QueenData queen, @Nullable QueenData sample) {
         if (queen == null || sample == null) {
             return NO_CROSS;
         }
@@ -65,7 +66,7 @@ public final class QueenRearing {
         double mutation = (queen.genome().multiplier(Trait.MUTATION_PROBABILITY) + sample.genome().multiplier(Trait.MUTATION_PROBABILITY)) / 2;
         double chance = hybrid.chance() * qualityFactor(hybrid, quality) * mutation * AntConfig.get(AntConfig.HYBRID_CHANCE_MULTIPLIER);
         CrossState state = quality < hybrid.minAverageLevel() ? CrossState.WEAK : CrossState.READY;
-        return new Cross(state, hybrid, Math.clamp(chance, 0, 1), quality);
+        return new Cross(state, hybrid, Mth.clamp(chance, 0, 1), quality);
     }
 
     /** How many times two Queens' traits multiply a hybrid's chance: 1 at the cross's level, more above it, the weak share at level 1. */
@@ -90,7 +91,7 @@ public final class QueenRearing {
 
     /** The Queen a Genetic Sample was copied from; null for any other stack. */
     public static @Nullable QueenData sampleOf(ItemStack stack) {
-        return stack.is(ModItems.GENETIC_SAMPLE.get()) ? stack.get(ModDataComponents.QUEEN.get()) : null;
+        return stack.is(ModItems.GENETIC_SAMPLE.get()) ? ItemData.get(stack, ModDataComponents.QUEEN.get()) : null;
     }
 
     /**
@@ -116,7 +117,7 @@ public final class QueenRearing {
             status |= ColonyStatus.NO_QUEEN.bit();
         }
         if (colony.adults() < AntConfig.get(AntConfig.QUEEN_REARING_MIN_POPULATION)) {
-            status |= ColonyStatus.NO_WORKERS.bit();
+            status |= ColonyStatus.TOO_FEW_ADULTS.bit();
         }
         if (colony.food() <= 0) {
             status |= ColonyStatus.NO_FOOD.bit();
@@ -142,7 +143,7 @@ public final class QueenRearing {
         int sampleSlot = nextSampleSlot(chamber);
         ItemStack sampleStack = sampleSlot < 0 ? ItemStack.EMPTY : chamber.getItem(sampleSlot);
         QueenData sample = sampleOf(sampleStack);
-        Identifier daughterSpecies = colony.species();
+        ResourceLocation daughterSpecies = colony.species();
         AntSpecies daughterData = species;
         Cross cross = cross(level.registryAccess(), colony.species(), queen, sample);
         if (cross.chance() > 0 && level.getRandom().nextDouble() < cross.chance()) {
@@ -158,18 +159,18 @@ public final class QueenRearing {
             sampleStack.shrink(1);
         }
         ItemStack daughter = new ItemStack(ModItems.QUEEN_TEST_TUBE.get());
-        daughter.set(ModDataComponents.QUEEN.get(), new QueenData(daughterSpecies, genome));
+        ItemData.set(daughter, ModDataComponents.QUEEN.get(), new QueenData(daughterSpecies, genome));
         chamber.setItem(StructureKind.QUEEN_CHAMBER_OUTPUT, daughter);
         chamber.setRearing(0, ColonyStatus.WORKING.bit());
         chamber.onQueenRaised();
     }
 
-    public static @Nullable Hybrid findHybrid(ServerLevel level, Identifier a, Identifier b) {
+    public static @Nullable Hybrid findHybrid(ServerLevel level, ResourceLocation a, ResourceLocation b) {
         return findHybrid(level.registryAccess(), a, b);
     }
 
     /** The hybrid two species make, whichever of them is the colony and whichever the sample. */
-    public static @Nullable Hybrid findHybrid(HolderLookup.Provider registries, Identifier a, Identifier b) {
+    public static @Nullable Hybrid findHybrid(HolderLookup.Provider registries, ResourceLocation a, ResourceLocation b) {
         Optional<? extends HolderLookup.RegistryLookup<Hybrid>> lookup = registries.lookup(ModRegistries.HYBRID);
         if (lookup.isEmpty()) {
             return null;
@@ -201,11 +202,11 @@ public final class QueenRearing {
                 ItemStack stack = chamber.getItem(slot);
                 if (cost.test(stack)) {
                     int taken = Math.min(left, stack.getCount());
-                    ItemStackTemplate remainder = stack.getCraftingRemainder();
+                    ItemStack remainder = stack.hasCraftingRemainingItem() ? stack.getCraftingRemainingItem() : null;
                     stack.shrink(taken);
                     left -= taken;
                     if (remainder != null) {
-                        ItemStack leftover = remainder.create();
+                        ItemStack leftover = remainder.copy();
                         leftover.setCount(taken);
                         if (chamber.getItem(slot).isEmpty()) {
                             chamber.setItem(slot, leftover);

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "X": {
+      "item": "minecraft:comparator"
+    },
+    "B": {
+      "item": "antcolonies:upgrade_base"
+    }
+  },
+  "pattern": [" X ", "XBX", " X "],
+  "result": {
+    "item": "antcolonies:simulation_upgrade_1"
+  }
+}

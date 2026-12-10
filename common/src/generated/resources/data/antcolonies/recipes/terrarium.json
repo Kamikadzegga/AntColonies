@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "D": {
+      "item": "minecraft:dirt"
+    }
+  },
+  "pattern": ["PGP", "GDG", "PPP"],
+  "result": {
+    "item": "antcolonies:terrarium"
+  }
+}

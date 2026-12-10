@@ -18,7 +18,7 @@
     "rate": 0.45,
     "outputs": [
       {
-        "tag": "c:raw_materials/ironwood",
+        "tag": "forge:raw_materials/ironwood",
         "weight": 8
       },
       {
@@ -27,7 +27,7 @@
       },
       {
         "item": "minecraft:stick",
-        "weight": 12
+        "weight": 4
       },
       {
         "item": "minecraft:moss_block",
@@ -55,9 +55,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "twilightforest"
     },
     {

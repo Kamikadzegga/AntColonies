@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/mithril",
+  "material": "#forge:ingots/mithril",
   "species": "antcolonies:mithril",
   "tier": "experimental",
   "catalysts": [
@@ -8,10 +8,15 @@
       "count": 2
     }
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "irons_spellbooks"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "irons_spellbooks:raw_mithril"
     }
   ]
 }

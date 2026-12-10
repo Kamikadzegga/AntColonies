@@ -1,8 +1,10 @@
 package com.antcolonies.client.screen;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 import com.antcolonies.colony.breeding.Hybrid;
 import com.antcolonies.colony.breeding.QueenRearing;
@@ -24,12 +26,12 @@ import com.antcolonies.colony.species.Cost;
 import com.antcolonies.colony.upgrade.UpgradeEffects;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -52,7 +54,7 @@ public class StructureScreen extends AntScreen<StructureMenu> {
 
     /** Scrolls here and on the server (which then sends what the slots now show). */
     private void scrollStorage(int row) {
-        int target = Math.clamp(row, 0, menu.maxScroll());
+        int target = Mth.clamp(row, 0, menu.maxScroll());
         if (target != menu.firstRow()) {
             menu.scrollTo(target);
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, StructureMenu.SCROLL + target);
@@ -62,16 +64,16 @@ public class StructureScreen extends AntScreen<StructureMenu> {
     private void dragScrollbar(double mouseY) {
         int thumb = thumbHeight();
         double along = (mouseY - topPos - SCROLL_Y - thumb / 2.0) / Math.max(1, SCROLL_H - thumb);
-        scrollStorage((int) Math.round(Math.clamp(along, 0, 1) * menu.maxScroll()));
+        scrollStorage((int) Math.round(Mth.clamp(along, 0, 1) * menu.maxScroll()));
     }
 
     @Override
-    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double x, double y, double scrollY) {
         if (kind == StructureKind.STORAGE && menu.maxScroll() > 0 && scrollY != 0 && over(x, y, 0, 0, 182, StructureMenu.inventoryY(kind) - 12)) {
             scrollStorage(menu.firstRow() - (int) Math.signum(scrollY));
             return true;
         }
-        return super.mouseScrolled(x, y, scrollX, scrollY);
+        return super.mouseScrolled(x, y, scrollY);
     }
 
     @Override
@@ -85,18 +87,18 @@ public class StructureScreen extends AntScreen<StructureMenu> {
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+    public boolean mouseDragged(double eventX, double eventY, int eventButton, double dx, double dy) {
         if (draggingScrollbar) {
-            dragScrollbar(event.y());
+            dragScrollbar(eventY);
             return true;
         }
-        return super.mouseDragged(event, dx, dy);
+        return super.mouseDragged(eventX, eventY, eventButton, dx, dy);
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
+    public boolean mouseReleased(double eventX, double eventY, int eventButton) {
         draggingScrollbar = false;
-        return super.mouseReleased(event);
+        return super.mouseReleased(eventX, eventY, eventButton);
     }
 
     public StructureScreen(StructureMenu menu, Inventory inventory, Component title) {
@@ -107,13 +109,13 @@ public class StructureScreen extends AntScreen<StructureMenu> {
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
-        graphics.text(font, title, 8, 6, LABEL, false);
-        graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, LABEL, false);
+    protected void renderLabels(GuiGraphics graphics, int xm, int ym) {
+        graphics.drawString(font, title, 8, 6, LABEL, false);
+        graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, LABEL, false);
     }
 
     @Override
-    protected void extractPage(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractPage(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean linked = menu.data(StructureBlockEntity.DATA_LINKED) != 0;
         int x = 8;
         int y = kind == StructureKind.STORAGE ? 130 : 18;
@@ -176,29 +178,44 @@ public class StructureScreen extends AntScreen<StructureMenu> {
                 y = lines(graphics, needs, x, y, StructureMenu.inventoryY(kind) - 20, BAD);
             }
         }
-        // Problems and work state: under the link line. Slotted structures have room for one line above their slots.
+        // Problems and work state: under the link line, problems first. Slotted structures have room for one line above their slots.
         int line = slotted ? 28 : y;
         int last = slotted ? 28 : StructureMenu.inventoryY(kind) - 20;
-        for (ColonyStatus flag : ColonyStatus.of(status)) {
-            if (line > last) {
-                break;
+        List<ColonyStatus> flags = new ArrayList<>(ColonyStatus.of(status));
+        if (kind.expedition()) {
+            flags.remove(ColonyStatus.INCOMPATIBLE_SPECIES); // said above, with the species it needs
+        }
+        flags.sort((a, b) -> Boolean.compare(b.problem(), a.problem()));
+        int room = line > last ? 0 : (last - line) / 9 + 1;
+        for (int i = 0; i < flags.size() && i < room; i++) {
+            ColonyStatus flag = flags.get(i);
+            int color = flag == ColonyStatus.WORKING ? GOOD : flag.problem() ? BAD : WARN;
+            if (i == room - 1 && flags.size() > room) {
+                // The last line that fits: this one cut short, how many more follow, and all of them whole on hover.
+                String more = " +" + (flags.size() - room);
+                String shown = cut(font, statusLine(flag), 170 - font.width(more));
+                label(graphics, shown, x, line, color);
+                label(graphics, more, x + font.width(shown), line, DIM);
+                hoverText(x, line - 1, 170, 10, flags.subList(i, flags.size()).stream().map(this::statusLine).collect(Collectors.joining("\n")));
+            } else {
+                label(graphics, fit(statusLine(flag), 170), x, line, color); // whole on hover
             }
-            if (kind.expedition() && flag == ColonyStatus.INCOMPATIBLE_SPECIES) {
-                continue; // said above, with the species it needs
-            }
-            String full = Component.translatable(flag.translationKey()).getString();
-            if (flag == ColonyStatus.INCOMPATIBLE_SPECIES) {
-                // Which ants: a Liquid Chamber takes only Liquid Ants, and Liquid Ants work only there.
-                AntSpecies species = colonySpecies();
-                if (kind == StructureKind.LIQUID_CHAMBER) {
-                    full = Component.translatable("gui.antcolonies.liquid.needs").getString();
-                } else if (species != null && species.liquidOnly()) {
-                    full = Component.translatable("gui.antcolonies.liquid.only").getString();
-                }
-            }
-            label(graphics, fit(full, 170), x, line, flag == ColonyStatus.WORKING ? GOOD : flag.problem() ? BAD : WARN); // whole on hover
             line += 9;
         }
+    }
+
+    /** A status as its line says it; for wrong ants, which ants: a Liquid Chamber takes only Liquid Ants, and they work only there. */
+    private String statusLine(ColonyStatus flag) {
+        if (flag == ColonyStatus.INCOMPATIBLE_SPECIES) {
+            AntSpecies species = colonySpecies();
+            if (kind == StructureKind.LIQUID_CHAMBER) {
+                return Component.translatable("gui.antcolonies.liquid.needs").getString();
+            }
+            if (species != null && species.liquidOnly()) {
+                return Component.translatable("gui.antcolonies.liquid.only").getString();
+            }
+        }
+        return Component.translatable(flag.translationKey()).getString();
     }
 
     private String linkLine(boolean linked) {
@@ -208,7 +225,7 @@ public class StructureScreen extends AntScreen<StructureMenu> {
         return fit(full, 170);
     }
 
-    private int nestRoom(GuiGraphicsExtractor graphics, int x, int y) {
+    private int nestRoom(GuiGraphics graphics, int x, int y) {
         int tier = menu.structure().upgradeTier(UpgradeType.POPULATION);
         double room = 1 + 0.5 * tier;
         long adults = Math.round(AntConfig.get(AntConfig.NEST_ADULT_CAPACITY) * room);
@@ -225,7 +242,7 @@ public class StructureScreen extends AntScreen<StructureMenu> {
         return y + 11;
     }
 
-    private int jobRow(GuiGraphicsExtractor graphics, int x, int y) {
+    private int jobRow(GuiGraphics graphics, int x, int y) {
         int assigned = menu.data(StructureBlockEntity.DATA_ASSIGNED);
         int requested = menu.data(StructureBlockEntity.DATA_REQUESTED);
         int capacity = menu.data(StructureBlockEntity.DATA_CAPACITY);
@@ -249,9 +266,12 @@ public class StructureScreen extends AntScreen<StructureMenu> {
         double rate = menu.data(StructureBlockEntity.DATA_RATE) / 10_000.0;
         String rateKey = hunting ? "gui.antcolonies.site.hunt_rate" : kind == StructureKind.HARVESTING_SITE ? "gui.antcolonies.site.food_rate"
                 : liquid ? "gui.antcolonies.site.droplet_rate" : "gui.antcolonies.site.rate";
-        label(graphics, Component.translatable(rateKey, rate(rate)), x, y, DIM);
+        // The rate keeps its whole text: the progress bar after it is narrower when the words are longer (at least 24 px).
+        String rateText = Component.translatable(rateKey, rate(rate)).getString();
+        int barX = Math.max(110, Math.min(font.width(rateText) + 4, 142));
+        label(graphics, fit(rateText, barX - 4), x, y, DIM);
         double progress = menu.data(StructureBlockEntity.DATA_PROGRESS) / 1000.0;
-        drawBar(graphics, leftPos + x + 110, topPos + y, 56, 8, progress, hunting ? 0xFFD05A3F : liquid ? liquidColor() : 0xFF3FD0A0);
+        drawBar(graphics, leftPos + x + barX, topPos + y, 166 - barX, 8, progress, hunting ? 0xFFD05A3F : liquid ? liquidColor() : 0xFF3FD0A0);
         return y + 11;
     }
 
@@ -287,14 +307,14 @@ public class StructureScreen extends AntScreen<StructureMenu> {
     /** Where this frame's Liquid Chamber shows its ants' droplet and fluid (after the buttons of its settings row); null otherwise. */
     private int @Nullable [] pendingFluid;
 
-    private void fluidLine(GuiGraphicsExtractor graphics, int x, int y) {
+    private void fluidLine(GuiGraphics graphics, int x, int y) {
         AntSpecies species = colonySpecies();
         AntSpecies.Liquid liquid = species == null ? null : species.liquid().orElse(null);
         if (liquid == null || !liquid.available()) {
             return;
         }
         ItemStack droplet = new ItemStack(liquid.dropletItem().get());
-        graphics.item(droplet, leftPos + x, topPos + y - 2);
+        graphics.renderItem(droplet, leftPos + x, topPos + y - 2);
         String name = liquid.fluidValue().get().getFluidType().getDescription().getString();
         label(graphics, fit(name, 170 - (x - 8) - 18), x + 18, y + 2, LABEL);
         hoverText(x, y - 2, 16, 16, Component.translatable("gui.antcolonies.liquid.makes", droplet.getHoverName(), name).getString());
@@ -326,7 +346,7 @@ public class StructureScreen extends AntScreen<StructureMenu> {
      * Text wrapped to the 170-pixel column, with no line starting below {@code lastY}: the last one is cut if it needs more
      * (the whole text on hover). Returns the y under the text.
      */
-    private int lines(GuiGraphicsExtractor graphics, String text, int x, int y, int lastY, int color) {
+    private int lines(GuiGraphics graphics, String text, int x, int y, int lastY, int color) {
         List<String> wrapped = new ArrayList<>();
         font.getSplitter().splitLines(text, 170, Style.EMPTY).forEach(part -> wrapped.add(part.getString()));
         int room = Math.max(1, (lastY - y) / 9 + 1);
@@ -353,7 +373,7 @@ public class StructureScreen extends AntScreen<StructureMenu> {
     }
 
     @Override
-    protected void drawSlotBackground(GuiGraphicsExtractor graphics, Slot slot, int x, int y) {
+    protected void drawSlotBackground(GuiGraphics graphics, Slot slot, int x, int y) {
         super.drawSlotBackground(graphics, slot, x, y);
         if (slot.hasItem()) {
             return;
@@ -373,9 +393,9 @@ public class StructureScreen extends AntScreen<StructureMenu> {
     }
 
     @Override
-    protected void extractPageTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractPageTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (hoveredSlot != null && kind.siteStore() && hoveredSlot.container == menu.structure() && !hoveredSlot.hasItem()) {
-            graphics.setComponentTooltipForNextFrame(font, List.of(Component.translatable(
+            graphics.renderComponentTooltip(font, List.of(Component.translatable(
                     kind == StructureKind.LIQUID_CHAMBER ? "gui.antcolonies.site.droplet_store"
                             : kind == StructureKind.HUNTING_GROUND ? "gui.antcolonies.site.loot_store"
                             : kind == StructureKind.HARVESTING_SITE ? "gui.antcolonies.site.harvest_store" : "gui.antcolonies.site.store")),
@@ -387,29 +407,29 @@ public class StructureScreen extends AntScreen<StructureMenu> {
             // Why this Storage Upgrade won't come out, under the item's own tooltip.
             List<Component> lines = new ArrayList<>(getTooltipFromContainerItem(hoveredSlot.getItem()));
             lines.add(Component.translatable("gui.antcolonies.storage.upgrade_held").withStyle(ChatFormatting.RED));
-            graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+            graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
             return;
         }
         if (hoveredSlot != null && hoveredSlot.container == menu.structure().upgrades() && !hoveredSlot.hasItem()) {
-            graphics.setComponentTooltipForNextFrame(font, UpgradeEffects.Host.of(kind).slotLines(), mouseX, mouseY);
+            graphics.renderComponentTooltip(font, UpgradeEffects.Host.of(kind).slotLines(), mouseX, mouseY);
             return;
         }
         String role = hoveredSlot == null || hoveredSlot.hasItem() ? null : chamberSlot(hoveredSlot);
         if (role != null && !role.equals("qc_materials")) {
-            graphics.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.antcolonies.slot." + role),
+            graphics.renderComponentTooltip(font, List.of(Component.translatable("gui.antcolonies.slot." + role),
                     Component.translatable("gui.antcolonies.slot." + role + ".hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
             return;
         }
         if (kind == StructureKind.QUEEN_CHAMBER && ("qc_materials".equals(role) || hoveredSlot == null && over(mouseX, mouseY, 134, 52, 18, 16))) {
-            graphics.setComponentTooltipForNextFrame(font, rearingNeeds(), mouseX, mouseY);
+            graphics.renderComponentTooltip(font, rearingNeeds(), mouseX, mouseY);
         }
     }
 
     /** The rearing progress as an arrow from the sample slot to the output, filling gold. */
-    private void drawQueenChamber(GuiGraphicsExtractor graphics, int x) {
+    private void drawQueenChamber(GuiGraphics graphics, int x) {
         AntSpecies species = colonySpecies();
         int time = species == null ? 2400 : species.rearing().time();
-        double progress = Math.clamp(menu.data(StructureBlockEntity.DATA_REARING) / (double) time, 0, 1);
+        double progress = Mth.clamp(menu.data(StructureBlockEntity.DATA_REARING) / (double) time, 0, 1);
         int ax = leftPos + 135;
         int ay = topPos + 60;
         int length = 15;
@@ -417,7 +437,7 @@ public class StructureScreen extends AntScreen<StructureMenu> {
         for (int i = 0; i < length; i++) {
             // Shaft for the first 10 columns, then a head narrowing to a point.
             int half = i < 10 ? 1 : 4 - (i - 10);
-            int color = i < filled ? 0xFFE0B040 : 0xFF1E2E3A;
+            int color = i < filled ? 0xFFE0B040 : FAINT; // the empty arrow reads on the panel too
             graphics.fill(ax + i, ay - half, ax + i + 1, ay + half + 1, color);
         }
         label(graphics, fit(Component.translatable("gui.antcolonies.queen_chamber.slots").getString(), 170), x, 40, DIM);
@@ -429,12 +449,12 @@ public class StructureScreen extends AntScreen<StructureMenu> {
     }
 
     /** Under the slots: what the next Genetic Sample (the first in the sample slots) will do to the next Queen. */
-    private void crossLines(GuiGraphicsExtractor graphics, int x) {
+    private void crossLines(GuiGraphics graphics, int x) {
         QueenRearing.CrossState[] states = QueenRearing.CrossState.values();
-        QueenRearing.CrossState state = states[Math.clamp(menu.data(StructureBlockEntity.DATA_CROSS), 0, states.length - 1)];
+        QueenRearing.CrossState state = states[Mth.clamp(menu.data(StructureBlockEntity.DATA_CROSS), 0, states.length - 1)];
         int sampleSlot = QueenRearing.nextSampleSlot(menu.structure());
         QueenData sample = sampleSlot < 0 ? null : QueenRearing.sampleOf(menu.structure().getItem(sampleSlot));
-        Identifier colony = colonyId();
+        ResourceLocation colony = colonyId();
         if (sample == null || colony == null || minecraft.level == null) {
             state = QueenRearing.CrossState.NO_SAMPLE;
         }
@@ -467,7 +487,7 @@ public class StructureScreen extends AntScreen<StructureMenu> {
         lines(graphics, text.getString(), x, CROSS_Y, CROSS_Y + 27, color);
     }
 
-    private @Nullable Identifier colonyId() {
+    private @Nullable ResourceLocation colonyId() {
         BlockPos terrarium = menu.structure().terrarium();
         return terrarium != null && minecraft.level != null && minecraft.level.getBlockEntity(terrarium) instanceof TerrariumBlockEntity be
                 ? be.colony().species() : null;
@@ -479,7 +499,7 @@ public class StructureScreen extends AntScreen<StructureMenu> {
         lines.add(Component.translatable("gui.antcolonies.queen_chamber.needs"));
         if (species != null) {
             for (Cost cost : species.rearing().cost()) {
-                ItemStack shown = cost.ingredient().items().findFirst().map(ItemStack::new).orElse(ItemStack.EMPTY);
+                ItemStack shown = Arrays.stream(cost.ingredient().getItems()).findFirst().orElse(ItemStack.EMPTY);
                 lines.add(Component.literal(cost.count() + " x ").append(shown.getHoverName()).withStyle(ChatFormatting.GRAY));
             }
             AntSpecies.Rearing rearing = species.rearing();

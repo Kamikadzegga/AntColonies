@@ -4,7 +4,6 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-import com.antcolonies.AntColonies;
 import com.antcolonies.colony.species.AntSpecies;
 import com.antcolonies.colony.species.Caste;
 import com.antcolonies.companion.CompanionCommand;
@@ -20,32 +19,30 @@ import com.antcolonies.core.registry.ModRegistries;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
+import com.antcolonies.port.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.component.TooltipDisplay;
+import com.antcolonies.port.CustomData;
+import com.antcolonies.port.ItemData;
+import java.util.List;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 /** A Guard Ant in its tube, with everything it is; using it on a block lets it out. */
 public class GuardAntItem extends Item {
     /** What of a saved mob belongs to the place it was saved in. */
-    private static final String[] LEFT_BEHIND = {"Pos", "Motion", "Rotation", "Passengers", "leash", "fall_distance", "OnGround", "PortalCooldown"};
+    private static final String[] LEFT_BEHIND = {"Pos", "Motion", "Rotation", "Passengers", "Leash", "FallDistance", "OnGround", "PortalCooldown"};
 
     public GuardAntItem(Properties properties) {
         super(properties);
@@ -59,31 +56,27 @@ public class GuardAntItem extends Item {
         if (data == null) {
             return ItemStack.EMPTY;
         }
-        try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(mob.problemPath(), AntColonies.LOGGER)) {
-            TagValueOutput output = TagValueOutput.createWithContext(reporter, mob.registryAccess());
-            mob.saveWithoutId(output);
-            CompoundTag tag = output.buildResult();
-            for (String key : LEFT_BEHIND) {
-                tag.remove(key);
-            }
-            ItemStack stack = new ItemStack(ModItems.GUARD_ANT.get());
-            stack.set(ModDataComponents.COMPANION.get(), new CompanionTube(CustomData.of(tag), data, Companions.guardName(data),
-                    mob.getHealth(), mob.getMaxHealth()));
-            if (mob.hasCustomName()) {
-                stack.set(DataComponents.CUSTOM_NAME, mob.getCustomName());
-            }
-            return stack;
+        CompoundTag tag = mob.saveWithoutId(new CompoundTag());
+        for (String key : LEFT_BEHIND) {
+            tag.remove(key);
         }
+        ItemStack stack = new ItemStack(ModItems.GUARD_ANT.get());
+        ItemData.set(stack, ModDataComponents.COMPANION.get(), new CompanionTube(CustomData.of(tag), data, Companions.guardName(data),
+                mob.getHealth(), mob.getMaxHealth()));
+        if (mob.hasCustomName()) {
+            ItemData.set(stack, DataComponents.CUSTOM_NAME, mob.getCustomName());
+        }
+        return stack;
     }
 
     /** A colony's soldier in a tube: an ant of the colony's own species, whose owner is whoever lets it out. */
-    public static ItemStack recruit(ServerLevel level, Identifier species, int strength) {
+    public static ItemStack recruit(ServerLevel level, ResourceLocation species, int strength) {
         Mob ant = soldier(level, species, strength);
         return ant == null ? ItemStack.EMPTY : tube(ant);
     }
 
-    private static @Nullable Mob soldier(ServerLevel level, Identifier species, int strength) {
-        WildAnt ant = ModEntities.WILD_ANT.get().create(level, EntitySpawnReason.TRIGGERED);
+    private static @Nullable Mob soldier(ServerLevel level, ResourceLocation species, int strength) {
+        WildAnt ant = ModEntities.WILD_ANT.get().create(level);
         if (ant == null) {
             return null;
         }
@@ -100,8 +93,8 @@ public class GuardAntItem extends Item {
     public InteractionResult useOn(UseOnContext context) {
         ItemStack stack = context.getItemInHand();
         Player player = context.getPlayer();
-        CompanionTube tube = stack.get(ModDataComponents.COMPANION.get());
-        GuardData old = stack.get(ModDataComponents.GUARD.get());
+        CompanionTube tube = ItemData.get(stack, ModDataComponents.COMPANION.get());
+        GuardData old = ItemData.get(stack, ModDataComponents.GUARD.get());
         if (player == null || tube == null && old == null) {
             return InteractionResult.PASS;
         }
@@ -109,26 +102,26 @@ public class GuardAntItem extends Item {
             return InteractionResult.SUCCESS;
         }
         if (tube != null && tube.data().owner().isPresent() && !Companions.isOwner(tube.data(), player)) {
-            player.sendOverlayMessage(Component.translatable("message.antcolonies.companion.not_yours", tube.data().owner().get().name())
-                    .withStyle(ChatFormatting.RED));
+            player.displayClientMessage(Component.translatable("message.antcolonies.companion.not_yours", tube.data().owner().get().name())
+                    .withStyle(ChatFormatting.RED), true);
             return InteractionResult.FAIL;
         }
         Component tooMany = Companions.tooMany(player);
         if (tooMany != null) {
-            player.sendOverlayMessage(tooMany.copy().withStyle(ChatFormatting.RED));
+            player.displayClientMessage(tooMany.copy().withStyle(ChatFormatting.RED), true);
             return InteractionResult.FAIL;
         }
         Mob mob = tube != null ? open(level, tube) : openOld(level, old);
         if (mob == null) {
-            player.sendOverlayMessage(Component.translatable("message.antcolonies.companion.unknown").withStyle(ChatFormatting.RED));
+            player.displayClientMessage(Component.translatable("message.antcolonies.companion.unknown").withStyle(ChatFormatting.RED), true);
             return InteractionResult.FAIL;
         }
         BlockPos pos = context.getClickedPos().relative(context.getClickedFace());
-        mob.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, player.getYRot() + 180, 0);
+        mob.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, player.getYRot() + 180, 0);
         mob.setYBodyRot(mob.getYRot());
         mob.setYHeadRot(mob.getYRot());
-        if (stack.has(DataComponents.CUSTOM_NAME)) {
-            mob.setCustomName(stack.get(DataComponents.CUSTOM_NAME));
+        if (ItemData.has(stack, DataComponents.CUSTOM_NAME)) {
+            mob.setCustomName(ItemData.get(stack, DataComponents.CUSTOM_NAME));
         }
         if (!level.addFreshEntity(mob)) {
             return InteractionResult.FAIL;
@@ -144,12 +137,10 @@ public class GuardAntItem extends Item {
     /** The mob a tube holds, of its own kind, with its own saved data; null if that kind is not in the game. */
     private static @Nullable Mob open(ServerLevel level, CompanionTube tube) {
         var type = BuiltInRegistries.ENTITY_TYPE.getOptional(tube.data().type()).orElse(null);
-        if (type == null || !(type.create(level, EntitySpawnReason.SPAWN_ITEM_USE) instanceof Mob mob)) {
+        if (type == null || !(type.create(level) instanceof Mob mob)) {
             return null;
         }
-        try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(mob.problemPath(), AntColonies.LOGGER)) {
-            mob.load(TagValueInput.create(reporter, level.registryAccess(), tube.entity().copyTag()));
-        }
+        mob.load(tube.entity().copyTag());
         // A copied tube lets out another ant, not the same one twice.
         if (taken(level, mob.getUUID())) {
             mob.setUUID(UUID.randomUUID());
@@ -181,14 +172,15 @@ public class GuardAntItem extends Item {
 
     @Override
     public Component getName(ItemStack stack) {
-        CompanionTube tube = stack.get(ModDataComponents.COMPANION.get());
+        CompanionTube tube = ItemData.get(stack, ModDataComponents.COMPANION.get());
         return tube == null ? super.getName(stack) : tube.name();
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
-        CompanionTube tube = stack.get(ModDataComponents.COMPANION.get());
-        GuardData old = stack.get(ModDataComponents.GUARD.get());
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
+        Consumer<Component> tooltip = lines::add;
+        CompanionTube tube = ItemData.get(stack, ModDataComponents.COMPANION.get());
+        GuardData old = ItemData.get(stack, ModDataComponents.GUARD.get());
         if (tube != null) {
             CompanionData data = tube.data();
             tooltip.accept(Component.translatable("tooltip.antcolonies.guard_ant.level", data.level(), data.strength()).withStyle(ChatFormatting.GRAY));
@@ -207,7 +199,7 @@ public class GuardAntItem extends Item {
             }
         } else if (old != null) {
             tooltip.accept(Tooltips.species(old.species()).withStyle(ChatFormatting.GOLD));
-            AntSpecies species = ModRegistries.species(context.registries(), old.species());
+            AntSpecies species = ModRegistries.species(level == null ? null : level.registryAccess(), old.species());
             double max = GuardAnt.maxHealth(old.strength());
             double health = old.health() > 0 ? Math.min(old.health(), max) : max;
             tooltip.accept(Component.translatable("tooltip.antcolonies.guard_ant.stats", old.strength(), Math.round(health), Math.round(max),

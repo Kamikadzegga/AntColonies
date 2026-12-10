@@ -1,0 +1,49 @@
+# Mod metadata. The placeholder values are filled in from gradle.properties by the generateModMetadata task.
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+issueTrackerURL="https://github.com/Kamikadzegga/AntColonies/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="Kamikadzegga"
+displayURL="https://github.com/Kamikadzegga/AntColonies"
+# The banner over the mod's description (pixel art, kept sharp).
+logoFile="logo.png"
+logoBlur=false
+description='''
+Build a civilization, one ant at a time. Catch wild ants, raise Queens in living Formicariums,
+surround each with a ring of chambers, put workers to foraging, farming and hunting, evolve your
+Queens into mineral species and perfect their genetics in the Genetic Laboratory.
+'''
+
+[[dependencies.${mod_id}]]
+    modId="forge"
+    mandatory=true
+    versionRange="${forge_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="jei"
+    mandatory=false
+    versionRange="[15.20,)"
+    ordering="NONE"
+    side="CLIENT"
+
+# FTB Teams: optional. With it, the players of a party share their genetic research.
+[[dependencies.${mod_id}]]
+    modId="ftbteams"
+    mandatory=false
+    versionRange="[2001.3,)"
+    ordering="AFTER"
+    side="BOTH"

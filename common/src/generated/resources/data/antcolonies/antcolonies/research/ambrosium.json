@@ -2,9 +2,9 @@
   "material": "aether_ii:ambrosium_shard",
   "species": "antcolonies:ambrosium",
   "tier": "basic",
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "aether_ii"
     },
     {

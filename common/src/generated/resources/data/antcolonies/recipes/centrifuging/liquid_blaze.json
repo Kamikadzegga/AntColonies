@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:liquid_blaze_droplet"
+  },
+  "result": {
+    "id": "machinaopus:liquid_blaze",
+    "amount": 25
+  },
+  "energy": 4000,
+  "time": 160,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "machinaopus"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "machinaopus:liquid_blaze"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:liquid_blaze_droplet"
+    }
+  ]
+}

@@ -19,20 +19,20 @@
     "rate": 0.45,
     "outputs": [
       {
-        "tag": "c:gems/garnet",
+        "tag": "forge:gems/garnet",
         "weight": 40
       },
       {
-        "tag": "c:dusts/garnet",
+        "tag": "forge:dusts/garnet",
         "weight": 12
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 12
+        "weight": 4
       },
       {
         "item": "minecraft:calcite",
-        "weight": 6,
+        "weight": 2,
         "min_stage": 2
       }
     ]
@@ -57,16 +57,16 @@
     "eggs": 0.85,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "silentgems"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "irons_jewelry"
         }
       ]

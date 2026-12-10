@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "any",
+  "soil": "end",
   "diet": {
     "consumption": 1.5,
     "special_food": "crystal",
@@ -19,20 +20,20 @@
     "rate": 0.008,
     "outputs": [
       {
-        "tag": "c:dusts/draconium",
+        "tag": "forge:dusts/draconium",
         "weight": 6
       },
       {
         "item": "minecraft:end_stone",
-        "weight": 24
+        "weight": 8
       },
       {
         "item": "minecraft:cobbled_deepslate",
-        "weight": 20
+        "weight": 6.667
       },
       {
-        "tag": "c:ingots/draconium",
-        "weight": 0.3,
+        "tag": "forge:ingots/draconium",
+        "weight": 1.5,
         "min_stage": 3,
         "special": true
       }
@@ -58,9 +59,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "draconicevolution"
     }
   ]

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "item": "antcolonies:infernal_chitin"
+    },
+    "X": {
+      "item": "minecraft:packed_mud"
+    },
+    "U": {
+      "item": "antcolonies:population_upgrade_2"
+    }
+  },
+  "pattern": ["DXD", "XUX", "DXD"],
+  "result": {
+    "item": "antcolonies:population_upgrade_3"
+  }
+}

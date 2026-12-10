@@ -19,31 +19,31 @@
     "rate": 0.4,
     "outputs": [
       {
-        "tag": "c:gems/chimerite",
+        "tag": "forge:gems/chimerite",
         "weight": 30
       },
       {
-        "tag": "c:dusts/vinteum",
+        "tag": "forge:dusts/vinteum",
         "weight": 14
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 12
+        "weight": 4
       },
       {
-        "tag": "c:gems/topaz",
+        "tag": "forge:gems/topaz",
         "weight": 8,
         "min_stage": 2
       },
       {
-        "tag": "c:gems/moonstone",
-        "weight": 0.1,
+        "tag": "forge:gems/moonstone",
+        "weight": 0.5,
         "min_stage": 4,
         "special": true
       },
       {
-        "tag": "c:gems/sunstone",
-        "weight": 0.3,
+        "tag": "forge:gems/sunstone",
+        "weight": 1.5,
         "min_stage": 4,
         "special": true
       }
@@ -69,9 +69,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "arsmagicalegacy"
     }
   ]

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "minecraft:bone"
+    },
+    "W": {
+      "item": "minecraft:iron_sword"
+    },
+    "S": {
+      "item": "minecraft:cobblestone"
+    },
+    "M": {
+      "item": "minecraft:packed_mud"
+    }
+  },
+  "pattern": ["BWB", "SMS", "SSS"],
+  "result": {
+    "item": "antcolonies:hunting_ground"
+  }
+}

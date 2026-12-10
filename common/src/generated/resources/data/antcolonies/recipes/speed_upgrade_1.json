@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "X": {
+      "item": "minecraft:sugar"
+    },
+    "B": {
+      "item": "antcolonies:upgrade_base"
+    }
+  },
+  "pattern": [" X ", "XBX", " X "],
+  "result": {
+    "item": "antcolonies:speed_upgrade_1"
+  }
+}

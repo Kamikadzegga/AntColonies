@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "V": {
+      "item": "antcolonies:void_chitin"
+    },
+    "S": {
+      "item": "minecraft:shulker_shell"
+    },
+    "P": {
+      "item": "minecraft:popped_chorus_fruit"
+    },
+    "T": {
+      "item": "minecraft:netherite_upgrade_smithing_template"
+    }
+  },
+  "pattern": ["VSV", "PTP", "VSV"],
+  "result": {
+    "item": "antcolonies:void_reinforcement"
+  }
+}

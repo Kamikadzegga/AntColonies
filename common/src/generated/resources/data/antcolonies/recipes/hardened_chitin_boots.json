@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "antcolonies:hardened_chitin"
+    }
+  },
+  "pattern": ["C C", "C C"],
+  "result": {
+    "item": "antcolonies:hardened_chitin_boots"
+  }
+}

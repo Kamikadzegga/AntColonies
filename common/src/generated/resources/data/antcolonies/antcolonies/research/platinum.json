@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/platinum",
+  "material": "#forge:ingots/platinum",
   "species": "antcolonies:platinum",
   "tier": "advanced",
   "catalysts": [
@@ -11,16 +11,16 @@
   "requires": [
     "antcolonies:gold"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "oritech"
         }
       ]

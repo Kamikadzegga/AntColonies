@@ -1,0 +1,27 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "antcolonies:block/formicarium_panel",
+    "panel": "antcolonies:block/formicarium_panel"
+  },
+  "elements": [
+    {
+      "from": [2.0, 2.0, 16.0],
+      "to": [3.5, 14.0, 16.0],
+      "faces": {
+        "south": {
+          "texture": "#panel"
+        }
+      }
+    },
+    {
+      "from": [12.5, 2.0, 16.0],
+      "to": [14.0, 14.0, 16.0],
+      "faces": {
+        "south": {
+          "texture": "#panel"
+        }
+      }
+    }
+  ]
+}

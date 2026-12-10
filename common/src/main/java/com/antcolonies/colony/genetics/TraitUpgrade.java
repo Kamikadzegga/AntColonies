@@ -5,6 +5,7 @@ import java.util.List;
 import com.antcolonies.colony.species.Cost;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.util.Mth;
 
 /** What the Genetic Laboratory needs to raise one trait: one step per level, a missing step falling back to the last given. */
 public record TraitUpgrade(Trait trait, List<Step> steps) {
@@ -17,7 +18,7 @@ public record TraitUpgrade(Trait trait, List<Step> steps) {
         if (steps.isEmpty()) {
             return Step.EMPTY;
         }
-        return steps.get(Math.clamp(fromLevel - Trait.MIN_LEVEL, 0, steps.size() - 1));
+        return steps.get(Mth.clamp(fromLevel - Trait.MIN_LEVEL, 0, steps.size() - 1));
     }
 
     /**

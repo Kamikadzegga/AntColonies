@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "M": {
+      "item": "minecraft:moss_block"
+    },
+    "R": {
+      "item": "minecraft:brown_mushroom"
+    }
+  },
+  "pattern": ["GMG", "PRP"],
+  "result": {
+    "item": "antcolonies:fungus_garden",
+    "count": 2
+  }
+}

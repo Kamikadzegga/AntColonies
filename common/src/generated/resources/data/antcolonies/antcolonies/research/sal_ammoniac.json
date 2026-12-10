@@ -1,5 +1,5 @@
 {
-  "material": "#c:gems/sal_ammoniac",
+  "material": "#forge:gems/sal_ammoniac",
   "species": "antcolonies:sal_ammoniac",
   "tier": "advanced",
   "catalysts": [
@@ -8,9 +8,9 @@
       "count": 1
     }
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "theurgy"
     }
   ]

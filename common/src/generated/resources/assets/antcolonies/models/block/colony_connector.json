@@ -86,7 +86,10 @@
     {
       "from": [11, 11, 1],
       "to": [14, 14, 4],
-      "light_emission": 10,
+      "forge_data": {
+        "block_light": 10,
+        "sky_light": 10
+      },
       "faces": {
         "down": {
           "texture": "#gland"

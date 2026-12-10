@@ -1,10 +1,10 @@
 {
-  "material": "#c:gems/black_quartz",
+  "material": "#forge:gems/black_quartz",
   "species": "antcolonies:black_quartz",
   "tier": "basic",
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "actuallyadditions"
     }
   ]

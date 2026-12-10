@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:cloud_seed_droplet"
+  },
+  "result": {
+    "id": "enderio:cloud_seed",
+    "amount": 50
+  },
+  "energy": 1200,
+  "time": 80,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "enderio"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "enderio:cloud_seed"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:cloud_seed_droplet"
+    }
+  ]
+}

@@ -3,8 +3,8 @@ package com.antcolonies.colony.upgrade;
 import com.mojang.serialization.Codec;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import com.antcolonies.port.ByteBufCodecs;
+import com.antcolonies.port.StreamCodec;
 import net.minecraft.util.StringRepresentable;
 
 /** The three upgrades every species has; they only work in Foraging Sites of a colony of their species. */

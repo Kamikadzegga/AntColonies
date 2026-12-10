@@ -6,6 +6,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
+import com.antcolonies.content.block.ColonyPartBlock;
 import com.antcolonies.content.blockentity.StructureBlockEntity;
 import com.antcolonies.colony.model.Colony;
 import com.antcolonies.colony.model.ColonyStatus;
@@ -50,6 +51,10 @@ public final class Allocation {
             status |= flag.bit();
         }
 
+        public int status() {
+            return status;
+        }
+
         public void setRate(double rate) {
             this.rate = rate;
         }
@@ -61,7 +66,7 @@ public final class Allocation {
 
     /** A working site with a redstone signal on it is paused: its ants go to the other sites (or stay home). */
     private static boolean paused(ColonySimulator.Step step, StructureBlockEntity entity) {
-        return step.level.hasNeighborSignal(entity.getBlockPos());
+        return ColonyPartBlock.powered(step.level, entity.getBlockPos());
     }
 
     private final Map<StructureKind, List<Site>> sites = new EnumMap<>(StructureKind.class);

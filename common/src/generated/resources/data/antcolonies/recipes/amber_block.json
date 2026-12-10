@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": {
+      "item": "antcolonies:ant_resin"
+    }
+  },
+  "pattern": ["RR", "RR"],
+  "result": {
+    "item": "antcolonies:amber_block"
+  }
+}

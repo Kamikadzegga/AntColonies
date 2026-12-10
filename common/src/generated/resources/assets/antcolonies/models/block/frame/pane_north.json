@@ -1,11 +1,9 @@
 {
+  "render_type": "minecraft:translucent",
   "parent": "minecraft:block/block",
   "textures": {
     "particle": "antcolonies:block/formicarium_pane",
-    "glass": {
-      "force_translucent": true,
-      "sprite": "antcolonies:block/formicarium_pane"
-    }
+    "glass": "antcolonies:block/formicarium_pane"
   },
   "elements": [
     {

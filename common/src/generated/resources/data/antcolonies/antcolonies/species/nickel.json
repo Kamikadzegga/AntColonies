@@ -9,6 +9,7 @@
     "size": 1.05
   },
   "climate": "any",
+  "soil": "stone",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -18,21 +19,21 @@
     "rate": 0.45,
     "outputs": [
       {
-        "tag": "c:nuggets/nickel",
+        "tag": "forge:nuggets/nickel",
         "weight": 40
       },
       {
-        "tag": "c:raw_materials/nickel",
+        "tag": "forge:raw_materials/nickel",
         "weight": 10,
         "min_stage": 2
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
-        "tag": "c:ingots/nickel",
-        "weight": 2,
+        "tag": "forge:ingots/nickel",
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }
@@ -58,32 +59,32 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "thermal"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "immersiveengineering"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "railcraft"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "oritech"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "modern_industrialization"
         }
       ]

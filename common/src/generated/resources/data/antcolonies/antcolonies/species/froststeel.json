@@ -19,20 +19,20 @@
     "rate": 0.03,
     "outputs": [
       {
-        "tag": "c:nuggets/froststeel",
+        "tag": "forge:nuggets/froststeel",
         "weight": 40
       },
       {
-        "tag": "c:raw_materials/froststeel",
+        "tag": "forge:raw_materials/froststeel",
         "weight": 10
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
-        "tag": "c:ingots/froststeel",
-        "weight": 2,
+        "tag": "forge:ingots/froststeel",
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }
@@ -58,9 +58,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "undergarden"
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/constantan",
+  "material": "#forge:ingots/constantan",
   "species": "antcolonies:constantan",
   "tier": "advanced",
   "catalysts": [
@@ -11,20 +11,20 @@
   "requires": [
     "antcolonies:nickel"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "thermal"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "immersiveengineering"
         }
       ]

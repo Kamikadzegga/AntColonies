@@ -9,14 +9,14 @@ body:
     id: version
     attributes:
       label: Ant Colonies version
-      description: The jar's name, for example `antcolonies-26.1.2.0.5.0.jar`.
+      description: The jar's name, for example `antcolonies-1.20.1.1.0.0.jar`.
     validations:
       required: true
   - type: input
     id: neoforge
     attributes:
-      label: NeoForge version
-      placeholder: 26.1.2.122
+      label: Forge version
+      placeholder: 47.4.0
     validations:
       required: true
   - type: textarea

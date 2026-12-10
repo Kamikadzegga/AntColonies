@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/crimson_iron",
+  "material": "#forge:ingots/crimson_iron",
   "species": "antcolonies:crimson_iron",
   "tier": "advanced",
   "catalysts": [
@@ -8,9 +8,9 @@
       "count": 1
     }
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "silentgear"
     }
   ]

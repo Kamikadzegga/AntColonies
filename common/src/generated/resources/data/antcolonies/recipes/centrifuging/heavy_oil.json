@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:heavy_oil_droplet"
+  },
+  "result": {
+    "id": "oritech:still_heavy_oil",
+    "amount": 50
+  },
+  "energy": 2400,
+  "time": 120,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "oritech"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "oritech:still_heavy_oil"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:heavy_oil_droplet"
+    }
+  ]
+}

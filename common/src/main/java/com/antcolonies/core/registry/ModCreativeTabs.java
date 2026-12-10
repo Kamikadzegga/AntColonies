@@ -14,8 +14,9 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import com.antcolonies.port.DeferredHolder;
+import com.antcolonies.port.DeferredRegister;
+import com.antcolonies.port.ItemData;
 
 /** The mod's tab: every item, then a wild Queen and a tube of workers of each species (made from the loaded data). */
 public final class ModCreativeTabs {
@@ -37,14 +38,14 @@ public final class ModCreativeTabs {
                 // The droplets of every fluid that exists in this game.
                 LiquidKinds.droplets().forEach(output::accept);
                 ItemStack guard = new ItemStack(ModItems.GUARD_ANT.get());
-                guard.set(ModDataComponents.GUARD.get(),
+                ItemData.set(guard, ModDataComponents.GUARD.get(),
                         new GuardData(ModRegistries.COMMON, 5, -1));
                 output.accept(guard);
                 // A fixed seed, so the tab shows the same Queens every time.
                 RandomSource random = RandomSource.create(42);
                 parameters.holders().lookup(ModRegistries.SPECIES).ifPresent(lookup -> lookup.listElements().forEach(species -> {
-                    output.accept(TweezersItem.queenTube(Genetics.wildQueen(species.key().identifier(), random)));
-                    output.accept(TweezersItem.antTube(new AntSample(species.key().identifier(), Caste.WORKER, AntSample.pinch())));
+                    output.accept(TweezersItem.queenTube(Genetics.wildQueen(species.key().location(), random)));
+                    output.accept(TweezersItem.antTube(new AntSample(species.key().location(), Caste.WORKER, AntSample.pinch())));
                 }));
             })
             .build());

@@ -3,8 +3,9 @@ package com.antcolonies.colony.model;
 import java.util.Arrays;
 import java.util.Locale;
 
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import com.antcolonies.port.ValueInput;
+import com.antcolonies.port.ValueOutput;
+import net.minecraft.util.Mth;
 
 /** What a colony looked like over the last while, for the Terrarium's Statistics page: a ring of samples per {@link Series}. */
 public final class ColonyHistory {
@@ -103,7 +104,7 @@ public final class ColonyHistory {
     /** Loads a saved or synced history; with none in {@code input} it keeps what it has. */
     public void load(ValueInput input) {
         input.child("history").ifPresent(child -> {
-            int saved = Math.clamp(child.getIntOr("count", 0), 0, SIZE);
+            int saved = Mth.clamp(child.getIntOr("count", 0), 0, SIZE);
             for (float[] row : values) {
                 Arrays.fill(row, 0);
             }

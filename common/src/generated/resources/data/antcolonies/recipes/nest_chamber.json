@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": {
+      "item": "minecraft:packed_mud"
+    },
+    "R": {
+      "item": "antcolonies:royal_jelly"
+    },
+    "W": {
+      "tag": "minecraft:wool"
+    }
+  },
+  "pattern": ["MRM", "MWM", "MMM"],
+  "result": {
+    "item": "antcolonies:nest_chamber"
+  }
+}

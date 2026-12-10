@@ -6,15 +6,15 @@
   "guaranteed_after": 24,
   "min_stage": 2,
   "min_population": 300,
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "enderio"
     },
     {
       "type": "antcolonies:registered",
       "registry": "minecraft:fluid",
-      "value": "enderio:fluid_hootch_still"
+      "value": "enderio:hootch"
     },
     {
       "type": "antcolonies:registered",

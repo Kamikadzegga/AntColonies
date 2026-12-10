@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:heavy_water_droplet"
+  },
+  "result": {
+    "id": "mekanism:heavy_water",
+    "amount": 25
+  },
+  "energy": 3200,
+  "time": 140,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "mekanism"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "mekanism:heavy_water"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:heavy_water_droplet"
+    }
+  ]
+}

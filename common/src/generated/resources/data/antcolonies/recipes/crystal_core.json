@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "G": {
+      "item": "antcolonies:genetic_circuit"
+    }
+  },
+  "pattern": ["ADA", "AGA", "ADA"],
+  "result": {
+    "item": "antcolonies:crystal_core"
+  }
+}

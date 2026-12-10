@@ -1,0 +1,36 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:plant_oil_droplet"
+  },
+  "result": {
+    "id": "pneumaticcraft:vegetable_oil",
+    "amount": 50
+  },
+  "energy": 1200,
+  "time": 80,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "pneumaticcraft"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "pneumaticcraft:vegetable_oil"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:plant_oil_droplet"
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "immersiveengineering:plantoil"
+      }
+    }
+  ]
+}

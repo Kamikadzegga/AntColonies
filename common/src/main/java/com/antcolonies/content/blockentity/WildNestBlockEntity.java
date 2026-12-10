@@ -11,22 +11,22 @@ import com.antcolonies.core.config.AntConfig;
 import com.antcolonies.core.registry.ModBlockEntities;
 import com.antcolonies.core.registry.ModEntities;
 import com.antcolonies.core.registry.ModRegistries;
+import com.antcolonies.port.PortBlockEntity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import com.antcolonies.port.ValueInput;
+import com.antcolonies.port.ValueOutput;
 import net.minecraft.world.phys.AABB;
 
 import org.jspecify.annotations.Nullable;
@@ -35,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  * A nest of the world's own ({@code home=false}). While a player is near it keeps one worker walking around it, so the
  * nest is easier to spot. Its ants are the nest block's species, or a nest dweller's where one is at home.
  */
-public class WildNestBlockEntity extends BlockEntity implements RaidedNest {
+public class WildNestBlockEntity extends PortBlockEntity implements RaidedNest {
     /** How often (ticks) a nest looks whether its ant is out. */
     public static final int ANT_CHECK_INTERVAL = 100;
     /** A player this close (blocks) brings the nest's ant out. */
@@ -52,7 +52,7 @@ public class WildNestBlockEntity extends BlockEntity implements RaidedNest {
     /** The game time from which the nest sends out an ant again, after its last one was caught or killed. */
     private long nextAnt;
     /** Whose nest this is, decided by where it stands the first time it is asked (null until then). */
-    private @Nullable Identifier species;
+    private @Nullable ResourceLocation species;
     private long recoveredAt;
 
     @Override
@@ -71,13 +71,12 @@ public class WildNestBlockEntity extends BlockEntity implements RaidedNest {
     }
 
     /** Only while the nest is wild: turned into a home nest in place, it gets a {@link HomeNestBlockEntity}. */
-    @Override
     public boolean isValidBlockState(BlockState state) {
-        return super.isValidBlockState(state) && !state.getValue(WildNestBlock.HOME);
+        return getType().isValid(state) && !state.getValue(WildNestBlock.HOME);
     }
 
     /** The species of this nest's ants. */
-    public Identifier species(ServerLevel level) {
+    public ResourceLocation species(ServerLevel level) {
         if (species == null && getBlockState().getBlock() instanceof WildNestBlock block) {
             species = dweller(level.registryAccess(), level.getBiome(worldPosition), worldPosition, block.species());
             setChanged();
@@ -86,10 +85,10 @@ public class WildNestBlockEntity extends BlockEntity implements RaidedNest {
     }
 
     /** A nest dweller at home in the biome (of several, one by the nest's spot), or the nest block's own species. */
-    public static Identifier dweller(RegistryAccess registries, Holder<Biome> biome, BlockPos pos, Identifier own) {
-        List<Identifier> dwellers = registries.lookup(ModRegistries.SPECIES).map(lookup -> lookup.listElements()
+    public static ResourceLocation dweller(RegistryAccess registries, Holder<Biome> biome, BlockPos pos, ResourceLocation own) {
+        List<ResourceLocation> dwellers = registries.lookup(ModRegistries.SPECIES).map(lookup -> lookup.listElements()
                 .filter(entry -> entry.is(NEST_DWELLERS) && entry.value().spawn().isPresent() && biome.is(entry.value().spawn().get()))
-                .map(entry -> entry.key().identifier()).sorted().toList()).orElse(List.of());
+                .map(entry -> entry.key().location()).sorted().toList()).orElse(List.of());
         return dwellers.isEmpty() ? own : dwellers.get(Math.floorMod(Mth.getSeed(pos), dwellers.size()));
     }
 
@@ -117,13 +116,13 @@ public class WildNestBlockEntity extends BlockEntity implements RaidedNest {
         if (!out.isEmpty() || exit == null) {
             return null;
         }
-        WildAnt ant = ModEntities.WILD_ANT.get().create(level, EntitySpawnReason.TRIGGERED);
+        WildAnt ant = ModEntities.WILD_ANT.get().create(level);
         if (ant == null) {
             return null;
         }
         ant.setSpecies(species(level));
         ant.setCaste(Caste.WORKER);
-        ant.snapTo(exit.getX() + 0.5, exit.getY(), exit.getZ() + 0.5, level.getRandom().nextFloat() * 360, 0);
+        ant.moveTo(exit.getX() + 0.5, exit.getY(), exit.getZ() + 0.5, level.getRandom().nextFloat() * 360, 0);
         ant.setWildNest(worldPosition);
         level.addFreshEntity(ant);
         return ant;
@@ -152,6 +151,6 @@ public class WildNestBlockEntity extends BlockEntity implements RaidedNest {
         super.loadAdditional(input);
         nextAnt = input.getLongOr("next_ant", 0);
         recoveredAt = input.getLongOr("recovered_at", 0);
-        species = input.getString("species").map(Identifier::tryParse).orElse(null);
+        species = input.getString("species").map(ResourceLocation::tryParse).orElse(null);
     }
 }

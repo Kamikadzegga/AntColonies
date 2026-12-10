@@ -15,7 +15,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The fluids of other mods that Liquid Ants can make. They are offered by id only, so nothing here needs the other mod
@@ -45,7 +45,7 @@ public final class LiquidIntegrations {
         List<LiquidKind.Source> sources = new ArrayList<>();
         for (JsonElement source : json.getAsJsonArray("sources")) {
             JsonObject object = source.getAsJsonObject();
-            sources.add(new LiquidKind.Source(object.get("mod").getAsString(), Identifier.parse(object.get("fluid").getAsString())));
+            sources.add(new LiquidKind.Source(object.get("mod").getAsString(), new ResourceLocation(object.get("fluid").getAsString())));
         }
         return new LiquidKind(json.get("name").getAsString(), sources);
     }

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "antcolonies:packed_anthill_soil"
+  },
+  "result": "antcolonies:anthill_bricks",
+  "count": 1
+}

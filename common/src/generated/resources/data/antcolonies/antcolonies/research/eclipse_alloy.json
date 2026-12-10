@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/eclipsealloy",
+  "material": "#forge:ingots/eclipsealloy",
   "species": "antcolonies:eclipse_alloy",
   "tier": "experimental",
   "catalysts": [
@@ -11,9 +11,9 @@
   "requires": [
     "antcolonies:celestigem"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "justdirethings"
     }
   ]

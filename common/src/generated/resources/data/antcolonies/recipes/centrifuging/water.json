@@ -1,0 +1,12 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:water_droplet"
+  },
+  "result": {
+    "id": "minecraft:water",
+    "amount": 100
+  },
+  "energy": 400,
+  "time": 40
+}

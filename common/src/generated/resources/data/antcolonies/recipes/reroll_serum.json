@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "antcolonies:evolution_catalyst"
+    },
+    {
+      "item": "minecraft:nether_wart"
+    },
+    {
+      "item": "minecraft:ender_pearl"
+    },
+    {
+      "item": "antcolonies:genetic_circuit"
+    }
+  ],
+  "result": {
+    "item": "antcolonies:reroll_serum"
+  }
+}

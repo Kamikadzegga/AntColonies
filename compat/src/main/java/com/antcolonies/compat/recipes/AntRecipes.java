@@ -1,8 +1,10 @@
 package com.antcolonies.compat.recipes;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 
 import com.antcolonies.AntColonies;
 import com.antcolonies.colony.expedition.Expedition;
@@ -34,21 +36,25 @@ import com.antcolonies.colony.species.Caste;
 import com.antcolonies.colony.species.Cost;
 import com.antcolonies.colony.species.SpeciesOutput;
 import com.antcolonies.colony.upgrade.SpeciesUpgradeKind;
+import com.antcolonies.port.ItemData;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.Level;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraftforge.common.ForgeSpawnEggItem;
+import net.minecraftforge.fluids.FluidStack;
 
 /** Builds every JEI and EMI entry from the synced species, evolution, hybrid, mutation and trait upgrade data. */
 public final class AntRecipes {
@@ -61,28 +67,33 @@ public final class AntRecipes {
         this.species = registries.lookup(ModRegistries.SPECIES).map(lookup -> lookup.listElements().toList()).orElse(List.of());
     }
 
-    private ItemStack queen(Identifier species) {
+    private ItemStack queen(ResourceLocation species) {
         return TweezersItem.queenTube(Genetics.wildQueen(species, random));
     }
 
-    private ItemStack sample(Identifier species) {
+    private ItemStack sample(ResourceLocation species) {
         ItemStack stack = new ItemStack(ModItems.GENETIC_SAMPLE.get());
-        stack.set(ModDataComponents.QUEEN.get(), Genetics.wildQueen(species, random));
+        ItemData.set(stack, ModDataComponents.QUEEN.get(), Genetics.wildQueen(species, random));
         return stack;
     }
 
-    private static ItemStack ants(Identifier species, Caste caste) {
+    private static ItemStack ants(ResourceLocation species, Caste caste) {
         return TweezersItem.antTube(new AntSample(species, caste, AntSample.pinch()));
     }
 
-    private static ItemStack brood(Identifier species, boolean larva) {
+    private static ItemStack brood(ResourceLocation species, boolean larva) {
         ItemStack stack = new ItemStack(larva ? ModItems.ANT_LARVA.get() : ModItems.ANT_EGG.get());
-        stack.set(ModDataComponents.SPECIES.get(), species);
+        ItemData.set(stack, ModDataComponents.SPECIES.get(), species);
         return stack;
     }
 
     private static List<ItemStack> stacks(Cost cost) {
-        return cost.ingredient().items().map(item -> new ItemStack(item, cost.count())).toList();
+        return items(cost.ingredient()).map(stack -> stack.copyWithCount(cost.count())).toList();
+    }
+
+    /** An ingredient's stacks, copied (1.20.1 ingredients hold stacks, not items). */
+    private static Stream<ItemStack> items(Ingredient ingredient) {
+        return Arrays.stream(ingredient.getItems()).map(ItemStack::copy);
     }
 
     private static MutableComponent line(String key, Object... args) {
@@ -95,7 +106,7 @@ public final class AntRecipes {
                 : p >= 0.01 ? String.format(Locale.ROOT, "%.2f", p) : "<0.01";
     }
 
-    private static Identifier id(String category, Identifier of) {
+    private static ResourceLocation id(String category, ResourceLocation of) {
         return AntColonies.id(category + "/" + of.getNamespace() + "/" + of.getPath());
     }
 
@@ -128,7 +139,7 @@ public final class AntRecipes {
     public List<AntRecipe> species() {
         List<AntRecipe> list = new ArrayList<>();
         for (Holder.Reference<AntSpecies> entry : species) {
-            Identifier id = entry.key().identifier();
+            ResourceLocation id = entry.key().location();
             AntSpecies data = entry.value();
             List<Component> lines = new ArrayList<>();
             lines.add(Tooltips.species(id).withStyle(ChatFormatting.DARK_GREEN));
@@ -152,7 +163,7 @@ public final class AntRecipes {
     public List<AntRecipe> liquids() {
         List<AntRecipe> list = new ArrayList<>();
         for (Holder.Reference<AntSpecies> entry : species) {
-            Identifier id = entry.key().identifier();
+            ResourceLocation id = entry.key().location();
             AntSpecies data = entry.value();
             AntSpecies.Liquid liquid = data.liquid().orElse(null);
             if (!data.makesLiquid() || liquid == null || !liquid.available()) {
@@ -172,17 +183,16 @@ public final class AntRecipes {
     public List<AntRecipe> centrifuging() {
         List<AntRecipe> list = new ArrayList<>();
         int index = 0;
-        for (CentrifugingRecipe recipe : CentrifugingRecipe.all(
-                Minecraft.getInstance().level)) {
-            List<ItemStack> inputs = recipe.ingredient().items().map(ItemStack::new).toList();
+        for (CentrifugingRecipe recipe : CentrifugingRecipe.all(ClientLevelAccess.level())) {
+            List<ItemStack> inputs = items(recipe.ingredient()).toList();
             if (inputs.isEmpty()) {
                 continue;
             }
             FluidStack fluid = recipe.createResult();
-            Identifier input = BuiltInRegistries.ITEM.getKey(inputs.getFirst().getItem());
+            ResourceLocation input = BuiltInRegistries.ITEM.getKey(inputs.get(0).getItem());
             list.add(new AntRecipe(AntColonies.id("centrifuging/" + input.getNamespace() + "/" + input.getPath() + "/" + index++), List.of(inputs),
                     List.of(AntRecipe.Output.ofFluid(fluid)),
-                    List.of(line("centrifuging.fluid", recipe.amount(), fluid.getFluidType().getDescription(fluid)),
+                    List.of(line("centrifuging.fluid", recipe.amount(), fluid.getFluid().getFluidType().getDescription(fluid)),
                             line("centrifuging.cost", recipe.energyCost(), String.format(Locale.ROOT, "%.1f", recipe.duration() / 20.0)))));
         }
         return list;
@@ -191,7 +201,7 @@ public final class AntRecipes {
     public List<AntRecipe> rearing() {
         List<AntRecipe> list = new ArrayList<>();
         for (Holder.Reference<AntSpecies> entry : species) {
-            Identifier id = entry.key().identifier();
+            ResourceLocation id = entry.key().location();
             AntSpecies data = entry.value();
             List<List<ItemStack>> inputs = new ArrayList<>();
             inputs.add(List.of(queen(id)));
@@ -214,14 +224,14 @@ public final class AntRecipes {
             }
             List<List<ItemStack>> inputs = new ArrayList<>();
             inputs.add(List.of(queen(evolution.from())));
-            inputs.add(evolution.item().items().map(item -> new ItemStack(item, evolution.labAmount())).toList());
+            inputs.add(items(evolution.item()).map(stack -> stack.copyWithCount(evolution.labAmount())).toList());
             research.research().catalysts().forEach(cost -> inputs.add(stacks(cost)));
-            ItemStack scanned = research.research().material().items().findFirst().map(ItemStack::new).orElse(ItemStack.EMPTY);
+            ItemStack scanned = items(research.research().material()).findFirst().orElse(ItemStack.EMPTY);
             List<Component> lines = new ArrayList<>(List.of(line("research", scanned.getHoverName()),
                     line("queen_stage", evolution.minStage()),
                     line("energy", String.format(Locale.ROOT, "%,d", research.research().energyCost()))));
             evolution.dimension().ifPresent(dimension -> lines.add(line("lab_dimension", Tooltips.dimension(dimension)).withStyle(ChatFormatting.RED)));
-            list.add(new AntRecipe(id("species_mutation", entry.key().identifier()), inputs, List.of(AntRecipe.Output.of(queen(evolution.to()))), lines));
+            list.add(new AntRecipe(id("species_mutation", entry.key().location()), inputs, List.of(AntRecipe.Output.of(queen(evolution.to()))), lines));
         }));
         return list;
     }
@@ -234,9 +244,9 @@ public final class AntRecipes {
             if (SpeciesMutation.laboratoryOnly(registries, evolution)) {
                 return;
             }
-            List<ItemStack> items = evolution.item().items().map(ItemStack::new).toList();
+            List<ItemStack> items = items(evolution.item()).toList();
             double chance = Math.min(1, evolution.chance() * AntConfig.get(AntConfig.EVOLUTION_CHANCE_MULTIPLIER));
-            list.add(new AntRecipe(id("evolution", entry.key().identifier()), List.of(List.of(queen(evolution.from())), items),
+            list.add(new AntRecipe(id("evolution", entry.key().location()), List.of(List.of(queen(evolution.from())), items),
                     List.of(AntRecipe.Output.of(queen(evolution.to()))),
                     evolution.dimension().isEmpty()
                             ? List.of(line("chance", percent(chance)), line("guaranteed", evolution.guaranteedAfter()),
@@ -252,7 +262,7 @@ public final class AntRecipes {
         List<AntRecipe> list = new ArrayList<>();
         registries.lookup(ModRegistries.HYBRID).ifPresent(lookup -> lookup.listElements().forEach(entry -> {
             Hybrid hybrid = entry.value();
-            list.add(new AntRecipe(id("hybrid", entry.key().identifier()), List.of(List.of(queen(hybrid.first())), List.of(sample(hybrid.second()))),
+            list.add(new AntRecipe(id("hybrid", entry.key().location()), List.of(List.of(queen(hybrid.first())), List.of(sample(hybrid.second()))),
                     List.of(AntRecipe.Output.of(queen(hybrid.result()))),
                     List.of(Component.translatable("jei.antcolonies.hybrid_of", Tooltips.species(hybrid.first()), Tooltips.species(hybrid.second()),
                                     Tooltips.species(hybrid.result()).withStyle(ChatFormatting.DARK_GREEN)),
@@ -265,7 +275,7 @@ public final class AntRecipes {
         List<AntRecipe> list = new ArrayList<>();
         registries.lookup(ModRegistries.MUTATION).ifPresent(lookup -> lookup.listElements().forEach(entry -> {
             Mutation mutation = entry.value();
-            Identifier id = entry.key().identifier();
+            ResourceLocation id = entry.key().location();
             List<List<ItemStack>> inputs = new ArrayList<>();
             inputs.add(List.of(new ItemStack(ModItems.QUEEN_TEST_TUBE.get())));
             mutation.catalyst().ifPresent(cost -> inputs.add(stacks(cost)));
@@ -314,7 +324,7 @@ public final class AntRecipes {
         List<AntRecipe> list = new ArrayList<>();
         double base = AntConfig.get(AntConfig.BASE_EGGS_PER_MINUTE);
         for (Holder.Reference<AntSpecies> entry : species) {
-            Identifier id = entry.key().identifier();
+            ResourceLocation id = entry.key().location();
             AntSpecies data = entry.value();
             List<Component> lines = new ArrayList<>(List.of(line("eggs_info", String.format(Locale.ROOT, "%.1f", base * data.breeding().eggs()),
                     AntConfig.get(AntConfig.EGG_HATCH_MINUTES))));
@@ -329,7 +339,7 @@ public final class AntRecipes {
     public List<AntRecipe> larvae() {
         List<AntRecipe> list = new ArrayList<>();
         for (Holder.Reference<AntSpecies> entry : species) {
-            Identifier id = entry.key().identifier();
+            ResourceLocation id = entry.key().location();
             AntSpecies data = entry.value();
             double minutes = AntConfig.get(AntConfig.LARVAE_GROW_MINUTES) / Math.max(0.01, data.breeding().growth());
             list.add(new AntRecipe(id("larvae", id), List.of(List.of(brood(id, false))),
@@ -343,7 +353,7 @@ public final class AntRecipes {
         List<AntRecipe> list = new ArrayList<>();
         double base = AntConfig.get(AntConfig.SCAVENGE_ROLLS);
         for (Holder.Reference<AntSpecies> entry : species) {
-            Identifier id = entry.key().identifier();
+            ResourceLocation id = entry.key().location();
             AntSpecies data = entry.value();
             if (data.production().outputs().isEmpty()) {
                 continue;
@@ -354,20 +364,30 @@ public final class AntRecipes {
         return list;
     }
 
+    /** Where a trail pheromone is found: a Foraging Site. */
+    private static List<ItemStack> foragingSites() {
+        return sites(StructureKind.FORAGING_SITE);
+    }
+
+    /** A kind of site as an entry's slot. */
+    private static List<ItemStack> sites(StructureKind kind) {
+        return List.of(new ItemStack(ModBlocks.STRUCTURES.get(kind).get()));
+    }
+
     public List<AntRecipe> expeditions() {
         List<AntRecipe> list = new ArrayList<>();
         double base = AntConfig.get(AntConfig.EXPEDITION_ROLLS);
         // Any species finds a trail pheromone: the entry turns through the worker of each.
-        List<ItemStack> anyWorkers = species.stream().map(entry -> ants(entry.key().identifier(), Caste.WORKER)).toList();
+        List<ItemStack> anyWorkers = species.stream().map(entry -> ants(entry.key().location(), Caste.WORKER)).toList();
         for (Expedition expedition : Expedition.all(registries)) {
             ItemStack site = new ItemStack(ModBlocks.STRUCTURES.get(expedition.site()).get());
-            Component dimension = Component.translatable("dimension." + expedition.home().identifier().getNamespace() + "."
-                    + expedition.home().identifier().getPath());
+            Component dimension = Component.translatable("dimension." + expedition.home().location().getNamespace() + "."
+                    + expedition.home().location().getPath());
             if (expedition.trail().isPresent() && !anyWorkers.isEmpty()) {
                 // Where its trail pheromone comes from: any colony living in the dimension, at an ordinary Foraging Site.
                 Expedition.Trail trail = expedition.trail().get();
                 list.add(new AntRecipe(id("expedition", AntColonies.id(expedition.site().getSerializedName() + "_trail")),
-                        List.of(anyWorkers, List.of(new ItemStack(ModBlocks.STRUCTURES.get(StructureKind.FORAGING_SITE).get()))),
+                        List.of(anyWorkers, foragingSites()),
                         List.of(AntRecipe.Output.of(new ItemStack(trail.item()),
                                 line("trail_chance", percent(trail.chance())).withStyle(ChatFormatting.GRAY),
                                 line("trail_use", site.getHoverName()).withStyle(ChatFormatting.GRAY))),
@@ -376,23 +396,23 @@ public final class AntRecipes {
                 if (trail.awayChance() > 0 && !adapted.isEmpty()) {
                     // The ants that go on this expedition find the pheromone at home too, far more rarely.
                     list.add(new AntRecipe(id("expedition", AntColonies.id(expedition.site().getSerializedName() + "_away_trail")),
-                            List.of(adapted, List.of(new ItemStack(ModBlocks.STRUCTURES.get(StructureKind.FORAGING_SITE).get()))),
+                            List.of(adapted, foragingSites()),
                             List.of(AntRecipe.Output.of(new ItemStack(trail.item()),
                                     line("trail_chance", percent(trail.awayChance())).withStyle(ChatFormatting.GRAY),
                                     line("trail_use", site.getHoverName()).withStyle(ChatFormatting.GRAY))),
                             List.of(line("trail_away", dimension).withStyle(ChatFormatting.DARK_PURPLE), line("trail_away_site"))));
                 }
             }
-            for (Identifier id : expedition.adaptedSpecies(registries)) {
+            for (ResourceLocation id : expedition.adaptedSpecies(registries)) {
                 List<SpeciesOutput> finds = expedition.outputsFor(id);
                 if (finds.isEmpty()) {
                     continue;
                 }
                 list.add(new AntRecipe(id("expedition", AntColonies.id(expedition.site().getSerializedName() + "_" + id.getNamespace() + "_" + id.getPath())),
-                        List.of(List.of(ants(id, Caste.WORKER)), List.of(site)), outputs(finds),
+                        List.of(List.of(ants(id, Caste.WORKER)), sites(expedition.site())), outputs(finds),
                         List.of(line("rate", String.format(Locale.ROOT, "%.3f", base * expedition.rate())),
-                                line("expedition_dimension", Component.translatable("dimension." + expedition.home().identifier().getNamespace() + "."
-                                        + expedition.home().identifier().getPath())).withStyle(ChatFormatting.DARK_PURPLE))));
+                                line("expedition_dimension", Component.translatable("dimension." + expedition.home().location().getNamespace() + "."
+                                        + expedition.home().location().getPath())).withStyle(ChatFormatting.DARK_PURPLE))));
             }
         }
         return list;
@@ -402,7 +422,7 @@ public final class AntRecipes {
         List<AntRecipe> list = new ArrayList<>();
         double base = AntConfig.get(AntConfig.FARMER_FOOD);
         for (Holder.Reference<AntSpecies> entry : species) {
-            Identifier id = entry.key().identifier();
+            ResourceLocation id = entry.key().location();
             AntSpecies data = entry.value();
             if (!data.canFarm()) {
                 continue;
@@ -416,7 +436,7 @@ public final class AntRecipes {
     public List<AntRecipe> fighting() {
         List<AntRecipe> list = new ArrayList<>();
         for (Holder.Reference<AntSpecies> entry : species) {
-            Identifier id = entry.key().identifier();
+            ResourceLocation id = entry.key().location();
             AntSpecies data = entry.value();
             if (!data.canHunt()) {
                 continue;
@@ -447,7 +467,8 @@ public final class AntRecipes {
     }
 
     private static ItemStack spawnEgg(EntityType<?> type) {
-        return SpawnEggItem.byId(type).map(ItemStack::new).orElseGet(() -> new ItemStack(Items.BONE));
+        SpawnEggItem egg = ForgeSpawnEggItem.fromEntityType(type);
+        return egg == null ? new ItemStack(Items.BONE) : new ItemStack(egg);
     }
 
     public List<AntRecipe> lab() {
@@ -464,7 +485,7 @@ public final class AntRecipes {
                 List<List<ItemStack>> inputs = new ArrayList<>();
                 inputs.add(List.of(new ItemStack(ModItems.QUEEN_TEST_TUBE.get())));
                 for (Cost cost : step.cost()) {
-                    inputs.add(cost.ingredient().items().map(item -> new ItemStack(item, cost.scaled(costs))).toList());
+                    inputs.add(items(cost.ingredient()).map(stack -> stack.copyWithCount(cost.scaled(costs))).toList());
                 }
                 list.add(new AntRecipe(AntColonies.id("lab/" + trait.getSerializedName() + "/" + level), inputs, List.of(),
                         List.of(Component.translatable(trait.translationKey()).withStyle(ChatFormatting.DARK_PURPLE),
@@ -515,13 +536,13 @@ public final class AntRecipes {
             for (SpeciesUpgradeKind kind : SpeciesUpgradeKind.values()) {
                 for (int tier = 1; tier <= 3; tier++) {
                     ItemStack output = new ItemStack(ModItems.SPECIES_UPGRADE.get());
-                    output.set(ModDataComponents.SPECIES_UPGRADE.get(), new SpeciesUpgrade(id, kind, tier));
+                    ItemData.set(output, ModDataComponents.SPECIES_UPGRADE.get(), new SpeciesUpgrade(id, kind, tier));
                     ItemStack base;
                     if (tier == 1) {
                         base = new ItemStack(ModItems.UPGRADE_BASE.get());
                     } else {
                         base = new ItemStack(ModItems.SPECIES_UPGRADE.get());
-                        base.set(ModDataComponents.SPECIES_UPGRADE.get(), new SpeciesUpgrade(id, kind, tier - 1));
+                        ItemData.set(base, ModDataComponents.SPECIES_UPGRADE.get(), new SpeciesUpgrade(id, kind, tier - 1));
                     }
                     list.add(new AntRecipe(id("species_upgrade", id.withSuffix("/" + kind.getSerializedName() + "/" + tier)),
                             List.of(List.of(base), List.of(signature.copyWithCount(UpgradeStationBlockEntity.materialFor(tier)))),
@@ -531,5 +552,12 @@ public final class AntRecipes {
             }
         });
         return list;
+    }
+
+    /** The client's level, apart: Forge 47 refuses to load ClientLevel on a server, and checking this class would load it. */
+    private static final class ClientLevelAccess {
+        static Level level() {
+            return Minecraft.getInstance().level;
+        }
     }
 }

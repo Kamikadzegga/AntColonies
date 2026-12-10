@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "item": "antcolonies:infernal_chitin"
+    },
+    "B": {
+      "item": "minecraft:blaze_rod"
+    },
+    "M": {
+      "item": "minecraft:magma_cream"
+    },
+    "T": {
+      "item": "minecraft:ghast_tear"
+    }
+  },
+  "pattern": ["IBI", "MTM", "IBI"],
+  "result": {
+    "item": "antcolonies:infernal_reinforcement",
+    "count": 2
+  }
+}

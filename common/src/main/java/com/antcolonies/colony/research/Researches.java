@@ -11,18 +11,19 @@ import java.util.WeakHashMap;
 import com.antcolonies.core.registry.ModRegistries;
 
 import net.minecraft.core.HolderLookup;
-import net.minecraft.resources.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /** Looking research entries up in the loaded data. */
 public final class Researches {
     /** A research entry with its id. */
-    public record Entry(Identifier id, Research research) {
+    public record Entry(ResourceLocation id, Research research) {
     }
 
     /** One research registry's entries, sorted, and by the species each unlocks; {@code size} is the registry's when it was read. */
-    private record Sorted(int size, List<Entry> entries, Map<Identifier, Entry> bySpecies) {
+    private record Sorted(int size, List<Entry> entries, Map<ResourceLocation, Entry> bySpecies) {
         static final Sorted NONE = new Sorted(0, List.of(), Collections.emptyMap());
     }
 
@@ -34,7 +35,7 @@ public final class Researches {
         if (lookup == null) {
             return Sorted.NONE;
         }
-        int size = (int) lookup.listElements().count();
+        int size = size(lookup);
         Sorted sorted = SORTED.get(lookup);
         if (sorted == null || sorted.size() != size) {
             sorted = sort(lookup, size);
@@ -43,14 +44,19 @@ public final class Researches {
         return sorted;
     }
 
+    /** How many entries a registry holds: at once for a registry (as the game's are), else by counting them. */
+    public static int size(HolderLookup.RegistryLookup<?> lookup) {
+        return lookup instanceof Registry<?> registry ? registry.size() : (int) lookup.listElements().count();
+    }
+
     private static Sorted sort(HolderLookup.RegistryLookup<Research> lookup, int size) {
         List<Entry> list = new ArrayList<>();
-        lookup.listElements().forEach(holder -> list.add(new Entry(holder.key().identifier(), holder.value())));
+        lookup.listElements().forEach(holder -> list.add(new Entry(holder.key().location(), holder.value())));
         list.sort(Comparator.<Entry, Research.Tier>comparing(entry -> entry.research().tier())
                 .thenComparing(entry -> entry.research().unlocksSpecies() ? 0 : 1)
                 .thenComparing(entry -> entry.id().toString()));
         // The first entry in the lists' order wins a species, as a search down the list would find it.
-        Map<Identifier, Entry> bySpecies = new HashMap<>();
+        Map<ResourceLocation, Entry> bySpecies = new HashMap<>();
         for (Entry entry : list) {
             entry.research().species().ifPresent(species -> bySpecies.putIfAbsent(species, entry));
         }
@@ -62,7 +68,7 @@ public final class Researches {
         return sorted(registries).entries();
     }
 
-    public static @Nullable Entry byId(HolderLookup.@Nullable Provider registries, Identifier id) {
+    public static @Nullable Entry byId(HolderLookup.@Nullable Provider registries, ResourceLocation id) {
         for (Entry entry : all(registries)) {
             if (entry.id().equals(id)) {
                 return entry;
@@ -72,11 +78,11 @@ public final class Researches {
     }
 
     /** The research that unlocks a species in the laboratory, or null: the species is not a genetically modified one. */
-    public static @Nullable Entry forSpecies(HolderLookup.@Nullable Provider registries, Identifier species) {
+    public static @Nullable Entry forSpecies(HolderLookup.@Nullable Provider registries, ResourceLocation species) {
         return sorted(registries).bySpecies().get(species);
     }
 
-    public static @Nullable Entry forMutation(HolderLookup.@Nullable Provider registries, Identifier mutation) {
+    public static @Nullable Entry forMutation(HolderLookup.@Nullable Provider registries, ResourceLocation mutation) {
         for (Entry entry : all(registries)) {
             if (entry.research().mutation().isPresent() && entry.research().mutation().get().equals(mutation)) {
                 return entry;
@@ -99,7 +105,7 @@ public final class Researches {
     }
 
     /** The research an entry still waits for, given what its owner knows. */
-    public static List<Identifier> missing(Research research, Knowledge knowledge) {
+    public static List<ResourceLocation> missing(Research research, Knowledge knowledge) {
         return research.requires().stream().filter(id -> !knowledge.knowsResearch(id)).toList();
     }
 

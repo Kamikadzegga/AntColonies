@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/osmium",
+  "material": "#forge:ingots/osmium",
   "species": "antcolonies:osmium",
   "tier": "advanced",
   "catalysts": [
@@ -8,16 +8,16 @@
       "count": 1
     }
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "mekanism"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         }
       ]

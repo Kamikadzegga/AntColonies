@@ -2,14 +2,19 @@ package com.antcolonies.content.blockentity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import com.antcolonies.colony.network.ConnectorNote;
 import com.antcolonies.core.config.AntConfig;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.util.Mth;
+import net.minecraft.SharedConstants;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import com.antcolonies.port.ValueInput;
+import com.antcolonies.port.ValueOutput;
+import org.jspecify.annotations.Nullable;
 
 /** A Colony Connector's saved settings, and what it moved lately (for its screen and the Network page). */
 public final class ConnectorSettings {
@@ -57,6 +62,15 @@ public final class ConnectorSettings {
     public final int[] stock = new int[FILTER_SLOTS];
     /** Saved before the filter became marks: its slots still hold real items, to be handed back. */
     public boolean heldItems;
+    /** Its owner: it trades only with their connectors and their team's. Null until a player places or claims it. */
+    public @Nullable UUID owner;
+    /** The owner's name when they took it, for the screen. */
+    public String ownerName = "";
+    /**
+     * With no owner, whether it trades with every connector as connectors did before owners: only one from a world saved
+     * before owners, until a player claims it. A new one is closed (trades with none) until a player places or claims it.
+     */
+    public boolean open;
 
     // --- What it moved (not saved): per minute, smoothed over the last passes ---
     public double foodIn;
@@ -80,15 +94,15 @@ public final class ConnectorSettings {
     public List<BlockPos> targets = List.of();
 
     public int foodPerPackage() {
-        return Math.min(FOOD_PACKAGES[Math.clamp(foodPackage, 0, FOOD_PACKAGES.length - 1)], AntConfig.get(AntConfig.CONNECTOR_FOOD_PACKAGE));
+        return Math.min(FOOD_PACKAGES[Mth.clamp(foodPackage, 0, FOOD_PACKAGES.length - 1)], AntConfig.get(AntConfig.CONNECTOR_FOOD_PACKAGE));
     }
 
     public int itemsPerPackage() {
-        return Math.min(ITEM_PACKAGES[Math.clamp(itemPackage, 0, ITEM_PACKAGES.length - 1)], AntConfig.get(AntConfig.CONNECTOR_ITEM_PACKAGE));
+        return Math.min(ITEM_PACKAGES[Mth.clamp(itemPackage, 0, ITEM_PACKAGES.length - 1)], AntConfig.get(AntConfig.CONNECTOR_ITEM_PACKAGE));
     }
 
     public int intervalTicks() {
-        return INTERVALS[Math.clamp(interval, 0, INTERVALS.length - 1)] * 20;
+        return INTERVALS[Mth.clamp(interval, 0, INTERVALS.length - 1)] * 20;
     }
 
     /** Whether the wait after its last food package is over, by the Speed it has now. */
@@ -106,7 +120,7 @@ public final class ConnectorSettings {
         while (at < STOCKS.length - 1 && STOCKS[at] < stock[slot]) {
             at++;
         }
-        stock[slot] = STOCKS[Math.clamp(at + direction, 0, STOCKS.length - 1)];
+        stock[slot] = STOCKS[Mth.clamp(at + direction, 0, STOCKS.length - 1)];
     }
 
     public void save(ValueOutput output) {
@@ -128,36 +142,53 @@ public final class ConnectorSettings {
         }
         ValueOutput.TypedOutputList<BlockPos> list = child.list("targets", BlockPos.CODEC);
         targets.forEach(list::add);
+        if (owner != null) {
+            child.store("owner", UUIDUtil.CODEC, owner);
+            child.putString("owner_name", ownerName);
+        } else if (!open) {
+            // Saved without an owner but not from before owners: it stays closed when loaded.
+            child.putBoolean("unowned", true);
+        }
     }
 
     public void load(ValueInput input) {
         input.child("connector").ifPresent(child -> {
-            channel = Math.clamp(child.getIntOr("channel", 0), 0, 15);
+            channel = Mth.clamp(child.getIntOr("channel", 0), 0, 15);
             name = clean(child.getStringOr("name", ""));
-            foodMode = Math.clamp(child.getIntOr("food_mode", OFF), 0, 2);
-            reserve = Math.clamp(child.getIntOr("reserve", 50), 0, 100);
-            target = Math.clamp(child.getIntOr("target", 75), 0, 100);
-            foodPackage = Math.clamp(child.getIntOr("food_package", 2), 0, FOOD_PACKAGES.length - 1);
-            itemPackage = Math.clamp(child.getIntOr("item_package", 2), 0, ITEM_PACKAGES.length - 1);
-            interval = Math.clamp(child.getIntOr("interval", INTERVALS.length - 1), 0, INTERVALS.length - 1);
-            itemMode = Math.clamp(child.getIntOr("item_mode", OFF), 0, 2);
-            filterMode = Math.clamp(child.getIntOr("filter_mode", ONLY), 0, 1);
-            order = Math.clamp(child.getIntOr("order", EVERYONE), 0, 2);
+            foodMode = Mth.clamp(child.getIntOr("food_mode", OFF), 0, 2);
+            reserve = Mth.clamp(child.getIntOr("reserve", 50), 0, 100);
+            target = Mth.clamp(child.getIntOr("target", 75), 0, 100);
+            foodPackage = Mth.clamp(child.getIntOr("food_package", 2), 0, FOOD_PACKAGES.length - 1);
+            itemPackage = Mth.clamp(child.getIntOr("item_package", 2), 0, ITEM_PACKAGES.length - 1);
+            interval = Mth.clamp(child.getIntOr("interval", INTERVALS.length - 1), 0, INTERVALS.length - 1);
+            itemMode = Mth.clamp(child.getIntOr("item_mode", OFF), 0, 2);
+            filterMode = Mth.clamp(child.getIntOr("filter_mode", ONLY), 0, 1);
+            order = Mth.clamp(child.getIntOr("order", EVERYONE), 0, 2);
             // Saves from before the rework have no order.
             heldItems = child.getInt("order").isEmpty() || child.getBooleanOr("held_items", false);
             int[] saved = child.getIntArray("stock").orElse(new int[0]);
             for (int slot = 0; slot < FILTER_SLOTS; slot++) {
-                stock[slot] = slot < saved.length ? Math.clamp(saved[slot], 0, STOCKS[STOCKS.length - 1]) : 0;
+                stock[slot] = slot < saved.length ? Mth.clamp(saved[slot], 0, STOCKS[STOCKS.length - 1]) : 0;
             }
             List<BlockPos> list = new ArrayList<>();
             child.listOrEmpty("targets", BlockPos.CODEC).forEach(list::add);
             targets = List.copyOf(list);
+            owner = child.read("owner", UUIDUtil.CODEC).orElse(null);
+            ownerName = owner == null ? "" : child.getStringOr("owner_name", "");
+            open = owner == null && !child.getBooleanOr("unowned", false);
         });
     }
 
-    /** A typed name, trimmed to what the screens have room for. */
+    /** Makes a player its owner: it now trades only with their connectors and their team's (and ones from before owners). */
+    public void claim(UUID player, String name) {
+        owner = player;
+        ownerName = name;
+        open = false;
+    }
+
+    /** A typed name without formatting codes or control characters, trimmed to what the screens have room for. */
     public static String clean(String typed) {
-        String trimmed = typed.strip();
+        String trimmed = SharedConstants.filterText(typed).strip();
         return trimmed.length() > MAX_NAME ? trimmed.substring(0, MAX_NAME) : trimmed;
     }
 }

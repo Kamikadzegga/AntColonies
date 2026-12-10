@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "X": {
+      "item": "minecraft:chest"
+    },
+    "B": {
+      "item": "antcolonies:upgrade_base"
+    }
+  },
+  "pattern": [" X ", "XBX", " X "],
+  "result": {
+    "item": "antcolonies:storage_upgrade_1"
+  }
+}

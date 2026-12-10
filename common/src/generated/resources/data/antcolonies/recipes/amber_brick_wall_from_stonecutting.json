@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "antcolonies:amber_bricks"
+  },
+  "result": "antcolonies:amber_brick_wall",
+  "count": 1
+}

@@ -14,7 +14,7 @@
     "consumption": 1.6
   },
   "liquid": {
-    "fluid": "enderio:fluid_liquid_sunshine_still",
+    "fluid": "enderio:liquid_sunshine",
     "droplet": "antcolonies:liquid_sunshine_droplet",
     "rate": 0.08
   },
@@ -35,15 +35,15 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "enderio"
     },
     {
       "type": "antcolonies:registered",
       "registry": "minecraft:fluid",
-      "value": "enderio:fluid_liquid_sunshine_still"
+      "value": "enderio:liquid_sunshine"
     },
     {
       "type": "antcolonies:registered",

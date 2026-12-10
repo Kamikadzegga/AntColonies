@@ -3,7 +3,7 @@ package com.antcolonies.content.worldgen;
 import java.util.Optional;
 
 import com.antcolonies.core.registry.ModStructures;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
@@ -17,7 +17,7 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
 
 /** A giant anthill: a mound of earth over a nest dug deep into the ground. Only on dry, fairly flat ground. */
 public class GiantAnthill extends Structure {
-    public static final MapCodec<GiantAnthill> CODEC = simpleCodec(GiantAnthill::new);
+    public static final Codec<GiantAnthill> CODEC = simpleCodec(GiantAnthill::new);
 
     private static final int MAX_SLOPE = 3;
     /** The least thickness of land, in another mod's world, that a nest is dug into. */
@@ -51,19 +51,19 @@ public class GiantAnthill extends Structure {
                 middle = ground;
             }
         }
-        if (highest - lowest > MAX_SLOPE || middle - AnthillPiece.DEPTH - 2 <= context.heightAccessor().getMinY()) {
+        if (highest - lowest > MAX_SLOPE || middle - AnthillPiece.DEPTH - 2 <= context.heightAccessor().getMinBuildHeight()) {
             return Optional.empty();
         }
         // The ground's top block is one below the first free one.
         BlockPos center = new BlockPos(cx, middle - 1, cz);
-        int lowestY = context.heightAccessor().getMinY() + 4;
+        int lowestY = context.heightAccessor().getMinBuildHeight() + 4;
         NoiseColumn column = generator.getBaseColumn(cx, cz, context.heightAccessor(), context.randomState());
-        Block rock = AnthillPiece.foreignRock(column, middle - 2, Math.max(context.heightAccessor().getMinY(), middle - 12));
+        Block rock = AnthillPiece.foreignRock(column, middle - 2, Math.max(context.heightAccessor().getMinBuildHeight(), middle - 12));
         AnthillTheme theme;
         if (rock != null) {
             // Another mod's world: built of its own ground, and no deeper than its land is thick (it may be a floating island).
             int bottom = middle - 2;
-            while (bottom > context.heightAccessor().getMinY() && !column.getBlock(bottom - 1).isAir()) {
+            while (bottom > context.heightAccessor().getMinBuildHeight() && !column.getBlock(bottom - 1).isAir()) {
                 bottom--;
             }
             if (middle - bottom < MIN_LAND) {

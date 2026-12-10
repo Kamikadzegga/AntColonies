@@ -1,5 +1,5 @@
 {
-  "material": "#c:gems/force",
+  "material": "#forge:gems/force",
   "species": "antcolonies:force",
   "tier": "advanced",
   "catalysts": [
@@ -8,9 +8,9 @@
       "count": 1
     }
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "forcecraft"
     }
   ]

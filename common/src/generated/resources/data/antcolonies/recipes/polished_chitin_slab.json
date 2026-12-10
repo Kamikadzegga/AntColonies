@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "antcolonies:polished_chitin"
+    }
+  },
+  "pattern": ["BBB"],
+  "result": {
+    "item": "antcolonies:polished_chitin_slab",
+    "count": 6
+  }
+}

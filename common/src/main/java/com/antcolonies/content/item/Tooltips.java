@@ -18,13 +18,17 @@ import com.antcolonies.colony.species.SpeciesOutput;
 import com.antcolonies.core.registry.ModRegistries;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.jspecify.annotations.Nullable;
 
 /** Shared tooltip and name pieces: species names, rarity colors, genome summaries. */
@@ -33,20 +37,20 @@ public final class Tooltips {
             ChatFormatting.GOLD, ChatFormatting.RED};
 
     public static MutableComponent dimension(ResourceKey<Level> dimension) {
-        Identifier id = dimension.identifier();
+        ResourceLocation id = dimension.location();
         return Component.translatableWithFallback("dimension." + id.getNamespace() + "." + id.getPath(), id.toString());
     }
 
-    public static MutableComponent species(Identifier species) {
+    public static MutableComponent species(ResourceLocation species) {
         return Component.translatable(AntSpecies.translationKey(species));
     }
 
     public static ChatFormatting rarityColor(int rarity) {
-        return RARITY[Math.clamp(rarity, 0, RARITY.length - 1)];
+        return RARITY[Mth.clamp(rarity, 0, RARITY.length - 1)];
     }
 
     public static MutableComponent rarity(int rarity) {
-        return Component.translatable("rarity.antcolonies." + Math.clamp(rarity, 0, 5)).withStyle(rarityColor(rarity));
+        return Component.translatable("rarity.antcolonies." + Mth.clamp(rarity, 0, 5)).withStyle(rarityColor(rarity));
     }
 
     /** A Queen's name, species, rarity and (with Shift, see {@code detailed}) every trait and mutation. */
@@ -96,9 +100,10 @@ public final class Tooltips {
             }
             tooltip.accept(line.withStyle(ChatFormatting.GRAY));
         }
-        for (Identifier mutation : genome.mutations()) {
+        for (ResourceLocation mutation : genome.mutations()) {
             // A flaw is marked as one: a minus and red, where a strength has a plus.
-            boolean flaw = mutation(registries, mutation) instanceof Mutation data && data.negative();
+            Mutation data = mutation(registries, mutation);
+            boolean flaw = data != null && data.negative();
             MutableComponent line = Component.literal(flaw ? " - " : " + ").append(Component.translatable(Mutation.translationKey(mutation)));
             String effects = mutationEffectLine(registries, mutation);
             if (!effects.isEmpty()) {
@@ -115,7 +120,7 @@ public final class Tooltips {
         }
     }
 
-    public static void speciesFacts(HolderLookup.@Nullable Provider registries, Identifier id, Consumer<Component> tooltip, boolean detailed) {
+    public static void speciesFacts(HolderLookup.@Nullable Provider registries, ResourceLocation id, Consumer<Component> tooltip, boolean detailed) {
         AntSpecies data = ModRegistries.species(registries, id);
         if (data == null) {
             return;
@@ -160,7 +165,8 @@ public final class Tooltips {
         ModRegistries.lookup(registries, ModRegistries.EVOLUTION).ifPresent(lookup -> lookup.listElements().forEach(entry -> {
             Evolution evolution = entry.value();
             if (evolution.from().equals(id) && Researches.forSpecies(registries, evolution.to()) == null) {
-                ItemStack item = evolution.item().items().findFirst().map(ItemStack::new).orElse(ItemStack.EMPTY);
+                ItemStack[] items = evolution.item().getItems();
+                ItemStack item = items.length == 0 ? ItemStack.EMPTY : items[0];
                 tooltip.accept(Component.translatable("tooltip.antcolonies.species.evolves", species(evolution.to()), item.getHoverName(),
                         evolution.minStage()).withStyle(ChatFormatting.LIGHT_PURPLE));
                 evolution.dimension().ifPresent(dimension -> tooltip.accept(Component.translatable("tooltip.antcolonies.species.evolves_in",
@@ -193,13 +199,13 @@ public final class Tooltips {
 
     // --- Mutations ---
 
-    private static @Nullable Mutation mutation(HolderLookup.@Nullable Provider registries, Identifier id) {
+    private static @Nullable Mutation mutation(HolderLookup.@Nullable Provider registries, ResourceLocation id) {
         return ModRegistries.lookup(registries, ModRegistries.MUTATION)
                 .flatMap(lookup -> lookup.get(ResourceKey.create(ModRegistries.MUTATION, id))).map(holder -> holder.value()).orElse(null);
     }
 
     /** What a mutation changes, a part per effect ("+25% hunting strength"). Empty when the mutation is not in the data. */
-    public static List<Component> mutationEffects(HolderLookup.@Nullable Provider registries, Identifier id) {
+    public static List<Component> mutationEffects(HolderLookup.@Nullable Provider registries, ResourceLocation id) {
         Mutation mutation = mutation(registries, id);
         if (mutation == null) {
             return List.of();
@@ -231,10 +237,15 @@ public final class Tooltips {
     }
 
     /** {@link #mutationEffects} in one line, its parts joined by commas. */
-    public static String mutationEffectLine(HolderLookup.@Nullable Provider registries, Identifier id) {
+    public static String mutationEffectLine(HolderLookup.@Nullable Provider registries, ResourceLocation id) {
         List<String> parts = new ArrayList<>();
         mutationEffects(registries, id).forEach(part -> parts.add(part.getString()));
         return String.join(", ", parts);
+    }
+
+    /** Whether Shift is held, for detailed tooltips (1.20.1 tooltip flags do not say; false on a server). */
+    public static boolean shiftDown() {
+        return FMLEnvironment.dist == Dist.CLIENT && Screen.hasShiftDown();
     }
 
     private Tooltips() {}

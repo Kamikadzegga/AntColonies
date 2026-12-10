@@ -189,7 +189,7 @@ public final class AnthillLayout {
         double vy = t.y1 - t.y0;
         double vz = t.z1 - t.z0;
         double length = vx * vx + vy * vy + vz * vz;
-        double f = length == 0 ? 0 : Math.clamp(((x - t.x0) * vx + (y - t.y0) * vy + (z - t.z0) * vz) / length, 0, 1);
+        double f = length == 0 ? 0 : Mth.clamp(((x - t.x0) * vx + (y - t.y0) * vy + (z - t.z0) * vz) / length, 0, 1);
         double dx = x - (t.x0 + vx * f);
         double dy = y - (t.y0 + vy * f);
         double dz = z - (t.z0 + vz * f);

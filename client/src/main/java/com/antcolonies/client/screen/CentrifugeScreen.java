@@ -11,8 +11,9 @@ import com.antcolonies.colony.upgrade.UpgradeEffects;
 
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.gui.GuiGraphics;
+import com.antcolonies.port.ARGB;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -63,7 +64,7 @@ public class CentrifugeScreen extends AntScreen<CentrifugeMenu> {
     }
 
     @Override
-    protected void extractPage(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractPage(GuiGraphics graphics, int mouseX, int mouseY) {
         Status status = Status.byId(menu.data(CentrifugeBlockEntity.DATA_STATUS));
         int energy = menu.data(CentrifugeBlockEntity.DATA_ENERGY);
         int energyRoom = Math.max(1, menu.data(CentrifugeBlockEntity.DATA_ENERGY_CAPACITY));
@@ -125,7 +126,7 @@ public class CentrifugeScreen extends AntScreen<CentrifugeMenu> {
         drawBar(graphics, leftPos + ENERGY_X, topPos + ENERGY_Y, ENERGY_W, ENERGY_H, energy / (double) energyRoom, 0xFFE0A030);
     }
 
-    private static void drawDrum(GuiGraphicsExtractor graphics, int x, int y, boolean spinning, Fluid making) {
+    private static void drawDrum(GuiGraphics graphics, int x, int y, boolean spinning, Fluid making) {
         int cx = x + DRUM_SIZE / 2;
         int cy = y + DRUM_SIZE / 2;
         int rim = spinning ? RIM : 0xFF22323C;
@@ -154,7 +155,7 @@ public class CentrifugeScreen extends AntScreen<CentrifugeMenu> {
         graphics.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xFFB8CCD8);
     }
 
-    private static void drawTank(GuiGraphicsExtractor graphics, int x, int y, Fluid fluid, int amount, int capacity) {
+    private static void drawTank(GuiGraphics graphics, int x, int y, Fluid fluid, int amount, int capacity) {
         graphics.fill(x, y, x + TANK_W, y + TANK_H, TRACK);
         int filled = fluid == Fluids.EMPTY || amount <= 0 ? 0 : Math.max(1, Mth.ceil((double) amount * (TANK_H - 2) / capacity));
         filled = Math.min(filled, TANK_H - 2);
@@ -166,7 +167,9 @@ public class CentrifugeScreen extends AntScreen<CentrifugeMenu> {
             // 16x16 tiles from the bottom up; the scissor cuts off what is above the fluid's level.
             graphics.enableScissor(x + 1, top, x + TANK_W - 1, bottom);
             for (int tileY = bottom - 16; tileY > top - 16; tileY -= 16) {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x + 1, tileY, 16, 16, color);
+                RenderSystem.setShaderColor(ARGB.red(color) / 255.0F, ARGB.green(color) / 255.0F, ARGB.blue(color) / 255.0F, 1.0F);
+                graphics.blit(x + 1, tileY, 0, 16, 16, sprite);
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             }
             graphics.disableScissor();
             graphics.fill(x + 1, top, x + TANK_W - 1, top + 1, 0x50FFFFFF);
@@ -176,12 +179,12 @@ public class CentrifugeScreen extends AntScreen<CentrifugeMenu> {
             graphics.fill(x + 1, markY, x + 5, markY + 1, 0xA0D8F2FF);
         }
         graphics.fill(x + 2, y + 2, x + 3, y + TANK_H - 2, 0x30FFFFFF);
-        graphics.outline(x - 1, y - 1, TANK_W + 2, TANK_H + 2, RIM);
+        graphics.renderOutline(x - 1, y - 1, TANK_W + 2, TANK_H + 2, RIM);
     }
 
     /** A faint droplet in the empty slot. */
     @Override
-    protected void drawSlotBackground(GuiGraphicsExtractor graphics, Slot slot, int x, int y) {
+    protected void drawSlotBackground(GuiGraphics graphics, Slot slot, int x, int y) {
         super.drawSlotBackground(graphics, slot, x, y);
         if (slot.index == 0 && !slot.hasItem()) {
             int c = 0xFF2B4A5A;
@@ -196,14 +199,14 @@ public class CentrifugeScreen extends AntScreen<CentrifugeMenu> {
     }
 
     @Override
-    protected void extractPageTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractPageTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (hoveredSlot != null && hoveredSlot.index == 0 && !hoveredSlot.hasItem()) {
-            graphics.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.antcolonies.centrifuge.slot"),
+            graphics.renderComponentTooltip(font, List.of(Component.translatable("gui.antcolonies.centrifuge.slot"),
                     Component.translatable("gui.antcolonies.centrifuge.slot.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
             return;
         }
         if (hoveredSlot != null && hoveredSlot.container == menu.centrifuge().upgrades() && !hoveredSlot.hasItem()) {
-            graphics.setComponentTooltipForNextFrame(font, UpgradeEffects.Host.CENTRIFUGE.slotLines(), mouseX, mouseY);
+            graphics.renderComponentTooltip(font, UpgradeEffects.Host.CENTRIFUGE.slotLines(), mouseX, mouseY);
             return;
         }
         if (over(mouseX, mouseY, TANK_X, TANK_Y, TANK_W, TANK_H)) {
@@ -215,7 +218,7 @@ public class CentrifugeScreen extends AntScreen<CentrifugeMenu> {
             lines.add(Component.literal(String.format(Locale.ROOT, "%,d / %,d mB", held, menu.data(CentrifugeBlockEntity.DATA_CAPACITY)))
                     .withStyle(ChatFormatting.GRAY));
             lines.add(Component.translatable("gui.antcolonies.centrifuge.tank.hint").withStyle(ChatFormatting.DARK_AQUA));
-            graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+            graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
             return;
         }
         if (over(mouseX, mouseY, DRUM_X, DRUM_Y, DRUM_SIZE, DRUM_SIZE + 10)) {
@@ -231,12 +234,12 @@ public class CentrifugeScreen extends AntScreen<CentrifugeMenu> {
                     lines.add(Component.translatable("gui.antcolonies.centrifuge.speed", menu.data(CentrifugeBlockEntity.DATA_SPEED))
                             .withStyle(ChatFormatting.GRAY));
                 }
-                graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+                graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
             }
             return;
         }
         if (over(mouseX, mouseY, ENERGY_X, ENERGY_Y - 10, ENERGY_W, ENERGY_H + 10)) {
-            graphics.setComponentTooltipForNextFrame(font, List.of(
+            graphics.renderComponentTooltip(font, List.of(
                     Component.literal(String.format(Locale.ROOT, "%,d / %,d FE", menu.data(CentrifugeBlockEntity.DATA_ENERGY),
                             menu.data(CentrifugeBlockEntity.DATA_ENERGY_CAPACITY))),
                     Component.translatable("gui.antcolonies.centrifuge.energy.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);

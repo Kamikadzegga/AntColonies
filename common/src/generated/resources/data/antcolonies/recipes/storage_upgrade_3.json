@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "item": "antcolonies:infernal_chitin"
+    },
+    "X": {
+      "item": "minecraft:chest"
+    },
+    "U": {
+      "item": "antcolonies:storage_upgrade_2"
+    }
+  },
+  "pattern": ["DXD", "XUX", "DXD"],
+  "result": {
+    "item": "antcolonies:storage_upgrade_3"
+  }
+}

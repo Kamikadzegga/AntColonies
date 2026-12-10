@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "antcolonies:hardened_chitin"
+    },
+    "X": {
+      "item": "antcolonies:evolution_catalyst"
+    },
+    "U": {
+      "item": "antcolonies:evolution_upgrade_1"
+    }
+  },
+  "pattern": ["GXG", "XUX", "GXG"],
+  "result": {
+    "item": "antcolonies:evolution_upgrade_2"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "W": {
+      "item": "minecraft:white_wool"
+    },
+    "P": {
+      "item": "minecraft:paper"
+    }
+  },
+  "pattern": ["WW", "WP"],
+  "result": {
+    "item": "antcolonies:ant_hat_chef"
+  }
+}

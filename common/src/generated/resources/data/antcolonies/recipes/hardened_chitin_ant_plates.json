@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "antcolonies:hardened_chitin"
+    },
+    "P": {
+      "item": "antcolonies:chitin_ant_plates"
+    }
+  },
+  "pattern": [" C ", "CPC", " C "],
+  "result": {
+    "item": "antcolonies:hardened_chitin_ant_plates"
+  }
+}

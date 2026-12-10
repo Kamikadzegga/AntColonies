@@ -23,11 +23,11 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 14
+        "weight": 4.667
       },
       {
         "item": "minecraft:dirt",
-        "weight": 8
+        "weight": 2.667
       },
       {
         "item": "mysticalagriculture:prosperity_shard",
@@ -56,9 +56,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "mysticalagriculture"
     },
     {

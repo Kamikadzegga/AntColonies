@@ -19,20 +19,20 @@
     "rate": 0.008,
     "outputs": [
       {
-        "tag": "c:nuggets/platinum",
+        "tag": "forge:nuggets/platinum",
         "weight": 40
       },
       {
-        "tag": "c:raw_materials/platinum",
+        "tag": "forge:raw_materials/platinum",
         "weight": 3
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
-        "tag": "c:ingots/platinum",
-        "weight": 2,
+        "tag": "forge:ingots/platinum",
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }
@@ -58,16 +58,16 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "oritech"
         }
       ]

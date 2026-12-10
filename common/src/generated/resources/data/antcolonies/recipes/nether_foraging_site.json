@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "O": {
+      "item": "minecraft:obsidian"
+    },
+    "P": {
+      "item": "antcolonies:nether_trail_pheromone"
+    },
+    "I": {
+      "item": "antcolonies:infernal_chitin"
+    },
+    "F": {
+      "item": "antcolonies:foraging_site"
+    }
+  },
+  "pattern": ["OPO", "IFI", "OPO"],
+  "result": {
+    "item": "antcolonies:nether_foraging_site"
+  }
+}

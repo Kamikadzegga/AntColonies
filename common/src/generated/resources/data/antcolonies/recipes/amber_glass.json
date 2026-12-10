@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "R": {
+      "item": "antcolonies:ant_resin"
+    }
+  },
+  "pattern": [" G ", "GRG", " G "],
+  "result": {
+    "item": "antcolonies:amber_glass",
+    "count": 4
+  }
+}

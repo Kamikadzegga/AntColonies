@@ -1,7 +1,9 @@
 package com.antcolonies.companion;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.WeakHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import com.antcolonies.companion.item.CompanionGear;
@@ -15,7 +17,7 @@ import com.antcolonies.core.registry.ModSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -43,6 +45,11 @@ public final class CompanionInteractions {
         }
     }
 
+    /** Ticks a companion takes over its food: food heals it at most once in that time. */
+    private static final int FEED_TICKS = 20;
+    /** When each companion last ate, in game time. Not saved. */
+    private static final Map<Mob, Long> FED = new WeakHashMap<>();
+
     private static final List<Interaction> INTERACTIONS = new CopyOnWriteArrayList<>(List.of(
             CompanionInteractions::form, CompanionInteractions::milk, CompanionInteractions::gear, CompanionInteractions::feed,
             CompanionInteractions::tube, CompanionInteractions::tweezers, CompanionInteractions::emptyHand));
@@ -63,13 +70,13 @@ public final class CompanionInteractions {
     }
 
     private static @Nullable InteractionResult form(Context c) {
-        Identifier form = CompanionForms.of(c.stack());
+        ResourceLocation form = CompanionForms.of(c.stack());
         if (form == null) {
             return null;
         }
         if (c.server() && c.mob().level() instanceof ServerLevel level) {
             if (c.data().hasForm(form)) {
-                c.player().sendOverlayMessage(Component.translatable("message.antcolonies.companion.form.already"));
+                c.player().displayClientMessage(Component.translatable("message.antcolonies.companion.form.already"), true);
                 return InteractionResult.SUCCESS;
             }
             ItemStack left = CompanionForms.form(form).use().apply(c.player(), c.stack());
@@ -91,34 +98,38 @@ public final class CompanionInteractions {
             return null;
         }
         if (c.server() && c.mob().level() instanceof ServerLevel level) {
-            if (!c.player().hasInfiniteMaterials()) {
+            if (!c.player().getAbilities().instabuild) {
                 c.player().setItemInHand(c.hand(), new ItemStack(Items.BUCKET));
             }
             Companions.set(c.mob(), c.data().withForm(Optional.empty()));
-            level.playSound(null, c.mob().blockPosition(), SoundEvents.GENERIC_DRINK.value(), SoundSource.NEUTRAL, 0.6F, 1.4F);
+            level.playSound(null, c.mob().blockPosition(), SoundEvents.GENERIC_DRINK, SoundSource.NEUTRAL, 0.6F, 1.4F);
             level.sendParticles(ParticleTypes.POOF, c.mob().getX(), c.mob().getY(0.5), c.mob().getZ(), 8, 0.2, 0.2, 0.2, 0.02);
         }
         return InteractionResult.SUCCESS;
     }
 
-    /** Armor, a costume or a cart: put on, and what it wore there comes back. */
+    /** Armor, a hat or a piece of equipment: put on, and what it wore there comes back. A loaded cart stays on. */
     private static @Nullable InteractionResult gear(Context c) {
         if (!(c.stack().getItem() instanceof CompanionGear gear)) {
             return null;
         }
         if (c.server()) {
             int slot = gear.slot();
-            if (slot == CompanionData.SLOT_CART && c.data().hasCart()) {
+            ItemStack worn = c.data().gear().get(slot);
+            if (ItemStack.isSameItem(worn, c.stack())) {
                 return InteractionResult.SUCCESS;
             }
-            ItemStack worn = c.data().gear().get(slot);
+            if (c.data().hasCart() && slot == CompanionData.SLOT_EQUIPMENT && !CompanionCart.of(c.mob()).isEmpty()) {
+                c.player().displayClientMessage(Component.translatable("message.antcolonies.companion.cart_full").withStyle(ChatFormatting.RED), true);
+                return InteractionResult.SUCCESS;
+            }
             ItemStack put = c.stack().copyWithCount(1);
-            c.stack().consume(1, c.player());
+            consume(c.stack(), c.player());
             Companions.set(c.mob(), c.data().withGear(c.data().gear().with(slot, put)));
             if (!worn.isEmpty()) {
                 Companions.give(c.player(), worn.copy());
             }
-            c.mob().playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.8F, 1.3F);
+            c.mob().playSound(SoundEvents.ARMOR_EQUIP_LEATHER, 0.8F, 1.3F);
         }
         return InteractionResult.SUCCESS;
     }
@@ -129,8 +140,14 @@ public final class CompanionInteractions {
             return null;
         }
         if (c.server() && c.mob().level() instanceof ServerLevel level) {
+            Long ate = FED.get(c.mob());
+            if (ate != null && level.getGameTime() - ate < FEED_TICKS) {
+                // Still eating: the food stays in hand.
+                return InteractionResult.CONSUME;
+            }
+            FED.put(c.mob(), level.getGameTime());
             c.mob().heal((float) Math.max(2, food.food() / 5));
-            c.stack().consume(1, c.player());
+            consume(c.stack(), c.player());
             level.sendParticles(ParticleTypes.HEART, c.mob().getX(), c.mob().getY() + 0.4, c.mob().getZ(), 2, 0.2, 0.1, 0.2, 0);
         }
         return InteractionResult.SUCCESS;
@@ -141,7 +158,7 @@ public final class CompanionInteractions {
             return null;
         }
         if (c.server() && pickUp(c.mob(), c.data(), c.player())) {
-            c.stack().consume(1, c.player());
+            consume(c.stack(), c.player());
         }
         return InteractionResult.SUCCESS;
     }
@@ -152,7 +169,7 @@ public final class CompanionInteractions {
             return null;
         }
         if (c.server()) {
-            c.player().sendOverlayMessage(Component.translatable("message.antcolonies.companion.tweezers"));
+            c.player().displayClientMessage(Component.translatable("message.antcolonies.companion.tweezers"), true);
         }
         return InteractionResult.SUCCESS;
     }
@@ -166,8 +183,8 @@ public final class CompanionInteractions {
             if (player.isShiftKeyDown()) {
                 CompanionCommand next = c.data().command().next();
                 Companions.command(c.mob(), c.data(), next);
-                player.sendOverlayMessage(Component.translatable("message.antcolonies.companion.command."
-                        + next.getSerializedName(), c.mob().getDisplayName()));
+                player.displayClientMessage(Component.translatable("message.antcolonies.companion.command."
+                        + next.getSerializedName(), c.mob().getDisplayName()), true);
             } else if (c.data().hasCart()) {
                 CompanionMenus.openCart(player, c.mob());
             } else {
@@ -180,12 +197,12 @@ public final class CompanionInteractions {
     /** Puts a companion in a tube, all it is with it. Refused while its cart holds anything. */
     public static boolean pickUp(Mob mob, CompanionData data, Player player) {
         if (!CompanionCart.of(mob).isEmpty()) {
-            player.sendOverlayMessage(Component.translatable("message.antcolonies.companion.cart_full").withStyle(ChatFormatting.RED));
+            player.displayClientMessage(Component.translatable("message.antcolonies.companion.cart_full").withStyle(ChatFormatting.RED), true);
             return false;
         }
         mob.stopRiding();
         mob.ejectPassengers();
-        mob.dropLeash();
+        mob.dropLeash(true, true);
         ItemStack tube = GuardAntItem.tube(mob);
         if (tube.isEmpty()) {
             return false;
@@ -193,6 +210,13 @@ public final class CompanionInteractions {
         mob.discard();
         Companions.give(player, tube);
         return true;
+    }
+
+    /** Uses one of a stack, as the newer versions' ItemStack.consume does: a creative player keeps it. */
+    private static void consume(ItemStack stack, Player player) {
+        if (!player.getAbilities().instabuild) {
+            stack.shrink(1);
+        }
     }
 
     private CompanionInteractions() {}

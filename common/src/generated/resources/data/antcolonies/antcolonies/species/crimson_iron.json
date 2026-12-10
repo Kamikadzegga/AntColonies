@@ -19,21 +19,21 @@
     "rate": 0.45,
     "outputs": [
       {
-        "tag": "c:nuggets/crimson_iron",
+        "tag": "forge:nuggets/crimson_iron",
         "weight": 40
       },
       {
-        "tag": "c:raw_materials/crimson_iron",
+        "tag": "forge:raw_materials/crimson_iron",
         "weight": 10,
         "min_stage": 2
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
-        "tag": "c:ingots/crimson_iron",
-        "weight": 2,
+        "tag": "forge:ingots/crimson_iron",
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }
@@ -59,9 +59,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "silentgear"
     }
   ]

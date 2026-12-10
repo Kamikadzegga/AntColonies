@@ -2,18 +2,21 @@ package com.antcolonies.core.advancement;
 
 import java.util.function.Supplier;
 
-import com.antcolonies.AntColonies;
+import net.minecraft.advancements.CriteriaTriggers;
 
-import net.minecraft.advancements.CriterionTrigger;
-import net.minecraft.core.registries.Registries;
-import net.neoforged.neoforge.registries.DeferredRegister;
-
+/** The mod's advancement triggers; 1.20.1 has no registry for them, only CriteriaTriggers.register. */
 public final class ModTriggers {
-    public static final DeferredRegister<CriterionTrigger<?>> TRIGGERS = DeferredRegister.create(Registries.TRIGGER_TYPE, AntColonies.MODID);
+    private static final ColonyTrigger COLONY_TRIGGER = new ColonyTrigger();
+    private static final CompanionTrigger COMPANION_TRIGGER = new CompanionTrigger();
 
-    public static final Supplier<ColonyTrigger> COLONY = TRIGGERS.register("colony", ColonyTrigger::new);
+    public static final Supplier<ColonyTrigger> COLONY = () -> COLONY_TRIGGER;
 
-    public static final Supplier<CompanionTrigger> COMPANION = TRIGGERS.register("companion", CompanionTrigger::new);
+    public static final Supplier<CompanionTrigger> COMPANION = () -> COMPANION_TRIGGER;
+
+    public static void register() {
+        CriteriaTriggers.register(COLONY_TRIGGER);
+        CriteriaTriggers.register(COMPANION_TRIGGER);
+    }
 
     private ModTriggers() {}
 }

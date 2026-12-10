@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "V": {
+      "item": "antcolonies:void_chitin"
+    },
+    "X": {
+      "item": "antcolonies:genetic_circuit"
+    },
+    "N": {
+      "tag": "antcolonies:upgrade_materials/tier_4"
+    },
+    "U": {
+      "item": "antcolonies:genetic_upgrade_3"
+    }
+  },
+  "pattern": ["VXV", "NUN", "VXV"],
+  "result": {
+    "item": "antcolonies:genetic_upgrade_4"
+  }
+}

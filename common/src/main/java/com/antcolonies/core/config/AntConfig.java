@@ -2,171 +2,184 @@ package com.antcolonies.core.config;
 
 import java.util.List;
 
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import com.antcolonies.colony.upgrade.UpgradeType;
+import com.electronwill.nightconfig.core.CommentedConfig;
+
+import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
 /** Every number the simulation uses. Getters fall back to the defaults before the files are loaded (game tests, early world loading). */
 public final class AntConfig {
     public static final String FOLDER = "antcolonies";
-    public static final ModConfigSpec SERVER_SPEC;
-    public static final ModConfigSpec CLIENT_SPEC;
+    public static final ForgeConfigSpec SERVER_SPEC;
+    public static final ForgeConfigSpec CLIENT_SPEC;
 
     // --- Simulation ---
-    public static final ModConfigSpec.IntValue SIMULATION_INTERVAL;
-    public static final ModConfigSpec.IntValue OFFLINE_CATCH_UP_MINUTES;
-    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> SIMULATION_UPGRADE_MINUTES;
-    public static final ModConfigSpec.LongValue MAX_COLONY_POPULATION;
-    public static final ModConfigSpec.IntValue MAX_CHAMBERS;
+    public static final ForgeConfigSpec.IntValue SIMULATION_INTERVAL;
+    public static final ForgeConfigSpec.IntValue OFFLINE_CATCH_UP_MINUTES;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> SIMULATION_UPGRADE_MINUTES;
+    public static final ForgeConfigSpec.LongValue MAX_COLONY_POPULATION;
+    public static final ForgeConfigSpec.IntValue MAX_CHAMBERS;
+    public static final ForgeConfigSpec.IntValue MAX_DECOR_BLOCKS;
 
     // --- Population ---
-    public static final ModConfigSpec.IntValue TERRARIUM_CAPACITY;
-    public static final ModConfigSpec.IntValue NEST_ADULT_CAPACITY;
-    public static final ModConfigSpec.IntValue NEST_LARVAE_CAPACITY;
-    public static final ModConfigSpec.DoubleValue NEST_GROWTH_BONUS;
-    public static final ModConfigSpec.DoubleValue BASE_EGGS_PER_MINUTE;
-    public static final ModConfigSpec.DoubleValue NO_NEST_FACTOR;
-    public static final ModConfigSpec.DoubleValue NEST_LAYING_BONUS;
-    public static final ModConfigSpec.DoubleValue EGG_HATCH_MINUTES;
-    public static final ModConfigSpec.DoubleValue LARVAE_GROW_MINUTES;
-    public static final ModConfigSpec.DoubleValue MAINTENANCE_FRACTION;
-    public static final ModConfigSpec.DoubleValue ADULT_LIFESPAN_MINUTES;
-    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> STAGE_POPULATIONS;
-    public static final ModConfigSpec.IntValue CLUSTER_BROOD;
-    public static final ModConfigSpec.IntValue TWEEZERS_ANTS;
+    public static final ForgeConfigSpec.IntValue TERRARIUM_CAPACITY;
+    public static final ForgeConfigSpec.IntValue TERRARIUM_CAPACITY_PER_UPGRADE;
+    public static final ForgeConfigSpec.IntValue NEST_ADULT_CAPACITY;
+    public static final ForgeConfigSpec.IntValue NEST_LARVAE_CAPACITY;
+    public static final ForgeConfigSpec.DoubleValue NEST_GROWTH_BONUS;
+    public static final ForgeConfigSpec.DoubleValue BASE_EGGS_PER_MINUTE;
+    public static final ForgeConfigSpec.DoubleValue NO_NEST_FACTOR;
+    public static final ForgeConfigSpec.DoubleValue NEST_LAYING_BONUS;
+    public static final ForgeConfigSpec.DoubleValue EGG_HATCH_MINUTES;
+    public static final ForgeConfigSpec.DoubleValue LARVAE_GROW_MINUTES;
+    public static final ForgeConfigSpec.DoubleValue MAINTENANCE_FRACTION;
+    public static final ForgeConfigSpec.DoubleValue ADULT_LIFESPAN_MINUTES;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> STAGE_POPULATIONS;
+    public static final ForgeConfigSpec.DoubleValue STAGE_EARN_MINUTES;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> BREEDING_GROWTH_PERCENT;
+    public static final ForgeConfigSpec.IntValue CLUSTER_BROOD;
+    public static final ForgeConfigSpec.IntValue TWEEZERS_ANTS;
 
     // --- Food ---
-    public static final ModConfigSpec.DoubleValue QUEEN_FOOD;
-    public static final ModConfigSpec.DoubleValue WORKER_FOOD;
-    public static final ModConfigSpec.DoubleValue HUNTER_FOOD;
-    public static final ModConfigSpec.DoubleValue HUNT_FOOD;
-    public static final ModConfigSpec.DoubleValue LARVA_FOOD;
-    public static final ModConfigSpec.DoubleValue IDLE_ACTIVITY;
-    public static final ModConfigSpec.IntValue TERRARIUM_FOOD_CAPACITY;
-    public static final ModConfigSpec.IntValue STORAGE_FOOD_CAPACITY;
-    public static final ModConfigSpec.DoubleValue STARVATION_GRACE_MINUTES;
-    public static final ModConfigSpec.DoubleValue STARVATION_DECLINE;
-    public static final ModConfigSpec.DoubleValue STARVED_FACTOR;
-    public static final ModConfigSpec.BooleanValue STORAGE_FEEDING;
-    public static final ModConfigSpec.BooleanValue STARVATION_KILLS_QUEEN;
-    public static final ModConfigSpec.DoubleValue LOW_FOOD_MINUTES;
-    public static final ModConfigSpec.DoubleValue LOW_FOOD_FACTOR;
-    public static final ModConfigSpec.DoubleValue HUNGRY_FOOD_WORK;
+    public static final ForgeConfigSpec.DoubleValue QUEEN_FOOD;
+    public static final ForgeConfigSpec.DoubleValue WORKER_FOOD;
+    public static final ForgeConfigSpec.DoubleValue HUNTER_FOOD;
+    public static final ForgeConfigSpec.DoubleValue HUNT_FOOD;
+    public static final ForgeConfigSpec.DoubleValue LARVA_FOOD;
+    public static final ForgeConfigSpec.DoubleValue IDLE_ACTIVITY;
+    public static final ForgeConfigSpec.IntValue TERRARIUM_FOOD_CAPACITY;
+    public static final ForgeConfigSpec.IntValue STORAGE_FOOD_CAPACITY;
+    public static final ForgeConfigSpec.DoubleValue STARVATION_GRACE_MINUTES;
+    public static final ForgeConfigSpec.DoubleValue STARVATION_DECLINE;
+    public static final ForgeConfigSpec.DoubleValue STARVED_FACTOR;
+    public static final ForgeConfigSpec.BooleanValue STORAGE_FEEDING;
+    public static final ForgeConfigSpec.BooleanValue STARVATION_KILLS_QUEEN;
+    public static final ForgeConfigSpec.DoubleValue LOW_FOOD_MINUTES;
+    public static final ForgeConfigSpec.DoubleValue LOW_FOOD_FACTOR;
+    public static final ForgeConfigSpec.DoubleValue HUNGRY_FOOD_WORK;
 
     // --- Queen-only founding ---
-    public static final ModConfigSpec.DoubleValue FOUNDING_FOOD_SHARE;
-    public static final ModConfigSpec.IntValue FOUNDING_WORKERS;
+    public static final ForgeConfigSpec.DoubleValue FOUNDING_FOOD_SHARE;
+    public static final ForgeConfigSpec.IntValue FOUNDING_WORKERS;
 
     // --- Colony Connectors ---
-    public static final ModConfigSpec.IntValue CONNECTOR_INTERVAL;
-    public static final ModConfigSpec.IntValue CONNECTOR_FOOD_PACKAGE;
-    public static final ModConfigSpec.IntValue CONNECTOR_ITEM_PACKAGE;
-    public static final ModConfigSpec.IntValue CONNECTOR_RANGE;
+    public static final ForgeConfigSpec.IntValue CONNECTOR_INTERVAL;
+    public static final ForgeConfigSpec.IntValue CONNECTOR_FOOD_PACKAGE;
+    public static final ForgeConfigSpec.IntValue CONNECTOR_ITEM_PACKAGE;
+    public static final ForgeConfigSpec.IntValue CONNECTOR_RANGE;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> RANGE_UPGRADE_PERCENT;
 
     // --- Production ---
-    public static final ModConfigSpec.DoubleValue POPULATION_EXPONENT;
-    public static final ModConfigSpec.DoubleValue BONUS_EXPONENT;
-    public static final ModConfigSpec.IntValue MAX_BENEFICIAL_MUTATIONS;
-    public static final ModConfigSpec.IntValue SITE_BASE_CAPACITY;
-    public static final ModConfigSpec.IntValue SITE_CAPACITY_PER_UPGRADE;
-    public static final ModConfigSpec.DoubleValue SCAVENGE_ROLLS;
-    public static final ModConfigSpec.DoubleValue FARMER_FOOD;
-    public static final ModConfigSpec.DoubleValue FARMER_BYPRODUCT_ROLLS;
-    public static final ModConfigSpec.DoubleValue HUNT_ROLLS;
-    public static final ModConfigSpec.DoubleValue HUNTER_CASUALTY_CHANCE;
-    public static final ModConfigSpec.DoubleValue SPEED_UPGRADE_BONUS;
-    public static final ModConfigSpec.DoubleValue FOOD_UPGRADE_SAVING;
-    public static final ModConfigSpec.DoubleValue SPECIES_UPGRADE_BONUS;
-    public static final ModConfigSpec.DoubleValue RARE_FIND_MULTIPLIER;
-    public static final ModConfigSpec.IntValue STORAGE_SLOTS_PER_UPGRADE;
-    public static final ModConfigSpec.DoubleValue FOCUS_BOOST;
-    public static final ModConfigSpec.DoubleValue FOCUS_PENALTY;
-    public static final ModConfigSpec.DoubleValue EXPEDITION_ROLLS;
-    public static final ModConfigSpec.DoubleValue CHITIN_FIND_CHANCE;
-    public static final ModConfigSpec.DoubleValue DROPLET_ROLLS;
-    public static final ModConfigSpec.DoubleValue LIQUID_FOOD_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue POPULATION_EXPONENT;
+    public static final ForgeConfigSpec.DoubleValue BONUS_EXPONENT;
+    public static final ForgeConfigSpec.IntValue MAX_BENEFICIAL_MUTATIONS;
+    public static final ForgeConfigSpec.IntValue SITE_BASE_CAPACITY;
+    public static final ForgeConfigSpec.IntValue SITE_CAPACITY_PER_UPGRADE;
+    public static final ForgeConfigSpec.DoubleValue SCAVENGE_ROLLS;
+    public static final ForgeConfigSpec.DoubleValue FARMER_FOOD;
+    public static final ForgeConfigSpec.DoubleValue FARMER_BYPRODUCT_ROLLS;
+    public static final ForgeConfigSpec.DoubleValue HUNT_ROLLS;
+    public static final ForgeConfigSpec.DoubleValue HUNTER_CASUALTY_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue SPEED_UPGRADE_BONUS;
+    public static final ForgeConfigSpec.DoubleValue FOOD_UPGRADE_SAVING;
+    public static final ForgeConfigSpec.DoubleValue SPECIES_UPGRADE_BONUS;
+    public static final ForgeConfigSpec.DoubleValue RARE_FIND_MULTIPLIER;
+    public static final ForgeConfigSpec.IntValue STORAGE_SLOTS_PER_UPGRADE;
+    public static final ForgeConfigSpec.DoubleValue FOCUS_BOOST;
+    public static final ForgeConfigSpec.DoubleValue FOCUS_PENALTY;
+    public static final ForgeConfigSpec.DoubleValue EXPEDITION_ROLLS;
+    public static final ForgeConfigSpec.DoubleValue CHITIN_FIND_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue DROPLET_ROLLS;
+    public static final ForgeConfigSpec.DoubleValue LIQUID_FOOD_CHANCE;
 
     // --- Genetics ---
-    public static final ModConfigSpec.DoubleValue TRAIT_MIN_MULTIPLIER;
-    public static final ModConfigSpec.DoubleValue TRAIT_MAX_MULTIPLIER;
-    public static final ModConfigSpec.IntValue MAX_TRAIT_LEVEL;
-    public static final ModConfigSpec.DoubleValue QUEEN_GROWTH_MINUTES;
-    public static final ModConfigSpec.IntValue QUEEN_GROWTH_CAP;
-    public static final ModConfigSpec.IntValue QUEEN_GROWTH_TRAITS;
-    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> STARTING_LEVEL_WEIGHTS;
-    public static final ModConfigSpec.ConfigValue<List<? extends String>> PREFERRED_ITEM_MODS;
-    public static final ModConfigSpec.ConfigValue<List<? extends String>> PREFERRED_ITEMS;
-    public static final ModConfigSpec.DoubleValue INHERITANCE_VARIATION;
-    public static final ModConfigSpec.DoubleValue BASE_MUTATION_CHANCE;
-    public static final ModConfigSpec.DoubleValue LAB_TIME_MULTIPLIER;
-    public static final ModConfigSpec.DoubleValue LAB_COST_MULTIPLIER;
+    public static final ForgeConfigSpec.DoubleValue TRAIT_MIN_MULTIPLIER;
+    public static final ForgeConfigSpec.DoubleValue TRAIT_MAX_MULTIPLIER;
+    public static final ForgeConfigSpec.IntValue MAX_TRAIT_LEVEL;
+    public static final ForgeConfigSpec.DoubleValue QUEEN_GROWTH_MINUTES;
+    public static final ForgeConfigSpec.IntValue QUEEN_GROWTH_CAP;
+    public static final ForgeConfigSpec.IntValue QUEEN_GROWTH_TRAITS;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends Integer>> STARTING_LEVEL_WEIGHTS;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> PREFERRED_ITEM_MODS;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> PREFERRED_ITEMS;
+    public static final ForgeConfigSpec.DoubleValue INHERITANCE_VARIATION;
+    public static final ForgeConfigSpec.DoubleValue BASE_MUTATION_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue LAB_TIME_MULTIPLIER;
+    public static final ForgeConfigSpec.DoubleValue LAB_COST_MULTIPLIER;
 
     // --- Evolution and breeding ---
-    public static final ModConfigSpec.DoubleValue EVOLUTION_CHANCE_MULTIPLIER;
-    public static final ModConfigSpec.DoubleValue HYBRID_CHANCE_MULTIPLIER;
-    public static final ModConfigSpec.DoubleValue HYBRID_QUALITY_BONUS;
-    public static final ModConfigSpec.DoubleValue HYBRID_WEAK_CHANCE;
-    public static final ModConfigSpec.IntValue QUEEN_REARING_MIN_POPULATION;
-    public static final ModConfigSpec.BooleanValue FEEDING_MAKES_LAB_SPECIES;
+    public static final ForgeConfigSpec.DoubleValue EVOLUTION_CHANCE_MULTIPLIER;
+    public static final ForgeConfigSpec.DoubleValue HYBRID_CHANCE_MULTIPLIER;
+    public static final ForgeConfigSpec.DoubleValue HYBRID_QUALITY_BONUS;
+    public static final ForgeConfigSpec.DoubleValue HYBRID_WEAK_CHANCE;
+    public static final ForgeConfigSpec.IntValue QUEEN_REARING_MIN_POPULATION;
+    public static final ForgeConfigSpec.BooleanValue FEEDING_MAKES_LAB_SPECIES;
 
     // --- Wild ants ---
-    public static final ModConfigSpec.DoubleValue WILD_SPAWN_CHANCE;
-    public static final ModConfigSpec.DoubleValue WILD_QUEEN_CHANCE;
-    public static final ModConfigSpec.DoubleValue WILD_SOLDIER_CHANCE;
-    public static final ModConfigSpec.DoubleValue NEST_QUEEN_CHANCE;
-    public static final ModConfigSpec.BooleanValue FIRST_NEST_CATCH_QUEEN;
-    public static final ModConfigSpec.IntValue NEST_RECOVERY_SECONDS;
-    public static final ModConfigSpec.BooleanValue NEST_ANT;
-    public static final ModConfigSpec.IntValue NEST_ANT_SECONDS;
-    public static final ModConfigSpec.DoubleValue NEST_CROP_GROWTH;
-    public static final ModConfigSpec.BooleanValue NEST_HARVEST;
-    public static final ModConfigSpec.IntValue ANTHILL_ALARM_SECONDS;
-    public static final ModConfigSpec.DoubleValue BROOD_CLUSTER_MINUTES;
-    public static final ModConfigSpec.IntValue ANTHILL_MAX_ANTS;
-    public static final ModConfigSpec.IntValue ANTHILL_CROWD_RANGE;
-    public static final ModConfigSpec.DoubleValue ROYAL_GUARD_REACH;
-    public static final ModConfigSpec.DoubleValue ROYAL_GUARD_LEASH;
-    public static final ModConfigSpec.IntValue HOME_NEST_ANTS;
-    public static final ModConfigSpec.DoubleValue HOME_NEST_REFILL_MINUTES;
+    public static final ForgeConfigSpec.DoubleValue WILD_SPAWN_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue WILD_QUEEN_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue WILD_SOLDIER_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue NEST_QUEEN_CHANCE;
+    public static final ForgeConfigSpec.BooleanValue FIRST_NEST_CATCH_QUEEN;
+    public static final ForgeConfigSpec.IntValue NEST_RECOVERY_SECONDS;
+    public static final ForgeConfigSpec.BooleanValue NEST_ANT;
+    public static final ForgeConfigSpec.IntValue NEST_ANT_SECONDS;
+    public static final ForgeConfigSpec.DoubleValue NEST_CROP_GROWTH;
+    public static final ForgeConfigSpec.BooleanValue NEST_HARVEST;
+    public static final ForgeConfigSpec.IntValue ANTHILL_ALARM_SECONDS;
+    public static final ForgeConfigSpec.DoubleValue BROOD_CLUSTER_MINUTES;
+    public static final ForgeConfigSpec.IntValue ANTHILL_MAX_ANTS;
+    public static final ForgeConfigSpec.IntValue ANTHILL_CROWD_RANGE;
+    public static final ForgeConfigSpec.DoubleValue ROYAL_GUARD_REACH;
+    public static final ForgeConfigSpec.DoubleValue ROYAL_GUARD_LEASH;
+    public static final ForgeConfigSpec.IntValue HOME_NEST_ANTS;
+    public static final ForgeConfigSpec.DoubleValue HOME_NEST_REFILL_MINUTES;
 
     // --- Guard Ants ---
-    public static final ModConfigSpec.IntValue GUARD_COST;
-    public static final ModConfigSpec.IntValue COMPANION_MAX;
-    public static final ModConfigSpec.DoubleValue COMPANION_REGEN;
-    public static final ModConfigSpec.IntValue COMPANION_MAX_LEVEL;
-    public static final ModConfigSpec.DoubleValue COMPANION_XP;
-    public static final ModConfigSpec.DoubleValue COMPANION_XP_BASE;
-    public static final ModConfigSpec.DoubleValue COMPANION_XP_GROWTH;
-    public static final ModConfigSpec.DoubleValue COMPANION_HEALTH;
-    public static final ModConfigSpec.DoubleValue COMPANION_DAMAGE;
-    public static final ModConfigSpec.DoubleValue COMPANION_ARMOR;
-    public static final ModConfigSpec.DoubleValue COMPANION_TELEPORT;
-    public static final ModConfigSpec.BooleanValue COMPANION_DIMENSIONS;
+    public static final ForgeConfigSpec.IntValue GUARD_COST;
+    public static final ForgeConfigSpec.IntValue COMPANION_MAX;
+    public static final ForgeConfigSpec.DoubleValue COMPANION_REGEN;
+    public static final ForgeConfigSpec.DoubleValue COMPANION_BLAST;
+    public static final ForgeConfigSpec.DoubleValue LASER_SECONDS;
+    public static final ForgeConfigSpec.DoubleValue LASER_DAMAGE;
+    public static final ForgeConfigSpec.DoubleValue JAWS_DAMAGE;
+    public static final ForgeConfigSpec.IntValue COMPANION_MAX_LEVEL;
+    public static final ForgeConfigSpec.DoubleValue COMPANION_XP;
+    public static final ForgeConfigSpec.DoubleValue COMPANION_XP_BASE;
+    public static final ForgeConfigSpec.DoubleValue COMPANION_XP_GROWTH;
+    public static final ForgeConfigSpec.DoubleValue COMPANION_HEALTH;
+    public static final ForgeConfigSpec.DoubleValue COMPANION_DAMAGE;
+    public static final ForgeConfigSpec.DoubleValue COMPANION_ARMOR;
+    public static final ForgeConfigSpec.DoubleValue COMPANION_TELEPORT;
+    public static final ForgeConfigSpec.BooleanValue COMPANION_DIMENSIONS;
 
     // --- Connections ---
-    public static final ModConfigSpec.IntValue GENERATOR_OUTPUT;
-    public static final ModConfigSpec.IntValue GENERATOR_PUSH;
-    public static final ModConfigSpec.IntValue GENERATOR_CAPACITY;
-    public static final ModConfigSpec.IntValue LAB_ENERGY;
-    public static final ModConfigSpec.IntValue LAB_ENERGY_INPUT;
-    public static final ModConfigSpec.IntValue CENTRIFUGE_ENERGY;
-    public static final ModConfigSpec.IntValue CENTRIFUGE_TANK;
-    public static final ModConfigSpec.IntValue CENTRIFUGE_PUSH;
-    public static final ModConfigSpec.DoubleValue CENTRIFUGE_ENERGY_MULTIPLIER;
-    public static final ModConfigSpec.DoubleValue CENTRIFUGE_TIME_MULTIPLIER;
+    public static final ForgeConfigSpec.IntValue GENERATOR_OUTPUT;
+    public static final ForgeConfigSpec.IntValue GENERATOR_PUSH;
+    public static final ForgeConfigSpec.IntValue GENERATOR_CAPACITY;
+    public static final ForgeConfigSpec.IntValue LAB_ENERGY;
+    public static final ForgeConfigSpec.IntValue LAB_ENERGY_INPUT;
+    public static final ForgeConfigSpec.IntValue CENTRIFUGE_ENERGY;
+    public static final ForgeConfigSpec.IntValue CENTRIFUGE_TANK;
+    public static final ForgeConfigSpec.IntValue CENTRIFUGE_PUSH;
+    public static final ForgeConfigSpec.DoubleValue CENTRIFUGE_ENERGY_MULTIPLIER;
+    public static final ForgeConfigSpec.DoubleValue CENTRIFUGE_TIME_MULTIPLIER;
 
     // --- Client ---
-    public static final ModConfigSpec.IntValue MAX_VISUAL_ANTS;
-    public static final ModConfigSpec.BooleanValue STRUCTURE_ANTS;
-    public static final ModConfigSpec.DoubleValue ANT_DETAIL_DISTANCE;
-    public static final ModConfigSpec.BooleanValue ANT_3D_MODELS;
-    public static final ModConfigSpec.BooleanValue PARTICLES;
-    public static final ModConfigSpec.BooleanValue AMBIENT_SOUNDS;
-    public static final ModConfigSpec.DoubleValue VISUAL_DISTANCE;
-    public static final ModConfigSpec.BooleanValue DETAILED_COLONY_VIEW;
+    public static final ForgeConfigSpec.IntValue MAX_VISUAL_ANTS;
+    public static final ForgeConfigSpec.BooleanValue STRUCTURE_ANTS;
+    public static final ForgeConfigSpec.DoubleValue ANT_DETAIL_DISTANCE;
+    public static final ForgeConfigSpec.BooleanValue ANT_3D_MODELS;
+    public static final ForgeConfigSpec.BooleanValue PARTICLES;
+    public static final ForgeConfigSpec.BooleanValue AMBIENT_SOUNDS;
+    public static final ForgeConfigSpec.DoubleValue VISUAL_DISTANCE;
+    public static final ForgeConfigSpec.BooleanValue DETAILED_COLONY_VIEW;
 
     static {
-        ModConfigSpec.Builder s = new ModConfigSpec.Builder();
+        ForgeConfigSpec.Builder s = new ForgeConfigSpec.Builder();
         s.push("simulation");
         SIMULATION_INTERVAL = s.comment("Ticks between colony simulation steps. Larger steps cost less and give the same totals.")
                 .defineInRange("interval", 20, 5, 200);
@@ -174,15 +187,20 @@ public final class AntConfig {
                         "Production never runs while unloaded; this is the most it can make up afterwards (0 = none).")
                 .defineInRange("offlineCatchUpMinutes", 5, 0, 1440);
         SIMULATION_UPGRADE_MINUTES = s.comment("Extra catch-up minutes from a Simulation Upgrade of tier 1, 2, 3 and 4.")
-                .defineList("simulationUpgradeMinutes", List.of(15, 60, 240, 720), () -> 15, o -> o instanceof Integer i && i >= 0);
+                .defineList("simulationUpgradeMinutes", List.of(15, 60, 240, 720), o -> o instanceof Integer i && i >= 0);
         MAX_COLONY_POPULATION = s.comment("Hard cap on the adults of one colony, whatever its housing.")
                 .defineInRange("maxColonyPopulation", 1_000_000L, 100L, 100_000_000L);
         MAX_CHAMBERS = s.comment("Most chambers one colony takes. Touching chambers beyond it (the furthest from the Formicarium) don't join.")
                 .defineInRange("maxChambers", 32, 1, 512);
+        MAX_DECOR_BLOCKS = s.comment("Most decorative blocks (Tunnel Gallery and the like) one colony takes, apart from its chambers.",
+                        "Those beyond it (the furthest from the Formicarium) don't join, and nothing joins through them.")
+                .defineInRange("maxDecorBlocks", 64, 0, 512);
         s.pop();
 
         s.push("population");
         TERRARIUM_CAPACITY = s.comment("Adults a Formicarium houses on its own.").defineInRange("terrariumCapacity", 60, 1, 100000);
+        TERRARIUM_CAPACITY_PER_UPGRADE = s.comment("Adults each Population Upgrade tier in the Formicarium adds.")
+                .defineInRange("terrariumCapacityPerUpgrade", 1000, 0, 1000000);
         NEST_ADULT_CAPACITY = s.comment("Adults each Nest Chamber adds (plus half as many again per Population Upgrade tier).")
                 .defineInRange("nestChamberAdults", 3000, 1, 1000000);
         NEST_LARVAE_CAPACITY = s.comment("Larvae each Nest Chamber holds on top of the Formicarium's own room.")
@@ -201,9 +219,17 @@ public final class AntConfig {
                 .defineInRange("maintenanceFraction", 0.05, 0, 0.9);
         ADULT_LIFESPAN_MINUTES = s.comment("Average minutes an adult ant lives. A colony without a Queen dwindles; with one, eggs replace the dead.")
                 .defineInRange("adultLifespanMinutes", 240.0, 1, 1000000);
-        STAGE_POPULATIONS = s.comment("Adults a colony needs for stages 2, 3 and 4 (stage 4 also needs a mineral or better species,",
-                        "or average genetics of 5 or more).")
-                .defineList("stagePopulations", List.of(100, 1000, 5000), () -> 100, o -> o instanceof Integer i && i >= 0);
+        STAGE_POPULATIONS = s.comment("Adults a colony needs for stages 2, 3 and 4 at once (stage 4 also needs a mineral or better species,",
+                        "or average genetics of 5 or more). A colony that can't grow that big earns the stage over time: see stageEarnMinutes.")
+                .defineList("stagePopulations", List.of(100, 1000, 5000), o -> o instanceof Integer i && i >= 0);
+        STAGE_EARN_MINUTES = s.comment("Minutes a colony at its limit (room or laying) 5% short of its next stage takes to earn it anyway;",
+                        "10% short takes four times as long, 20% short sixteen times. A basic species' Queen counts short of stage 4 by her genetics",
+                        "(average 3 of the 5 needed: 40% short). 0 = stages only by adults.")
+                .defineInRange("stageEarnMinutes", 10.0, 0, 100000);
+        BREEDING_GROWTH_PERCENT = s.comment("How much faster a Formicarium with a Breeding Upgrade of tier 1, 2, 3 and 4 grows its Queen into a bigger",
+                        "stage (queenGrowthMinutes) and earns a stage (stageEarnMinutes), in percent. A shorter list repeats its last entry;",
+                        "an empty one turns this off. Breeding Upgrades in Nest Chambers don't count.")
+                .defineList("breedingGrowthPercent", List.of(25, 50, 75, 100), o -> o instanceof Integer i && i >= 0);
         CLUSTER_BROOD = s.comment("Eggs (Ant Egg Cluster) or larvae (Larva Cluster) one brood cluster from an anthill gives a colony of its species.")
                 .defineInRange("clusterBrood", 3, 1, 10000);
         TWEEZERS_ANTS = s.comment("Workers Tweezers take from a colony into a Test Tube in one use (a tube holds up to 1000).")
@@ -214,7 +240,9 @@ public final class AntConfig {
         QUEEN_FOOD = s.comment("Food a Queen eats per minute.").defineInRange("queen", 2.0, 0, 10000);
         WORKER_FOOD = s.comment("Food a working worker eats per minute.").defineInRange("worker", 0.02, 0, 100);
         HUNTER_FOOD = s.comment("Food an ant hunting at a Hunting Ground eats per minute.").defineInRange("hunter", 0.05, 0, 100);
-        HUNT_FOOD = s.comment("Food a colony gets from each mob its hunters catch (they feed on it).").defineInRange("huntFood", 40.0, 0, 100000);
+        HUNT_FOOD = s.comment("Food a colony gets from each mob its hunters catch (they feed on it). Farming stays the main food job;",
+                        "hunting mostly brings loot.")
+                .defineInRange("huntFoodPerCatch", 10.0, 0, 100000);
         LARVA_FOOD = s.comment("Food a larva eats per minute.").defineInRange("larva", 0.015, 0, 100);
         IDLE_ACTIVITY = s.comment("How much an ant without a job eats, compared to a busy one.").defineInRange("idleActivity", 0.5, 0, 1);
         TERRARIUM_FOOD_CAPACITY = s.comment("Food a Formicarium stores on its own.").defineInRange("terrariumFoodCapacity", 2000, 1, Integer.MAX_VALUE);
@@ -253,9 +281,12 @@ public final class AntConfig {
                         "1 = no softening; 0.6 turns x20 into x6.")
                 .defineInRange("bonusExponent", 0.6, 0.1, 1.0);
         SITE_BASE_CAPACITY = s.comment("Ants one Foraging Site, Harvesting Site or Hunting Ground takes before Population Upgrades.")
-                .defineInRange("chamberBaseCapacity", 256, 1, 1000000);
+                .defineInRange("siteBaseCapacity", 256, 1, 1000000);
         SITE_CAPACITY_PER_UPGRADE = s.comment("Ants each Population Upgrade tier adds to one of those sites.")
-                .defineInRange("chamberCapacityPerUpgrade", 400, 0, 1000000);
+                .defineInRange("siteCapacityPerUpgrade", 400, 0, 1000000);
+        // Renamed keys, known but never written: Forge drops unknown keys while it loads, before migrateRenamedKeys can move their values.
+        s.define("chamberBaseCapacity", () -> 0, o -> o == null || o instanceof Number);
+        s.define("chamberCapacityPerUpgrade", () -> 0, o -> o == null || o instanceof Number);
         SCAVENGE_ROLLS = s.comment("Foraging finds per minute per effective worker, before the species' own rate.")
                 .defineInRange("scavengeRolls", 0.6, 0, 10000);
         FARMER_FOOD = s.comment("Food per minute per effective farmer, before the species' own food production.")
@@ -284,9 +315,10 @@ public final class AntConfig {
         EXPEDITION_ROLLS = s.comment("Nether and End Foraging Sites: expedition finds per minute per effective worker, before the expedition's own rate",
                         "(data/<namespace>/antcolonies/expedition/*.json).")
                 .defineInRange("expeditionRolls", 0.6, 0, 10000);
-        CHITIN_FIND_CHANCE = s.comment("Chance per Foraging Site find that the ants also bring back chitin (shed and left by ants): Chitin Plates,",
-                        "Hardened Chitin from colony stage 2 (more at stage 3), Infernal Chitin in the Nether, Void Chitin in the End. 0 turns it off.")
-                .defineInRange("chitinFindChance", 0.04, 0, 1);
+        CHITIN_FIND_CHANCE = s.comment("Chance per Foraging Site find that the ants also bring back chitin (shed and left by ants), about one find",
+                        "in 125: Chitin Plates, Hardened Chitin from colony stage 2 (more at stage 3), Infernal Chitin in the Nether, Void Chitin in",
+                        "the End. 0 turns it off.")
+                .defineInRange("chitinChance", 0.008, 0, 1);
         DROPLET_ROLLS = s.comment("Liquid Chambers: droplets per minute per effective Liquid Ant, before the species' own rate",
                         "(the \"liquid\" part of data/<namespace>/antcolonies/species/*.json).")
                 .defineInRange("dropletRolls", 0.3, 0, 10000);
@@ -296,10 +328,10 @@ public final class AntConfig {
         PREFERRED_ITEM_MODS = s.comment("Mod ids, in order. When several mods add the item of a find (tin nuggets in a big pack), ants bring",
                         "the one of the first mod listed here that has it. With none of these mods in the pack, they bring the one",
                         "of the mod the game loaded first.")
-                .defineListAllowEmpty("preferredItemMods", List.of("minecraft", "alltheores", "allthemodium"), () -> "", o -> o instanceof String);
+                .defineListAllowEmpty("preferredItemMods", List.of("minecraft", "alltheores", "allthemodium"), o -> o instanceof String);
         PREFERRED_ITEMS = s.comment("Item ids. An item listed here is the one ants bring whenever a find could be it, whatever the mod order",
                         "above says. Example: [\"silentgems:topaz\", \"railcraft:tin_nugget\"].")
-                .defineListAllowEmpty("preferredItems", List.of(), () -> "", o -> o instanceof String);
+                .defineListAllowEmpty("preferredItems", List.<String>of(), o -> o instanceof String);
         s.pop();
 
         s.push("connectors");
@@ -311,6 +343,9 @@ public final class AntConfig {
         CONNECTOR_RANGE = s.comment("How far apart two Colony Connectors may be and still link: at most this many blocks apart on x and on z",
                         "(height doesn't count). Connectors further apart on the same channel don't trade.")
                 .defineInRange("connectorRange", 30, 1, 100_000);
+        RANGE_UPGRADE_PERCENT = s.comment("How much further a Colony Connector reaches with a Range Upgrade of tier 1, 2 and 3, in percent of connectorRange",
+                        "(upgrades add up). Tier 4 reaches any distance in the same dimension.")
+                .defineList("rangeUpgradePercent", List.of(50, 100, 200), o -> o instanceof Integer i && i >= 0);
         s.pop();
 
         s.push("genetics");
@@ -325,7 +360,7 @@ public final class AntConfig {
         QUEEN_GROWTH_TRAITS = s.comment("Traits that go up by one each time a Queen grows into a bigger stage.")
                 .defineInRange("queenGrowthTraits", 2, 0, 10);
         STARTING_LEVEL_WEIGHTS = s.comment("Weights of starting trait levels 1 to 10 for a new wild Queen.")
-                .defineList("startingLevelWeights", List.of(30, 30, 18, 10, 6, 3, 2, 1, 0, 0), () -> 1, o -> o instanceof Integer i && i >= 0);
+                .defineList("startingLevelWeights", List.of(30, 30, 18, 10, 6, 3, 2, 1, 0, 0), o -> o instanceof Integer i && i >= 0);
         INHERITANCE_VARIATION = s.comment("Chance per trait that a daughter Queen's level differs by one from her mother's.")
                 .defineInRange("inheritanceVariation", 0.35, 0, 1);
         BASE_MUTATION_CHANCE = s.comment("Chance a daughter Queen is born with a random mutation (before Mutation Probability).")
@@ -374,7 +409,7 @@ public final class AntConfig {
                 .defineInRange("anthillAlarmSeconds", 300, 10, 86400);
         BROOD_CLUSTER_MINUTES = s.comment("Minutes, on average, an anthill's Ant Egg Cluster takes to become a Larva Cluster, and a Larva Cluster to become",
                         "1 to 3 ants (only clusters an anthill was built with, and only while a player is near enough for the chunk to tick).")
-                .defineInRange("broodClusterMinutes", 10.0, 0.1, 10000);
+                .defineInRange("broodHatchMinutes", 60.0, 0.1, 10000);
         ANTHILL_MAX_ANTS = s.comment("A Larva Cluster waits to hatch while this many wild ants or more are within anthillCrowdRange blocks of it.")
                 .defineInRange("anthillMaxAnts", 60, 0, 1000);
         ANTHILL_CROWD_RANGE = s.comment("Blocks around a Larva Cluster in which wild ants count towards anthillMaxAnts.")
@@ -392,13 +427,15 @@ public final class AntConfig {
         GUARD_COST = s.comment("Ants a colony gives up for one Guard Ant (a Rally Pheromone used on its Formicarium).")
                 .defineInRange("antCost", 50, 1, 1000000);
         COMPANION_MAX = s.comment("Guard Ants one player may have out in the world at once (those in tubes do not count). 0: any number.")
-                .defineInRange("maxPerPlayer", 16, 0, 10000);
+                .defineInRange("maxGuardAntsOut", 8, 0, 10000);
         COMPANION_REGEN = s.comment("Seconds a resting Guard Ant takes to get one health point back. 0: only food heals it.")
                 .defineInRange("restSeconds", 4.0, 0, 3600);
+        COMPANION_BLAST = s.comment("Share of an explosion's damage a Guard Ant takes. 1: all of it, 0: none.")
+                .defineInRange("explosionDamage", 0.25, 0, 1);
         COMPANION_MAX_LEVEL = s.comment("The highest level a Guard Ant reaches.").defineInRange("maxLevel", 50, 1, 1000);
         COMPANION_XP = s.comment("Experience from kills, compared to the normal amount.").defineInRange("experience", 1.0, 0, 1000);
-        COMPANION_XP_BASE = s.comment("Experience from level 1 to 2.").defineInRange("experienceBase", 20.0, 1, 1000000);
-        COMPANION_XP_GROWTH = s.comment("How fast the experience a level takes grows: level to this power, times experienceBase.")
+        COMPANION_XP_BASE = s.comment("Experience from level 1 to 2.").defineInRange("levelExperience", 40.0, 1, 1000000);
+        COMPANION_XP_GROWTH = s.comment("How fast the experience a level takes grows: level to this power, times levelExperience.")
                 .defineInRange("experienceGrowth", 1.2, 0, 10);
         COMPANION_HEALTH = s.comment("Health a level adds.").defineInRange("healthPerLevel", 0.4, 0, 100);
         COMPANION_DAMAGE = s.comment("Attack damage a level adds.").defineInRange("damagePerLevel", 0.04, 0, 100);
@@ -407,6 +444,10 @@ public final class AntConfig {
                 .defineInRange("catchUpDistance", 14.0, 8, 64);
         COMPANION_DIMENSIONS = s.comment("Whether a following Guard Ant near its owner goes through portals with them.")
                 .define("followsThroughDimensions", true);
+        LASER_SECONDS = s.comment("Seconds between two beams of a Guard Ant with an Ant Laser.").defineInRange("laserSeconds", 2.0, 0.25, 60);
+        LASER_DAMAGE = s.comment("A beam's damage, as a share of the ant's bite. 1: as much as a bite.").defineInRange("laserDamage", 1.0, 0, 100);
+        JAWS_DAMAGE = s.comment("How much Diamond Jaws add to a Guard Ant's bite, as a share of it. 0.5: half as much again.")
+                .defineInRange("jawsDamage", 0.5, 0, 100);
         s.pop();
 
         s.push("power");
@@ -429,7 +470,7 @@ public final class AntConfig {
         s.pop();
         SERVER_SPEC = s.build();
 
-        ModConfigSpec.Builder c = new ModConfigSpec.Builder();
+        ForgeConfigSpec.Builder c = new ForgeConfigSpec.Builder();
         MAX_VISUAL_ANTS = c.comment("Most animated ants drawn in one Formicarium (they only show the colony; they never decide anything).")
                 .defineInRange("maxVisualAnts", 40, 0, 120);
         STRUCTURE_ANTS = c.comment("Ants at work on and in the chambers.").define("structureAnts", true);
@@ -447,50 +488,108 @@ public final class AntConfig {
         CLIENT_SPEC = c.build();
     }
 
-    public static void register(ModContainer container) {
-        container.registerConfig(ModConfig.Type.SERVER, SERVER_SPEC, FOLDER + "/server.toml");
-        container.registerConfig(ModConfig.Type.CLIENT, CLIENT_SPEC, FOLDER + "/client.toml");
+    public static void register(FMLJavaModLoadingContext context) {
+        context.registerConfig(ModConfig.Type.SERVER, SERVER_SPEC, FOLDER + "/server.toml");
+        context.registerConfig(ModConfig.Type.CLIENT, CLIENT_SPEC, FOLDER + "/client.toml");
     }
 
-    public static double get(ModConfigSpec.DoubleValue value) {
-        return SERVER_SPEC.isLoaded() ? value.getAsDouble() : value.getDefault();
+    // --- Renamed keys ---
+
+    public static void onConfigLoading(ModConfigEvent.Loading event) {
+        migrate(event.getConfig());
     }
 
-    public static int get(ModConfigSpec.IntValue value) {
-        return SERVER_SPEC.isLoaded() ? value.getAsInt() : value.getDefault();
+    public static void onConfigReloading(ModConfigEvent.Reloading event) {
+        migrate(event.getConfig());
     }
 
-    public static long get(ModConfigSpec.LongValue value) {
-        return SERVER_SPEC.isLoaded() ? value.getAsLong() : value.getDefault();
+    private static void migrate(ModConfig config) {
+        CommentedConfig loaded = config.getConfigData();
+        if (config.getSpec() != SERVER_SPEC || loaded == null) {
+            return;
+        }
+        if (migrateRenamedKeys(loaded)) {
+            config.save();
+        }
     }
 
-    public static boolean get(ModConfigSpec.BooleanValue value) {
-        return SERVER_SPEC.isLoaded() ? value.getAsBoolean() : value.getDefault();
+    /** Moves the values of keys renamed before 1.0 to their new keys; true if the file changed. */
+    public static boolean migrateRenamedKeys(CommentedConfig config) {
+        boolean changed = moveKey(config, "production.chamberBaseCapacity", "production.siteBaseCapacity", SITE_BASE_CAPACITY.getDefault());
+        changed |= moveKey(config, "production.chamberCapacityPerUpgrade", "production.siteCapacityPerUpgrade", SITE_CAPACITY_PER_UPGRADE.getDefault());
+        return changed;
     }
 
-    public static List<? extends String> strings(ModConfigSpec.ConfigValue<List<? extends String>> value) {
+    /** The old value goes to the new key unless the player already changed that; the old key is dropped. */
+    private static boolean moveKey(CommentedConfig config, String oldPath, String newPath, Number newDefault) {
+        if (!config.contains(oldPath)) {
+            return false;
+        }
+        Object old = config.get(oldPath);
+        Object current = config.get(newPath);
+        if (old instanceof Number && (current == null || current instanceof Number number && number.longValue() == newDefault.longValue())) {
+            config.set(newPath, old);
+        }
+        config.remove(oldPath);
+        return true;
+    }
+
+    public static double get(ForgeConfigSpec.DoubleValue value) {
         return SERVER_SPEC.isLoaded() ? value.get() : value.getDefault();
     }
 
-    public static List<? extends Integer> get(ModConfigSpec.ConfigValue<List<? extends Integer>> value) {
+    public static int get(ForgeConfigSpec.IntValue value) {
         return SERVER_SPEC.isLoaded() ? value.get() : value.getDefault();
     }
 
-    public static int client(ModConfigSpec.IntValue value) {
-        return CLIENT_SPEC.isLoaded() ? value.getAsInt() : value.getDefault();
+    public static long get(ForgeConfigSpec.LongValue value) {
+        return SERVER_SPEC.isLoaded() ? value.get() : value.getDefault();
     }
 
-    public static boolean client(ModConfigSpec.BooleanValue value) {
-        return CLIENT_SPEC.isLoaded() ? value.getAsBoolean() : value.getDefault();
+    public static boolean get(ForgeConfigSpec.BooleanValue value) {
+        return SERVER_SPEC.isLoaded() ? value.get() : value.getDefault();
     }
 
-    public static double client(ModConfigSpec.DoubleValue value) {
-        return CLIENT_SPEC.isLoaded() ? value.getAsDouble() : value.getDefault();
+    public static List<? extends String> strings(ForgeConfigSpec.ConfigValue<List<? extends String>> value) {
+        return SERVER_SPEC.isLoaded() ? value.get() : value.getDefault();
+    }
+
+    public static List<? extends Integer> get(ForgeConfigSpec.ConfigValue<List<? extends Integer>> value) {
+        return SERVER_SPEC.isLoaded() ? value.get() : value.getDefault();
+    }
+
+    public static int client(ForgeConfigSpec.IntValue value) {
+        return CLIENT_SPEC.isLoaded() ? value.get() : value.getDefault();
+    }
+
+    public static boolean client(ForgeConfigSpec.BooleanValue value) {
+        return CLIENT_SPEC.isLoaded() ? value.get() : value.getDefault();
+    }
+
+    public static double client(ForgeConfigSpec.DoubleValue value) {
+        return CLIENT_SPEC.isLoaded() ? value.get() : value.getDefault();
     }
 
     public static int simulationUpgradeMinutes(int tier) {
         List<? extends Integer> list = get(SIMULATION_UPGRADE_MINUTES);
         return tier <= 0 || list.isEmpty() ? 0 : list.get(Math.min(tier, list.size()) - 1);
+    }
+
+    /** The extra reach in percent of one Range Upgrade of tier 1 to 3 (tier 4 has no percentage: it reaches any distance). */
+    public static int rangeUpgradePercent(int tier) {
+        List<? extends Integer> list = get(RANGE_UPGRADE_PERCENT);
+        return tier <= 0 || tier >= UpgradeType.MAX_TIER || list.isEmpty() ? 0 : list.get(Math.min(tier, list.size()) - 1);
+    }
+
+    /** How much faster, in percent, a Formicarium's Breeding Upgrades of this many tiers grow its Queen and earn stages. */
+    public static int breedingGrowthPercent(int tier) {
+        List<? extends Integer> list = get(BREEDING_GROWTH_PERCENT);
+        return tier <= 0 || list.isEmpty() ? 0 : list.get(Math.min(tier, list.size()) - 1);
+    }
+
+    /** The same as a speed: 1 is normal, 2 twice as fast. */
+    public static double breedingGrowthSpeed(int tier) {
+        return 1 + breedingGrowthPercent(tier) / 100.0;
     }
 
     private AntConfig() {}

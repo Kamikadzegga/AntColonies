@@ -6,7 +6,7 @@ import com.antcolonies.AntColonies;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.sounds.SoundEvent;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import com.antcolonies.port.DeferredRegister;
 
 /** The mod's sound events; sounds.json maps each to (pitched) vanilla sounds, so resource packs can replace them. */
 public final class ModSounds {

@@ -19,15 +19,15 @@
     "outputs": [
       {
         "item": "minecraft:end_stone",
-        "weight": 50
+        "weight": 16.667
       },
       {
         "item": "minecraft:obsidian",
         "weight": 30
       },
       {
-        "tag": "c:raw_materials/eclipsealloy",
-        "weight": 5,
+        "tag": "forge:raw_materials/eclipsealloy",
+        "weight": 25,
         "min_stage": 3,
         "special": true
       }
@@ -53,9 +53,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "justdirethings"
     }
   ]

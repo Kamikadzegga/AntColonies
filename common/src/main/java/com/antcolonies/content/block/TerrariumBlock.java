@@ -11,17 +11,19 @@ import com.antcolonies.core.registry.ModBlockEntities;
 import com.antcolonies.core.registry.ModDataMaps;
 import com.antcolonies.core.registry.ModItems;
 import com.antcolonies.core.registry.ModDataComponents;
+import com.antcolonies.port.ItemData;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -34,6 +36,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.util.RandomSource;
+import net.minecraftforge.common.Tags;
 import org.jspecify.annotations.Nullable;
 
 public class TerrariumBlock extends ColonyPartBlock {
@@ -44,7 +47,7 @@ public class TerrariumBlock extends ColonyPartBlock {
     }
 
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
     }
 
@@ -64,11 +67,19 @@ public class TerrariumBlock extends ColonyPartBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
                                           BlockHitResult hitResult) {
+        InteractionResult changed = useOnLook(stack, level, pos, state, player);
+        if (changed != null) {
+            return changed;
+        }
         if (!(level.getBlockEntity(pos) instanceof TerrariumBlockEntity terrarium) || stack.isEmpty() || player.isShiftKeyDown()) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return BlockHooks.TRY_WITH_EMPTY_HAND;
         }
         if (stack.is(ModItems.TWEEZERS.get()) || stack.is(ModItems.COLONY_SCANNER.get())) {
             return InteractionResult.PASS;
+        }
+        // Water and dyes are fed only through the feed slot (or a hopper): a click opens the screen.
+        if (stack.is(Items.WATER_BUCKET) || stack.is(Tags.Items.DYES) || GlassDye.colourOf(stack) != null) {
+            return BlockHooks.TRY_WITH_EMPTY_HAND;
         }
         if (stack.is(ModItems.RALLY_PHEROMONE.get())) {
             if (level instanceof ServerLevel) {
@@ -81,7 +92,7 @@ public class TerrariumBlock extends ColonyPartBlock {
             slot = TerrariumBlockEntity.SLOT_QUEEN;
             ItemStack inSlot = terrarium.getItem(slot);
             if (!inSlot.isEmpty() && !inSlot.is(ModItems.TEST_TUBE.get()) || terrarium.colony().queen() != null) {
-                return InteractionResult.TRY_WITH_EMPTY_HAND;
+                return BlockHooks.TRY_WITH_EMPTY_HAND;
             }
             if (!level.isClientSide()) {
                 if (!inSlot.isEmpty()) {
@@ -93,14 +104,14 @@ public class TerrariumBlock extends ColonyPartBlock {
         }
         slot = terrarium.isFeed(stack) ? TerrariumBlockEntity.SLOT_FEED : TerrariumBlockEntity.SLOT_FOOD;
         ItemStack inSlot = terrarium.getItem(slot);
-        boolean feedable = stack.has(ModDataComponents.ANTS.get()) || stack.is(ModItems.ANT_EGG.get()) || stack.is(ModItems.ANT_LARVA.get())
+        boolean feedable = ItemData.has(stack, ModDataComponents.ANTS.get()) || stack.is(ModItems.ANT_EGG.get()) || stack.is(ModItems.ANT_LARVA.get())
                 || stack.is(ModItems.EVOLUTION_CATALYST.get()) || ModDataMaps.food(stack) != null
                 || EvolutionLogic.find(level.registryAccess(), terrarium.colony(), stack) != null;
         if (!feedable) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return BlockHooks.TRY_WITH_EMPTY_HAND;
         }
-        if (!inSlot.isEmpty() && !ItemStack.isSameItemSameComponents(inSlot, stack)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+        if (!inSlot.isEmpty() && !ItemStack.isSameItemSameTags(inSlot, stack)) {
+            return BlockHooks.TRY_WITH_EMPTY_HAND;
         }
         if (!level.isClientSide()) {
             int room = stack.getMaxStackSize() - inSlot.getCount();
@@ -121,26 +132,26 @@ public class TerrariumBlock extends ColonyPartBlock {
         Colony colony = terrarium.colony();
         int cost = AntConfig.get(AntConfig.GUARD_COST);
         if (colony.queen() == null || !(terrarium.getLevel() instanceof ServerLevel level)) {
-            player.sendOverlayMessage(Component.translatable("message.antcolonies.guard.no_queen")
-                    .withStyle(ChatFormatting.RED));
+            player.displayClientMessage(Component.translatable("message.antcolonies.guard.no_queen")
+                    .withStyle(ChatFormatting.RED), true);
             return false;
         }
         if (colony.workers() < cost) {
-            player.sendOverlayMessage(Component.translatable("message.antcolonies.guard.ants", cost, colony.workers())
-                    .withStyle(ChatFormatting.RED));
+            player.displayClientMessage(Component.translatable("message.antcolonies.guard.ants", cost, colony.workers())
+                    .withStyle(ChatFormatting.RED), true);
             return false;
         }
         // In a colony changing species the former species' ants go first: enough of them make a Guard Ant of their own kind.
         Colony.Taken recruits = colony.nextTaken(cost);
-        Identifier species = recruits.count() >= cost ? recruits.species() : colony.species();
+        ResourceLocation species = recruits.count() >= cost ? recruits.species() : colony.species();
         colony.take(recruits);
         colony.take(new Colony.Taken(colony.species(), cost - recruits.count()));
         int strength = colony.queen().genome().level(Trait.SOLDIER_STRENGTH);
-        ItemStack tube = GuardAntItem.recruit(level, species, Math.clamp(strength, 1, 10));
-        pheromone.consume(1, player);
+        ItemStack tube = GuardAntItem.recruit(level, species, Mth.clamp(strength, 1, 10));
+        BlockHooks.consume(pheromone, 1, player);
         player.getInventory().placeItemBackInInventory(tube);
-        player.sendOverlayMessage(Component.translatable("message.antcolonies.guard.recruited", cost)
-                .withStyle(ChatFormatting.GREEN));
+        player.displayClientMessage(Component.translatable("message.antcolonies.guard.recruited", cost)
+                .withStyle(ChatFormatting.GREEN), true);
         terrarium.setChanged();
         terrarium.syncNow();
         return true;
@@ -149,11 +160,5 @@ public class TerrariumBlock extends ColonyPartBlock {
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         ClientHooks.terrariumParticles(level, pos, random);
-    }
-
-    // 26.1.2: every block still names its codec.
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return simpleCodec(TerrariumBlock::new);
     }
 }

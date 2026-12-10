@@ -1,6 +1,7 @@
 package com.antcolonies.client.screen;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.util.Mth;
 
 /** A thin scroll bar beside a list or a page: drawn each frame while there is more than fits, and dragged with the mouse. */
 final class ScrollBar {
@@ -21,7 +22,7 @@ final class ScrollBar {
      * @param max    the furthest it scrolls; 0 hides the bar
      * @param share  the part of the whole that is in view, 0 to 1: the thumb's size
      */
-    void draw(GuiGraphicsExtractor graphics, int x, int y, int height, int offset, int max, double share, int mouseX, int mouseY) {
+    void draw(GuiGraphics graphics, int x, int y, int height, int offset, int max, double share, int mouseX, int mouseY) {
         this.x = x;
         this.y = y;
         this.height = height;
@@ -31,8 +32,8 @@ final class ScrollBar {
             dragging = false;
             return;
         }
-        thumb = Math.clamp((int) Math.round(height * share), 8, height);
-        int thumbY = y + (height - thumb) * Math.clamp(offset, 0, max) / max;
+        thumb = Mth.clamp((int) Math.round(height * share), 8, height);
+        int thumbY = y + (height - thumb) * Mth.clamp(offset, 0, max) / max;
         graphics.fill(x, y, x + WIDTH, y + height, 0xFF06121A);
         graphics.fill(x, thumbY, x + WIDTH, thumbY + thumb, dragging || over(mouseX, mouseY) ? 0xFF6FD8F5 : 0xFF3FA8C8);
     }
@@ -63,6 +64,6 @@ final class ScrollBar {
     /** The offset that puts the thumb's middle under the mouse. */
     int offsetAt(double mouseY) {
         double along = (mouseY - y - thumb / 2.0) / Math.max(1, height - thumb);
-        return (int) Math.round(Math.clamp(along, 0, 1) * max);
+        return (int) Math.round(Mth.clamp(along, 0, 1) * max);
     }
 }

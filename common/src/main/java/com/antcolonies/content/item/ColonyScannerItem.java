@@ -8,6 +8,7 @@ import com.antcolonies.content.blockentity.TerrariumBlockEntity;
 import com.antcolonies.colony.model.Colony;
 import com.antcolonies.colony.model.ColonyStatus;
 import com.antcolonies.colony.model.StructureKind;
+import java.util.List;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -17,9 +18,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 /** The Colony Scanner reports on a Terrarium's colony or on one structure, in chat. */
 public class ColonyScannerItem extends Item {
@@ -90,7 +91,8 @@ public class ColonyScannerItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
+        Consumer<Component> tooltip = lines::add;
         tooltip.accept(Component.translatable("tooltip.antcolonies.colony_scanner").withStyle(ChatFormatting.GRAY));
     }
 }

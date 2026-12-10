@@ -1,27 +1,28 @@
 package com.antcolonies.client;
 
-import com.antcolonies.AntColonies;
 import com.antcolonies.colony.genetics.QueenData;
 import com.antcolonies.content.item.AntSample;
 import com.antcolonies.content.item.SpeciesUpgrade;
 import com.antcolonies.core.registry.ModDataComponents;
+import com.antcolonies.core.registry.ModItems;
 import com.antcolonies.colony.species.AntLook;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-import net.minecraft.client.color.item.ItemTintSource;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
+import net.minecraft.resources.ResourceLocation;
+import com.antcolonies.port.ARGB;
+import com.antcolonies.port.ItemData;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ItemLike;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import org.jspecify.annotations.Nullable;
 
-/** Item model tint {@code antcolonies:species}: the color of the species an item holds. */
-public record SpeciesTint(Part part, int fallback) implements ItemTintSource {
-    public static final Identifier ID = AntColonies.id("species");
+/** The newer game's item tint {@code antcolonies:species}: the color of the species an item holds, on tint index 1 of its model. */
+public record SpeciesTint(Part part, int fallback) {
+    /** The tint index of the species-coloured layer in the item models; the others stay white. */
+    private static final int LAYER = 1;
 
     public enum Part implements StringRepresentable {
         BODY("body"), GASTER("gaster"), ACCENT("accent"), CRYSTAL("crystal");
@@ -39,14 +40,20 @@ public record SpeciesTint(Part part, int fallback) implements ItemTintSource {
         }
     }
 
-    public static final MapCodec<SpeciesTint> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-            Part.CODEC.optionalFieldOf("part", Part.GASTER).forGetter(SpeciesTint::part),
-            Codec.INT.optionalFieldOf("default", 0xFFFFFFFF).forGetter(SpeciesTint::fallback)
-    ).apply(i, SpeciesTint::new));
+    /** Each species item's tint, as their item model definitions give it on the newer game. */
+    public static void register(RegisterColorHandlersEvent.Item event) {
+        register(event, new SpeciesTint(Part.BODY, -1), ModItems.ANT_EGG.get(), ModItems.ANT_LARVA.get());
+        register(event, new SpeciesTint(Part.GASTER, -1), ModItems.ANT_TEST_TUBE.get(), ModItems.QUEEN_TEST_TUBE.get());
+        register(event, new SpeciesTint(Part.CRYSTAL, -1), ModItems.GENETIC_SAMPLE.get());
+        register(event, new SpeciesTint(Part.CRYSTAL, 0xFFA0A0A0), ModItems.SPECIES_UPGRADE.get());
+    }
 
-    @Override
+    private static void register(RegisterColorHandlersEvent.Item event, SpeciesTint tint, ItemLike... items) {
+        event.register((stack, index) -> index == LAYER ? tint.calculate(stack, null, null) : -1, items);
+    }
+
     public int calculate(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity owner) {
-        Identifier species = species(stack);
+        ResourceLocation species = species(stack);
         if (species == null) {
             return fallback;
         }
@@ -60,24 +67,19 @@ public record SpeciesTint(Part part, int fallback) implements ItemTintSource {
         return ARGB.opaque(rgb);
     }
 
-    private static @Nullable Identifier species(ItemStack stack) {
-        QueenData queen = stack.get(ModDataComponents.QUEEN.get());
+    private static @Nullable ResourceLocation species(ItemStack stack) {
+        QueenData queen = ItemData.get(stack, ModDataComponents.QUEEN.get());
         if (queen != null) {
             return queen.species();
         }
-        AntSample ants = stack.get(ModDataComponents.ANTS.get());
+        AntSample ants = ItemData.get(stack, ModDataComponents.ANTS.get());
         if (ants != null) {
             return ants.species();
         }
-        SpeciesUpgrade upgrade = stack.get(ModDataComponents.SPECIES_UPGRADE.get());
+        SpeciesUpgrade upgrade = ItemData.get(stack, ModDataComponents.SPECIES_UPGRADE.get());
         if (upgrade != null) {
             return upgrade.species();
         }
-        return stack.get(ModDataComponents.SPECIES.get());
-    }
-
-    @Override
-    public MapCodec<SpeciesTint> type() {
-        return MAP_CODEC;
+        return ItemData.get(stack, ModDataComponents.SPECIES.get());
     }
 }

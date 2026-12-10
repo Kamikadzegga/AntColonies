@@ -11,9 +11,9 @@
   "requires": [
     "antcolonies:zanite"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "aether_ii"
     },
     {

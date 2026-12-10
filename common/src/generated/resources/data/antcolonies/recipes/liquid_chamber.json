@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "minecraft:glass_bottle"
+    },
+    "H": {
+      "item": "minecraft:honeycomb"
+    },
+    "D": {
+      "item": "minecraft:clay"
+    },
+    "M": {
+      "item": "minecraft:packed_mud"
+    },
+    "C": {
+      "item": "minecraft:chest"
+    }
+  },
+  "pattern": ["BHB", "DMD", "DCD"],
+  "result": {
+    "item": "antcolonies:liquid_chamber"
+  }
+}

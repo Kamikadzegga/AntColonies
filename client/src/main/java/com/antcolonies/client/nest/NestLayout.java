@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.PriorityQueue;
 import java.util.Random;
+import net.minecraft.util.Mth;
 
 /**
  * What is carved into the front of one colony block: a 16 x 16 grid of cells (u across, v up), the paths ants walk and
@@ -23,7 +24,9 @@ public final class NestLayout {
 
     public enum Kind {
         FORMICARIUM, NEST_CHAMBER, FORAGING_SITE, HUNTING_GROUND, HARVESTING_SITE, STORAGE, QUEEN_CHAMBER, NETHER_FORAGING_SITE,
-        END_FORAGING_SITE, COLONY_CONNECTOR, LIQUID_CHAMBER
+        END_FORAGING_SITE, COLONY_CONNECTOR, LIQUID_CHAMBER,
+        /** The colony decorations (DecorKind), named alike. */
+        TUNNEL_GALLERY, FUNGUS_GARDEN, SEED_LARDER, CRYSTAL_GROTTO
     }
 
     public enum Spot {
@@ -87,7 +90,7 @@ public final class NestLayout {
 
         /** The point {@code distance} along the edge, walked from node {@code from}; {@code out} gets u, v and the direction walked (du, dv). */
         public float[] point(int from, float distance, float[] out) {
-            float d = Math.clamp(from == a ? distance : length - distance, 0, length);
+            float d = Mth.clamp(from == a ? distance : length - distance, 0, length);
             int i = 1;
             while (i < at.length - 1 && at[i] < d) {
                 i++;
@@ -132,6 +135,11 @@ public final class NestLayout {
     //   f a fungus            b bones                    r a full Liquid Ant hangs here
     //   l the pool            o portal frame             p portal                   g the pheromone gland
     //   h a shaft going down
+    // The decorations':
+    //   v moss on the floor      u small pale mushrooms     n an ochre mushroom        U the big brown mushroom
+    //   y moss hanging from the ceiling                     a roots through the ceiling   t dug soil
+    //   d the great heap of seeds (about this cell)         D a heap of kernels        j a heap of pips
+    //   x, X a small or a big stand of crystals on the floor            z, Z the same from the ceiling
 
     private static final String[] QUEEN_SMALL = {
             "..####..",
@@ -222,7 +230,34 @@ public final class NestLayout {
              "#########",
              "#########",
              "#########",
-             ".lllllll."}};
+             ".lllllll."},
+            // Tunnel Gallery: three levels of tunnels joined by shafts, two of them with a nook; roots and dug soil.
+            {"...###a##...",
+             "..#t######..",
+             "..#......#..",
+             "#######t####",
+             "#....#....#.",
+             "#..a###...#.",
+             "###t#######."},
+            // Fungus Garden: a floor of moss with three kinds of mushroom in it, moss hanging from the ceiling.
+            {".####yy#y.",
+             "##########",
+             "##########",
+             "##########",
+             "vvUvvnvvuv"},
+            // Seed Larder: the great heap, and a smaller heap of other seeds at either side.
+            {"...######...",
+             ".##########.",
+             "############",
+             "############",
+             "#D###d####j#"},
+            // Crystal Grotto: stands of crystals on the floor and under the ceiling.
+            {"..#Z##z#..",
+             ".########.",
+             "##########",
+             "##########",
+             "##########",
+             "#x#x##X#x#"}};
 
     private NestLayout(Kind kind, long seed, int[] gates, int stage) {
         this.kind = kind;
@@ -238,7 +273,7 @@ public final class NestLayout {
      * @param stage the colony's stage, 1 to 4 (only the Formicarium grows with it)
      */
     public static NestLayout create(Kind kind, long seed, int[] gates, int stage) {
-        NestLayout layout = new NestLayout(kind, seed, gates, kind == Kind.FORMICARIUM ? Math.clamp(stage, 1, 4) : 1);
+        NestLayout layout = new NestLayout(kind, seed, gates, kind == Kind.FORMICARIUM ? Mth.clamp(stage, 1, 4) : 1);
         layout.dig();
         return layout;
     }
@@ -284,14 +319,14 @@ public final class NestLayout {
             String[] template = TEMPLATES[kind.ordinal()];
             int w = template[0].length();
             int h = template.length;
-            int x0 = Math.clamp((N - w) / 2 + random.nextInt(3) - 1, 2, 14 - w);
-            int v0 = Math.clamp((N - h) / 2 + random.nextInt(3) - 1, 2, 14 - h);
+            int x0 = Mth.clamp((N - w) / 2 + random.nextInt(3) - 1, 2, 14 - w);
+            int v0 = Mth.clamp((N - h) / 2 + random.nextInt(3) - 1, 2, 14 - h);
             main = stamp(template, x0, v0, mirror, Spot.MAIN);
         }
         source(main);
         for (int side = 0; side < 4; side++) {
             if (gates[side] >= 0) {
-                gate(side, Math.clamp(gates[side], GATE_MIN, GATE_MIN + GATE_SPAN - 1));
+                gate(side, Mth.clamp(gates[side], GATE_MIN, GATE_MIN + GATE_SPAN - 1));
             }
         }
     }
@@ -324,7 +359,7 @@ public final class NestLayout {
         }
         // Its hub, where the paths meet: on the chamber's floor, under its middle.
         float hubU = sumU / cells.size();
-        int[] nearest = cells.getFirst();
+        int[] nearest = cells.get(0);
         float best = Float.MAX_VALUE;
         for (int[] cell : cells) {
             if (owner[(cell[1] - 1) * N + cell[0]] == index) {
@@ -392,7 +427,6 @@ public final class NestLayout {
             Node hub = nodes.get(main);
             int index = nodes.size();
             int[] cell = hub.cells.get(random.nextInt(hub.cells.size()));
-            features.add(new Feature('H', cell[0], cell[1], index));
             nodes.add(new Node(Spot.SOURCE, cell[0] + 0.5F, cell[1] + 0.5F, -1));
             edges.add(new Edge(index, main, List.of(new float[] {cell[0] + 0.5F, cell[1] + 0.5F}, new float[] {hub.u, hub.v})));
             return;
@@ -404,7 +438,6 @@ public final class NestLayout {
                 int cell = (bestY + dv) * N + bestX + du;
                 carved[cell] = true;
                 owner[cell] = -3;
-                features.add(new Feature('H', bestX + du, bestY + dv, index));
                 starts.add(new int[] {bestX + du, bestY + dv});
             }
         }
@@ -499,12 +532,12 @@ public final class NestLayout {
             }
             List<int[]> path = new ArrayList<>();
             for (int id = found; id >= 0; id = previous[id]) {
-                path.addFirst(new int[] {id % N, id / N});
+                path.add(0, new int[] {id % N, id / N});
             }
             int target = owner[found];
             // Leave out the steps inside the chambers at either end: the path goes straight to their hubs.
             while (path.size() > 1 && owner[path.get(1)[1] * N + path.get(1)[0]] == from) {
-                path.removeFirst();
+                path.remove(0);
             }
             List<float[]> points = new ArrayList<>();
             points.add(first);
@@ -571,7 +604,7 @@ public final class NestLayout {
         List<float[]> line = points;
         for (int pass = 0; pass < 2 && line.size() > 2; pass++) {
             List<float[]> next = new ArrayList<>();
-            next.add(line.getFirst());
+            next.add(line.get(0));
             for (int i = 0; i < line.size() - 1; i++) {
                 float[] p = line.get(i);
                 float[] q = line.get(i + 1);
@@ -582,7 +615,7 @@ public final class NestLayout {
                     next.add(new float[] {p[0] * 0.25F + q[0] * 0.75F, p[1] * 0.25F + q[1] * 0.75F});
                 }
             }
-            next.add(line.getLast());
+            next.add(line.get(line.size() - 1));
             line = next;
         }
         return line;

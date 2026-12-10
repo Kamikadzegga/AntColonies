@@ -4,7 +4,6 @@ import java.util.stream.Stream;
 
 import com.antcolonies.core.registry.ModStructures;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
@@ -12,6 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.HugeMushroomBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -24,7 +24,7 @@ import net.minecraft.world.level.levelgen.placement.PlacementModifierType;
  * (the Nether, and other mods' underground worlds). The spot is dry, and free but for a small plant or a little snow.
  */
 public class NestGround extends PlacementModifier {
-    public static final MapCodec<NestGround> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<NestGround> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.doubleRange(0, 1).optionalFieldOf("chance", 1.0).forGetter(ground -> ground.chance)
     ).apply(i, NestGround::new));
     /** Columns of the chunk tried in a roofed dimension, and heights tried in each: most spots there are rock or lava. */
@@ -34,6 +34,8 @@ public class NestGround extends PlacementModifier {
     private static final int ROOFED_SCAN = 32;
     /** Kept clear of a roofed dimension's bottom and roof. */
     private static final int ROOFED_MARGIN = 8;
+    /** How far down through a huge mushroom (cap, the air under it, stem) the ground is looked for. */
+    private static final int MUSHROOM_SCAN = 32;
 
     /** The share of the spots it is offered that it takes: under 1 thins the nests out. */
     private final double chance;
@@ -56,7 +58,17 @@ public class NestGround extends PlacementModifier {
         DimensionType dimension = level.dimensionType();
         if (!dimension.hasCeiling()) {
             pos.setY(context.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, origin.getX(), origin.getZ()));
-            return pos.getY() > context.getMinY() && fits(level, pos) ? Stream.of(pos.immutable()) : Stream.empty();
+            if (level.getBlockState(pos.below()).getBlock() instanceof HugeMushroomBlock) {
+                // A huge mushroom is looked through, as the heightmap looks through leaves: the nest stands on the ground.
+                for (int step = 0; step < MUSHROOM_SCAN && pos.getY() > context.getMinBuildHeight(); step++) {
+                    BlockState under = level.getBlockState(pos.below());
+                    if (!(under.getBlock() instanceof HugeMushroomBlock) && !free(under)) {
+                        break;
+                    }
+                    pos.move(Direction.DOWN);
+                }
+            }
+            return pos.getY() > context.getMinBuildHeight() && fits(level, pos) ? Stream.of(pos.immutable()) : Stream.empty();
         }
         int low = dimension.minY() + ROOFED_MARGIN;
         int high = dimension.minY() + dimension.logicalHeight() - ROOFED_MARGIN;

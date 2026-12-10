@@ -30,7 +30,7 @@
       },
       {
         "item": "minecraft:stick",
-        "weight": 22
+        "weight": 7.333
       },
       {
         "item": "minecraft:oak_sapling",
@@ -51,13 +51,13 @@
       },
       {
         "item": "minecraft:dark_oak_log",
-        "weight": 4,
+        "weight": 8,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:dark_oak_sapling",
-        "weight": 1,
+        "weight": 2,
         "min_stage": 3,
         "special": true
       },

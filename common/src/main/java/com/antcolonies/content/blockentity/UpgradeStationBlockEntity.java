@@ -12,28 +12,35 @@ import com.antcolonies.core.registry.ModItems;
 import com.antcolonies.core.registry.ModRegistries;
 import com.antcolonies.colony.species.AntSpecies;
 import com.antcolonies.colony.upgrade.SpeciesUpgradeKind;
+import com.antcolonies.port.Menus;
+import com.antcolonies.port.ItemData;
+import com.antcolonies.port.PortBlockEntity;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import com.antcolonies.port.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import com.antcolonies.port.ValueInput;
+import com.antcolonies.port.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /** Makes a species upgrade from an Upgrade Base and the species' signature material, or raises one a tier. */
-public class UpgradeStationBlockEntity extends BlockEntity implements Container, MenuProvider {
+public class UpgradeStationBlockEntity extends PortBlockEntity implements Menus.ClientSideData, WorldlyContainer, MenuProvider {
     public static final int SLOT_BASE = 0;
     public static final int SLOT_MATERIAL = 1;
     /** The highest tier a species upgrade is raised to. */
@@ -66,7 +73,7 @@ public class UpgradeStationBlockEntity extends BlockEntity implements Container,
         if (registries == null || material.isEmpty()) {
             return Optional.empty();
         }
-        Identifier species = speciesWithSignature(registries, material);
+        ResourceLocation species = speciesWithSignature(registries, material);
         if (species == null) {
             return Optional.empty();
         }
@@ -74,7 +81,7 @@ public class UpgradeStationBlockEntity extends BlockEntity implements Container,
         if (base.is(ModItems.UPGRADE_BASE.get())) {
             upgrade = new SpeciesUpgrade(species, kind, 1);
         } else {
-            SpeciesUpgrade existing = base.get(ModDataComponents.SPECIES_UPGRADE.get());
+            SpeciesUpgrade existing = ItemData.get(base, ModDataComponents.SPECIES_UPGRADE.get());
             if (existing == null || existing.tier() >= MAX_TIER || !existing.species().equals(species)) {
                 return Optional.empty();
             }
@@ -85,11 +92,11 @@ public class UpgradeStationBlockEntity extends BlockEntity implements Container,
             return Optional.empty();
         }
         ItemStack output = new ItemStack(ModItems.SPECIES_UPGRADE.get());
-        output.set(ModDataComponents.SPECIES_UPGRADE.get(), upgrade);
+        ItemData.set(output, ModDataComponents.SPECIES_UPGRADE.get(), upgrade);
         return Optional.of(new Result(output, needed));
     }
 
-    public static @Nullable Identifier speciesWithSignature(HolderLookup.Provider registries, ItemStack material) {
+    public static @Nullable ResourceLocation speciesWithSignature(HolderLookup.Provider registries, ItemStack material) {
         var lookup = registries.lookup(ModRegistries.SPECIES);
         if (lookup.isEmpty()) {
             return null;
@@ -97,18 +104,18 @@ public class UpgradeStationBlockEntity extends BlockEntity implements Container,
         for (var entry : lookup.get().listElements().toList()) {
             AntSpecies species = entry.value();
             if (species.signature().isPresent() && material.is(species.signature().get())) {
-                return entry.key().identifier();
+                return entry.key().location();
             }
         }
         return null;
     }
 
     /** Every species with a signature material, for JEI. */
-    public static Map<Identifier, AntSpecies> withSignatures(HolderLookup.Provider registries) {
-        LinkedHashMap<Identifier, AntSpecies> map = new LinkedHashMap<>();
+    public static Map<ResourceLocation, AntSpecies> withSignatures(HolderLookup.Provider registries) {
+        LinkedHashMap<ResourceLocation, AntSpecies> map = new LinkedHashMap<>();
         registries.lookup(ModRegistries.SPECIES).ifPresent(lookup -> lookup.listElements()
                 .filter(entry -> entry.value().signature().isPresent())
-                .forEach(entry -> map.put(entry.key().identifier(), entry.value())));
+                .forEach(entry -> map.put(entry.key().location(), entry.value())));
         return map;
     }
 
@@ -149,7 +156,7 @@ public class UpgradeStationBlockEntity extends BlockEntity implements Container,
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
         if (slot == SLOT_BASE) {
-            SpeciesUpgrade upgrade = stack.get(ModDataComponents.SPECIES_UPGRADE.get());
+            SpeciesUpgrade upgrade = ItemData.get(stack, ModDataComponents.SPECIES_UPGRADE.get());
             return stack.is(ModItems.UPGRADE_BASE.get()) || stack.is(ModItems.SPECIES_UPGRADE.get()) && upgrade != null && upgrade.tier() < MAX_TIER;
         }
         return level == null || speciesWithSignature(level.registryAccess(), stack) != null;
@@ -158,6 +165,24 @@ public class UpgradeStationBlockEntity extends BlockEntity implements Container,
     @Override
     public boolean stillValid(Player player) {
         return Container.stillValidBlockEntity(this, player);
+    }
+
+    private static final int[] NO_SLOTS = {};
+
+    /** Closed to hoppers, as it is to pipes: what it makes is taken by hand, so automation has nothing to do here. */
+    @Override
+    public int[] getSlotsForFace(Direction side) {
+        return NO_SLOTS;
+    }
+
+    @Override
+    public boolean canPlaceItemThroughFace(int slot, ItemStack stack, @Nullable Direction side) {
+        return false;
+    }
+
+    @Override
+    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+        return false;
     }
 
     @Override
@@ -175,6 +200,12 @@ public class UpgradeStationBlockEntity extends BlockEntity implements Container,
         return new UpgradeStationMenu(containerId, inventory, this);
     }
 
+    /** Its place, for the client's screen: written on every opening (a spectator's and a machine's too). */
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        buffer.writeBlockPos(worldPosition);
+    }
+
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
@@ -187,14 +218,14 @@ public class UpgradeStationBlockEntity extends BlockEntity implements Container,
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         items = NonNullList.withSize(2, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input, items);
-        selected = SpeciesUpgradeKind.values()[Math.clamp(input.getIntOr("selected", 0), 0, SpeciesUpgradeKind.values().length - 1)];
+        ContainerHelper.loadAllItems(input.tag(), items);
+        selected = SpeciesUpgradeKind.values()[Mth.clamp(input.getIntOr("selected", 0), 0, SpeciesUpgradeKind.values().length - 1)];
     }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        ContainerHelper.saveAllItems(output, items);
+        ContainerHelper.saveAllItems(output.tag(), items);
         output.putInt("selected", selected.ordinal());
     }
 }

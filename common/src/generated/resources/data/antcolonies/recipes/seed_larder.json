@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "S": {
+      "item": "minecraft:wheat_seeds"
+    },
+    "D": {
+      "item": "minecraft:coarse_dirt"
+    }
+  },
+  "pattern": ["GSG", "PDP"],
+  "result": {
+    "item": "antcolonies:seed_larder",
+    "count": 2
+  }
+}

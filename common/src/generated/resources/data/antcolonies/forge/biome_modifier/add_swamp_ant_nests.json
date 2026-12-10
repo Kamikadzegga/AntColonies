@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#antcolonies:spawns/swamp",
+  "features": "antcolonies:swamp_ant_nest",
+  "step": "vegetal_decoration"
+}

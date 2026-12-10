@@ -4,8 +4,8 @@
     "minecraft:badlands",
     "minecraft:eroded_badlands",
     "minecraft:wooded_badlands",
-    "#c:is_desert",
-    "#c:is_badlands",
+    "#forge:is_desert",
+    "#minecraft:is_badlands",
     {
       "id": "terralith:warped_mesa",
       "required": false

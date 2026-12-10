@@ -19,16 +19,16 @@
     "rate": 0.008,
     "outputs": [
       {
-        "tag": "c:nuggets/rogdorium",
+        "tag": "forge:nuggets/rogdorium",
         "weight": 25
       },
       {
         "item": "minecraft:cobbled_deepslate",
-        "weight": 22
+        "weight": 7.333
       },
       {
-        "tag": "c:ingots/rogdorium",
-        "weight": 0.5,
+        "tag": "forge:ingots/rogdorium",
+        "weight": 2.5,
         "min_stage": 3,
         "special": true
       }
@@ -54,10 +54,15 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "undergarden"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "undergarden:rogdorium_nugget"
     }
   ]
 }

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "antcolonies:chitin_bricks"
+    }
+  },
+  "pattern": ["BBB"],
+  "result": {
+    "item": "antcolonies:chitin_brick_slab",
+    "count": 6
+  }
+}

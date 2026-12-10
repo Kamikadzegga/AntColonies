@@ -1,5 +1,5 @@
 {
-  "material": "#c:gems/black_diamond",
+  "material": "#forge:gems/black_diamond",
   "species": "antcolonies:black_diamond",
   "tier": "advanced",
   "catalysts": [
@@ -8,9 +8,9 @@
       "count": 1
     }
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "silentgems"
     }
   ]

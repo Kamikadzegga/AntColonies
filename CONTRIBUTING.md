@@ -5,7 +5,7 @@ what a pull request needs.
 
 ## Requirements
 
-JDK 25. The Gradle wrapper downloads Gradle, NeoForge and Minecraft.
+JDK 17. The Gradle wrapper downloads Gradle, Forge and Minecraft.
 
 ## Project layout
 
@@ -39,7 +39,7 @@ Every JSON file and every texture in `common/src/generated/resources` is written
 | `tools/BrandGen.java` | The mod icon and logo, and the banner and social preview in `docs/images` |
 
 **Change the tool, not its output.** The next run of the tool overwrites hand edits. Run the tools from the project
-root with JDK 25:
+root with JDK 17:
 
 ```sh
 java tools/DataGen.java

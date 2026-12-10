@@ -9,6 +9,7 @@
   },
   "climate": "nether",
   "spawn_biomes": "antcolonies:spawns/warped",
+  "soil": "nether",
   "diet": {
     "consumption": 1.0
   },
@@ -17,7 +18,7 @@
     "outputs": [
       {
         "item": "minecraft:netherrack",
-        "weight": 26
+        "weight": 8.667
       },
       {
         "item": "minecraft:warped_fungus",
@@ -48,7 +49,7 @@
       },
       {
         "item": "minecraft:shroomlight",
-        "weight": 1,
+        "weight": 2,
         "min_stage": 3,
         "special": true
       }

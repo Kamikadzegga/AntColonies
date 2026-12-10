@@ -1,5 +1,7 @@
 package com.antcolonies.colony.species;
 
+import com.antcolonies.colony.PortCodecs;
+
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
@@ -9,7 +11,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 /** Some amount of an ingredient (a tag or items), as costs in the data files take it. */
 public record Cost(Ingredient ingredient, int count) {
     public static final Codec<Cost> CODEC = RecordCodecBuilder.create(i -> i.group(
-            Ingredient.CODEC.fieldOf("ingredient").forGetter(Cost::ingredient),
+            PortCodecs.INGREDIENT.fieldOf("ingredient").forGetter(Cost::ingredient),
             Codec.intRange(1, 10000).optionalFieldOf("count", 1).forGetter(Cost::count)
     ).apply(i, Cost::new));
 

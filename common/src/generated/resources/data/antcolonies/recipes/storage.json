@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "C": {
+      "item": "minecraft:chest"
+    }
+  },
+  "pattern": ["P P", "PCP", "PPP"],
+  "result": {
+    "item": "antcolonies:storage"
+  }
+}

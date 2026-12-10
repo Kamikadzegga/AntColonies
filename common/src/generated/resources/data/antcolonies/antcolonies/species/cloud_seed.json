@@ -9,11 +9,12 @@
     "crop": "#248589"
   },
   "climate": "temperate",
+  "soil": "pale",
   "diet": {
     "consumption": 1.5
   },
   "liquid": {
-    "fluid": "enderio:fluid_cloud_seed_still",
+    "fluid": "enderio:cloud_seed",
     "droplet": "antcolonies:cloud_seed_droplet",
     "rate": 0.15
   },
@@ -34,15 +35,15 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "enderio"
     },
     {
       "type": "antcolonies:registered",
       "registry": "minecraft:fluid",
-      "value": "enderio:fluid_cloud_seed_still"
+      "value": "enderio:cloud_seed"
     },
     {
       "type": "antcolonies:registered",

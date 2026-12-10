@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import com.antcolonies.client.terrarium.SiteVisuals;
 import com.antcolonies.colony.model.Colony;
 import com.antcolonies.colony.species.Caste;
 
@@ -149,12 +150,26 @@ public final class NestVisuals {
 
     // --- Following the colony ---
 
+    /** Whether the next {@link #tick} follows the colony (every 20 ticks); on the others a block too far to be drawn may {@link #idle}. */
+    public boolean followsNext() {
+        return layout == null || (age + 1) % 20 == 1;
+    }
+
+    /** A tick of a block too far to be drawn, in place of {@link #tick} on a tick it would not follow the colony: its clocks run. */
+    public void idle() {
+        age++;
+        queenPhase += queenLaying ? 1.0F : 0.4F;
+        if (evolutionGlow > 0) {
+            evolutionGlow = Math.max(0, evolutionGlow - 0.01F);
+        }
+    }
+
     public void tick(Brief brief, Host host, boolean animate) {
         age++;
         Colony colony = brief.colony();
         int stage = colony == null ? 1 : colony.stage();
         if (layout == null || layout.kind != brief.kind() || !Arrays.equals(layout.gates, brief.gates())
-                || brief.kind() == NestLayout.Kind.FORMICARIUM && layout.stage != Math.clamp(stage, 1, 4)) {
+                || brief.kind() == NestLayout.Kind.FORMICARIUM && layout.stage != Mth.clamp(stage, 1, 4)) {
             layout = NestLayout.create(brief.kind(), brief.seed(), brief.gates(), stage);
             actors.clear();
             placeQueen();
@@ -198,9 +213,9 @@ public final class NestVisuals {
                 // A block's face is 16 px: past ten ants they only pile on each other.
                 case FORMICARIUM -> (int) Math.min(Math.min(adults, 10), Math.round(2 + 2.5 * Math.log10(1 + adults)));
                 case NEST_CHAMBER -> colony.larvae() + colony.eggs() > 200 ? 3 : 2;
-                case QUEEN_CHAMBER, COLONY_CONNECTOR -> 2;
+                case QUEEN_CHAMBER, COLONY_CONNECTOR, TUNNEL_GALLERY, FUNGUS_GARDEN, SEED_LARDER, CRYSTAL_GROTTO -> 2;
                 case STORAGE -> 1;
-                default -> brief.workers() <= 0 ? 0 : (int) Math.min(6, 1 + Math.floor(Math.log(brief.workers()) / Math.log(2.5)));
+                default -> SiteVisuals.shown(brief.workers());
             };
         }
         target = Math.min(count, brief.maxAnts());
@@ -270,6 +285,8 @@ public final class NestVisuals {
                 actor.caste = Caste.SOLDIER;
             }
             case NEST_CHAMBER, QUEEN_CHAMBER, STORAGE -> actor.role = Role.TENDER;
+            // A decoration's ants: some pass through to the blocks beside, the others wander and groom.
+            case TUNNEL_GALLERY, FUNGUS_GARDEN, SEED_LARDER, CRYSTAL_GROTTO -> actor.role = roll < 0.5F ? Role.CARRY : Role.IDLE;
             default -> actor.role = Role.WORKER;
         }
     }
@@ -725,7 +742,7 @@ public final class NestVisuals {
         queenFloorRight = floor[1];
         queenV = floor[2];
         boundQueen();
-        queenU = prevQueenU = Math.clamp(floor[3] + 0.5F, queenMin, queenMax);
+        queenU = prevQueenU = Mth.clamp(floor[3] + 0.5F, queenMin, queenMax);
         queenTarget = queenU;
         queenRest = 40 + random.nextInt(80);
         queenMoving = false;

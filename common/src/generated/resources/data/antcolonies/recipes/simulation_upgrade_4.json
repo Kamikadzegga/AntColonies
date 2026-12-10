@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "V": {
+      "item": "antcolonies:void_chitin"
+    },
+    "X": {
+      "item": "minecraft:comparator"
+    },
+    "N": {
+      "tag": "antcolonies:upgrade_materials/tier_4"
+    },
+    "U": {
+      "item": "antcolonies:simulation_upgrade_3"
+    }
+  },
+  "pattern": ["VXV", "NUN", "VXV"],
+  "result": {
+    "item": "antcolonies:simulation_upgrade_4"
+  }
+}

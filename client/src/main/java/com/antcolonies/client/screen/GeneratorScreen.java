@@ -7,7 +7,7 @@ import com.antcolonies.content.menu.GeneratorMenu;
 
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
@@ -23,7 +23,7 @@ public class GeneratorScreen extends AntScreen<GeneratorMenu> {
     }
 
     @Override
-    protected void extractPage(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractPage(GuiGraphics graphics, int mouseX, int mouseY) {
         int energy = menu.data(GeneratorBlockEntity.DATA_ENERGY);
         int burn = menu.data(GeneratorBlockEntity.DATA_BURN);
         int total = Math.max(1, menu.data(GeneratorBlockEntity.DATA_BURN_TOTAL));
@@ -50,7 +50,7 @@ public class GeneratorScreen extends AntScreen<GeneratorMenu> {
     }
 
     /** A flame drawn in pixels; only the part above {@code 1 - fraction} of its height is lit. */
-    private static void drawFlame(GuiGraphicsExtractor graphics, int x, int y, double fraction) {
+    private static void drawFlame(GuiGraphics graphics, int x, int y, double fraction) {
         String[] rows = {
                 "......#.......",
                 ".....##.......",
@@ -82,14 +82,14 @@ public class GeneratorScreen extends AntScreen<GeneratorMenu> {
     }
 
     @Override
-    protected void extractPageTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractPageTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (hoveredSlot != null && hoveredSlot.index == 0 && !hoveredSlot.hasItem()) {
-            graphics.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.antcolonies.generator.fuel"),
+            graphics.renderComponentTooltip(font, List.of(Component.translatable("gui.antcolonies.generator.fuel"),
                     Component.translatable("gui.antcolonies.generator.fuel.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
             return;
         }
         if (over(mouseX, mouseY, GAUGE_X, GAUGE_Y, GAUGE_W, GAUGE_H)) {
-            graphics.setComponentTooltipForNextFrame(font, List.of(
+            graphics.renderComponentTooltip(font, List.of(
                     Component.literal(String.format(Locale.ROOT, "%,d / %,d FE", menu.data(GeneratorBlockEntity.DATA_ENERGY),
                             GeneratorBlockEntity.capacity())),
                     Component.translatable("gui.antcolonies.generator.push").withStyle(ChatFormatting.GRAY),

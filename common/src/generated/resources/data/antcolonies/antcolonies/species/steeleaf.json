@@ -18,7 +18,7 @@
     "rate": 0.03,
     "outputs": [
       {
-        "tag": "c:ingots/steeleaf",
+        "tag": "forge:ingots/steeleaf",
         "weight": 20
       },
       {
@@ -31,7 +31,7 @@
       },
       {
         "item": "minecraft:stick",
-        "weight": 5
+        "weight": 1.667
       }
     ]
   },
@@ -55,9 +55,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "twilightforest"
     }
   ]

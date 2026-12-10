@@ -18,21 +18,21 @@
     "rate": 0.45,
     "outputs": [
       {
-        "tag": "c:nuggets/cloggrum",
+        "tag": "forge:nuggets/cloggrum",
         "weight": 40
       },
       {
-        "tag": "c:raw_materials/cloggrum",
+        "tag": "forge:raw_materials/cloggrum",
         "weight": 10,
         "min_stage": 2
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
-        "tag": "c:ingots/cloggrum",
-        "weight": 2,
+        "tag": "forge:ingots/cloggrum",
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }
@@ -58,9 +58,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "undergarden"
     }
   ]

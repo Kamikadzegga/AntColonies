@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/vibranium",
+  "material": "#forge:ingots/vibranium",
   "species": "antcolonies:vibranium",
   "tier": "experimental",
   "catalysts": [
@@ -11,9 +11,9 @@
   "requires": [
     "antcolonies:allthemodium"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "allthemodium"
     }
   ]

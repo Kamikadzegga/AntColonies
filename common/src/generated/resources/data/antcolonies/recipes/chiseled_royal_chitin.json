@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": {
+      "item": "antcolonies:royal_chitin_brick_slab"
+    }
+  },
+  "pattern": ["S", "S"],
+  "result": {
+    "item": "antcolonies:chiseled_royal_chitin"
+  }
+}

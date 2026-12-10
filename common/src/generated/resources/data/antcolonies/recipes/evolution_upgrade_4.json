@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "V": {
+      "item": "antcolonies:void_chitin"
+    },
+    "X": {
+      "item": "antcolonies:evolution_catalyst"
+    },
+    "N": {
+      "tag": "antcolonies:upgrade_materials/tier_4"
+    },
+    "U": {
+      "item": "antcolonies:evolution_upgrade_3"
+    }
+  },
+  "pattern": ["VXV", "NUN", "VXV"],
+  "result": {
+    "item": "antcolonies:evolution_upgrade_4"
+  }
+}

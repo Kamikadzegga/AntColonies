@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:liquid_chorus_droplet"
+  },
+  "result": {
+    "id": "integrateddynamics:liquid_chorus",
+    "amount": 50
+  },
+  "energy": 1600,
+  "time": 100,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "integrateddynamics"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "integrateddynamics:liquid_chorus"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:liquid_chorus_droplet"
+    }
+  ]
+}

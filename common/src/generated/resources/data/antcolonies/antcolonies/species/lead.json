@@ -10,7 +10,7 @@
   },
   "climate": "underground",
   "diet": {
-    "consumption": 1.3499999999999999,
+    "consumption": 1.35,
     "special_food": "mineral",
     "special_per_egg": 0.45
   },
@@ -18,21 +18,21 @@
     "rate": 0.6,
     "outputs": [
       {
-        "tag": "c:nuggets/lead",
+        "tag": "forge:nuggets/lead",
         "weight": 40
       },
       {
-        "tag": "c:raw_materials/lead",
+        "tag": "forge:raw_materials/lead",
         "weight": 10,
         "min_stage": 2
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
-        "tag": "c:ingots/lead",
-        "weight": 2,
+        "tag": "forge:ingots/lead",
+        "weight": 4,
         "min_stage": 3,
         "special": true
       }
@@ -58,36 +58,36 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "mekanism"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "thermal"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "immersiveengineering"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "machinaopus"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "railcraft"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "modern_industrialization"
         }
       ]

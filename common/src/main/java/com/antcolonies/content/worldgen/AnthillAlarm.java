@@ -8,15 +8,19 @@ import com.antcolonies.core.config.AntConfig;
 import com.antcolonies.core.registry.ModSounds;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.level.BlockEvent;
 import org.jspecify.annotations.Nullable;
 
 /** An anthill's alarm: all its ants turn on a player who robs its chests, enters its Queen's chamber or strikes one of them. */
@@ -37,8 +41,9 @@ public final class AnthillAlarm {
 
     private AnthillAlarm() {}
 
+    /** Players an anthill never turns on: creative, spectators, and machines acting as a player (their ants could never find them). */
     public static boolean exempt(Player player) {
-        return player.isCreative() || player.isSpectator();
+        return player.isCreative() || player.isSpectator() || player instanceof FakePlayer;
     }
 
     /** Alarms every ant of the anthill at the player (and extends an alarm already on); returns how many were alarmed. */
@@ -51,7 +56,7 @@ public final class AnthillAlarm {
             ant.alarm(player, until);
         }
         if (fresh) {
-            player.sendOverlayMessage(Component.translatable(reason.key()));
+            player.displayClientMessage(Component.translatable(reason.key()), true);
             level.playSound(null, player.blockPosition(), ModSounds.SOLDIER_BITE.get(), SoundSource.HOSTILE, 1.0F, 0.6F);
         }
         return ants.size();
@@ -73,8 +78,19 @@ public final class AnthillAlarm {
 
     /** Whether the block at a spot is an anthill's container still holding its loot (unopened). */
     public static boolean anthillContainer(ServerLevel level, BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof RandomizableContainer container && container.getLootTable() != null
-                && AnthillPiece.CONTAINER_LOOT.contains(container.getLootTable());
+        if (!(level.getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container)) {
+            return false;
+        }
+        // An opened container has no loot table: Set.contains(null) would throw.
+        ResourceLocation loot = lootTable(container);
+        return loot != null && AnthillPiece.CONTAINER_LOOT.contains(loot);
+    }
+
+    /** A container's loot table while unopened, or null: 1.20.1 keeps it in a protected field, so it is read from the saved tag. */
+    private static @Nullable ResourceLocation lootTable(RandomizableContainerBlockEntity container) {
+        CompoundTag tag = container.saveWithoutMetadata();
+        return tag.contains(RandomizableContainerBlockEntity.LOOT_TABLE_TAG, Tag.TAG_STRING)
+                ? ResourceLocation.tryParse(tag.getString(RandomizableContainerBlockEntity.LOOT_TABLE_TAG)) : null;
     }
 
     public static boolean containerTouched(ServerLevel level, BlockPos pos, Player player) {
@@ -91,7 +107,7 @@ public final class AnthillAlarm {
         }
     }
 
-    public static void onBreakBlock(BreakBlockEvent event) {
+    public static void onBreakBlock(BlockEvent.BreakEvent event) {
         if (event.getLevel() instanceof ServerLevel level) {
             containerTouched(level, event.getPos(), event.getPlayer());
         }

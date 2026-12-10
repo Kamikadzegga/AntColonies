@@ -10,9 +10,12 @@ import java.util.function.Consumer;
 
 import com.antcolonies.AntColonies;
 import com.antcolonies.companion.item.CompanionArmorItem;
-import com.antcolonies.companion.item.CompanionCartItem;
-import com.antcolonies.companion.item.CompanionCostumeItem;
+import com.antcolonies.companion.Equipment;
+import com.antcolonies.companion.item.CompanionEquipmentItem;
+import com.antcolonies.companion.item.CompanionHatItem;
 import com.antcolonies.companion.item.RallyPheromoneItem;
+import com.antcolonies.content.block.FrameWood;
+import com.antcolonies.content.block.GlassDye;
 import com.antcolonies.content.item.AntTestTubeItem;
 import com.antcolonies.content.item.BroodClusterItem;
 import com.antcolonies.content.item.ChitinGear;
@@ -36,14 +39,15 @@ import net.minecraft.world.item.DoubleHighBlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
-import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
-import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.registries.DeferredBlock;
-import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.common.ForgeSpawnEggItem;
+import com.antcolonies.port.DeferredBlock;
+import com.antcolonies.port.DeferredItem;
+import com.antcolonies.port.DeferredRegister;
+import org.jspecify.annotations.Nullable;
 
 public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(AntColonies.MODID);
@@ -131,14 +135,17 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> TERRARIUM = ITEMS.registerItem("terrarium",
             p -> new BlockItem(ModBlocks.TERRARIUM.get(), p) {
                 @Override
-                public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip,
-                                            TooltipFlag flag) {
+                public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
+                    Consumer<Component> tooltip = lines::add;
                     tooltip.accept(Component.translatable("tooltip.antcolonies.terrarium").withStyle(ChatFormatting.GRAY));
+                    GlassDye.tooltip(stack, tooltip);
+                    FrameWood.tooltip(stack, tooltip);
                 }
-            }, p -> p.useBlockDescriptionPrefix());
+            });
 
     static {
         ModBlocks.STRUCTURES.values().forEach(ModItems::described);
+        ModBlocks.DECOR.values().forEach(ModItems::described);
     }
 
     public static final DeferredItem<BlockItem> UPGRADE_STATION = described(ModBlocks.UPGRADE_STATION);
@@ -150,17 +157,25 @@ public final class ModItems {
         ModBlocks.NESTS.values().forEach(ModItems::described);
     }
 
-    public static final DeferredItem<SpawnEggItem> WILD_ANT_SPAWN_EGG = ITEMS.registerItem("wild_ant_spawn_egg", SpawnEggItem::new,
-            p -> p.spawnEgg(ModEntities.WILD_ANT.get()));
+    /** Its own texture, so the egg colours Forge asks for are never drawn. */
+    public static final DeferredItem<ForgeSpawnEggItem> WILD_ANT_SPAWN_EGG = ITEMS.registerItem("wild_ant_spawn_egg",
+            p -> new ForgeSpawnEggItem(ModEntities.WILD_ANT, 0xFFFFFF, 0xFFFFFF, p));
 
     // --- Guard Ants ---
     public static final DeferredItem<RallyPheromoneItem> RALLY_PHEROMONE = ITEMS.registerItem("rally_pheromone", RallyPheromoneItem::new);
     public static final DeferredItem<GuardAntItem> GUARD_ANT = ITEMS.registerItem("guard_ant", GuardAntItem::new,
-            p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
-    /** What a Guard Ant wears: plates by tier, costumes by name, and the cart of a Cart Ant. */
+            p -> p.stacksTo(1).rarity(Rarity.UNCOMMON).fireResistant());
+    /** What a Guard Ant wears: plates by tier, hats by name, and one piece of equipment. */
     public static final Map<ChitinGear.Tier, DeferredItem<CompanionArmorItem>> COMPANION_ARMOR = companionArmor();
-    public static final Map<String, DeferredItem<CompanionCostumeItem>> COSTUMES = costumes();
-    public static final DeferredItem<CompanionCartItem> ANT_CART = ITEMS.registerItem("ant_cart", CompanionCartItem::new, p -> p.stacksTo(1));
+    public static final Map<String, DeferredItem<CompanionHatItem>> HATS = hats();
+    public static final DeferredItem<CompanionEquipmentItem> ANT_CART = equipment("ant_cart", Equipment.CART, Rarity.COMMON);
+    public static final DeferredItem<CompanionEquipmentItem> ANT_WINGS = equipment("ant_wings", Equipment.WINGS, Rarity.RARE);
+    public static final DeferredItem<CompanionEquipmentItem> ANT_LASER = equipment("ant_laser", Equipment.LASER, Rarity.RARE);
+    public static final DeferredItem<CompanionEquipmentItem> DIAMOND_JAWS = equipment("diamond_jaws", Equipment.JAWS, Rarity.RARE);
+
+    private static DeferredItem<CompanionEquipmentItem> equipment(String name, Equipment kind, Rarity rarity) {
+        return ITEMS.registerItem(name, p -> new CompanionEquipmentItem(kind, p), p -> p.stacksTo(1).rarity(rarity));
+    }
 
     private static Map<ChitinGear.Tier, DeferredItem<CompanionArmorItem>> companionArmor() {
         Map<ChitinGear.Tier, DeferredItem<CompanionArmorItem>> plates = new EnumMap<>(ChitinGear.Tier.class);
@@ -171,74 +186,72 @@ public final class ModItems {
         return Collections.unmodifiableMap(plates);
     }
 
-    private static Map<String, DeferredItem<CompanionCostumeItem>> costumes() {
-        Map<String, DeferredItem<CompanionCostumeItem>> costumes = new LinkedHashMap<>();
-        for (String name : List.of("pirate", "explorer", "miner", "crown", "chef", "flower", "backpack", "party")) {
-            costumes.put(name, ITEMS.registerItem("ant_costume_" + name, p -> new CompanionCostumeItem(AntColonies.id(name), p), p -> p.stacksTo(1)));
+    private static Map<String, DeferredItem<CompanionHatItem>> hats() {
+        Map<String, DeferredItem<CompanionHatItem>> hats = new LinkedHashMap<>();
+        for (String name : List.of("pirate", "explorer", "miner", "crown", "chef", "flower", "backpack", "party", "wizard", "cowboy", "top_hat",
+                "viking", "winter", "propeller", "straw", "detective", "jester", "halo")) {
+            String id = name.equals("backpack") ? "ant_backpack" : "ant_hat_" + name;
+            hats.put(name, ITEMS.registerItem(id, p -> new CompanionHatItem(AntColonies.id(name), p), p -> p.stacksTo(1)));
         }
-        return Collections.unmodifiableMap(costumes);
+        return Collections.unmodifiableMap(hats);
     }
 
     // --- Chitin gear ---
-    public static final DeferredItem<ChitinGear.Piece> CHITIN_HELMET = armor("chitin_helmet", ArmorType.HELMET);
-    public static final DeferredItem<ChitinGear.Piece> CHITIN_CHESTPLATE = armor("chitin_chestplate", ArmorType.CHESTPLATE);
-    public static final DeferredItem<ChitinGear.Piece> CHITIN_LEGGINGS = armor("chitin_leggings", ArmorType.LEGGINGS);
-    public static final DeferredItem<ChitinGear.Piece> CHITIN_BOOTS = armor("chitin_boots", ArmorType.BOOTS);
-    public static final DeferredItem<ChitinGear.Piece> CHITIN_SWORD = ITEMS.registerItem("chitin_sword", p -> new ChitinGear.Piece(false, p),
-            p -> p.sword(ChitinGear.TOOLS, 3.0F, -2.4F));
-    public static final DeferredItem<ChitinGear.Piece> CHITIN_PICKAXE = ITEMS.registerItem("chitin_pickaxe", p -> new ChitinGear.Piece(false, p),
-            p -> p.pickaxe(ChitinGear.TOOLS, 1.0F, -2.8F));
-    public static final DeferredItem<ChitinGear.Piece> CHITIN_AXE = ITEMS.registerItem("chitin_axe", p -> new ChitinGear.Piece(false, p),
-            p -> p.axe(ChitinGear.TOOLS, 6.0F, -3.1F));
-    public static final DeferredItem<ChitinGear.Piece> CHITIN_SHOVEL = ITEMS.registerItem("chitin_shovel", p -> new ChitinGear.Piece(false, p),
-            p -> p.shovel(ChitinGear.TOOLS, 1.5F, -3.0F));
-    public static final DeferredItem<ChitinGear.Piece> CHITIN_HOE = ITEMS.registerItem("chitin_hoe", p -> new ChitinGear.Piece(false, p),
-            p -> p.hoe(ChitinGear.TOOLS, -2.0F, -1.0F));
+    public static final DeferredItem<ChitinGear.Armor> CHITIN_HELMET = armor("chitin_helmet", ArmorItem.Type.HELMET);
+    public static final DeferredItem<ChitinGear.Armor> CHITIN_CHESTPLATE = armor("chitin_chestplate", ArmorItem.Type.CHESTPLATE);
+    public static final DeferredItem<ChitinGear.Armor> CHITIN_LEGGINGS = armor("chitin_leggings", ArmorItem.Type.LEGGINGS);
+    public static final DeferredItem<ChitinGear.Armor> CHITIN_BOOTS = armor("chitin_boots", ArmorItem.Type.BOOTS);
+    public static final DeferredItem<ChitinGear.Sword> CHITIN_SWORD = ITEMS.registerItem("chitin_sword",
+            p -> new ChitinGear.Sword(ChitinGear.Tier.CHITIN, 3, -2.4F, p));
+    public static final DeferredItem<ChitinGear.Pickaxe> CHITIN_PICKAXE = ITEMS.registerItem("chitin_pickaxe",
+            p -> new ChitinGear.Pickaxe(ChitinGear.Tier.CHITIN, 1, -2.8F, p));
+    public static final DeferredItem<ChitinGear.Axe> CHITIN_AXE = ITEMS.registerItem("chitin_axe",
+            p -> new ChitinGear.Axe(ChitinGear.Tier.CHITIN, 6.0F, -3.1F, p));
+    public static final DeferredItem<ChitinGear.Shovel> CHITIN_SHOVEL = ITEMS.registerItem("chitin_shovel",
+            p -> new ChitinGear.Shovel(ChitinGear.Tier.CHITIN, 1.5F, -3.0F, p));
+    public static final DeferredItem<ChitinGear.Hoe> CHITIN_HOE = ITEMS.registerItem("chitin_hoe",
+            p -> new ChitinGear.Hoe(ChitinGear.Tier.CHITIN, -2.0F, -1.0F, p));
     public static final DeferredItem<ChitinShieldItem> CHITIN_SHIELD = ITEMS.registerItem("chitin_shield",
             ChitinShieldItem::new, ChitinShieldItem::properties);
 
     public static final String[] GEAR_PIECES = {"helmet", "chestplate", "leggings", "boots", "sword", "pickaxe", "axe", "shovel", "hoe"};
 
     /** The higher chitin tiers (Hardened, Infernal, Void): armor and the five tools each, by tier and piece name. */
-    public static final Map<ChitinGear.Tier, Map<String, DeferredItem<ChitinGear.Piece>>> CHITIN_TIERS = tiers();
+    public static final Map<ChitinGear.Tier, Map<String, DeferredItem<? extends Item>>> CHITIN_TIERS = tiers();
     /** Smithing templates: Hardened chitin gear to Infernal (with Infernal Chitin), Infernal to Void (with a netherite ingot). */
     public static final DeferredItem<DescribedItem> INFERNAL_REINFORCEMENT = ITEMS.registerItem("infernal_reinforcement", DescribedItem::new,
             p -> p.fireResistant());
     public static final DeferredItem<DescribedItem> VOID_REINFORCEMENT = ITEMS.registerItem("void_reinforcement", DescribedItem::new,
             p -> p.fireResistant().rarity(Rarity.UNCOMMON));
 
-    private static Map<ChitinGear.Tier, Map<String, DeferredItem<ChitinGear.Piece>>> tiers() {
-        Map<ChitinGear.Tier, Map<String, DeferredItem<ChitinGear.Piece>>> tiers = new EnumMap<>(ChitinGear.Tier.class);
-        ArmorType[] armor = {ArmorType.HELMET, ArmorType.CHESTPLATE, ArmorType.LEGGINGS, ArmorType.BOOTS};
+    private static Map<ChitinGear.Tier, Map<String, DeferredItem<? extends Item>>> tiers() {
+        Map<ChitinGear.Tier, Map<String, DeferredItem<? extends Item>>> tiers = new EnumMap<>(ChitinGear.Tier.class);
+        ArmorItem.Type[] armor = {ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS};
         for (ChitinGear.Tier tier : ChitinGear.Tier.values()) {
             if (tier == ChitinGear.Tier.CHITIN) {
                 continue;
             }
-            Map<String, DeferredItem<ChitinGear.Piece>> pieces = new LinkedHashMap<>();
+            Map<String, DeferredItem<? extends Item>> pieces = new LinkedHashMap<>();
             UnaryOperator<Item.Properties> extra = p -> tier == ChitinGear.Tier.VOID ? p.fireResistant().rarity(Rarity.UNCOMMON)
                     : tier.fireproof ? p.fireResistant() : p;
             for (int i = 0; i < armor.length; i++) {
-                ArmorType type = armor[i];
-                pieces.put(GEAR_PIECES[i], ITEMS.registerItem(tier.id(GEAR_PIECES[i]), p -> new ChitinGear.Piece(true, tier, p),
-                        p -> extra.apply(p.humanoidArmor(tier.armor, type))));
+                ArmorItem.Type type = armor[i];
+                pieces.put(GEAR_PIECES[i], ITEMS.registerItem(tier.id(GEAR_PIECES[i]), p -> new ChitinGear.Armor(tier, type, p), extra));
             }
-            pieces.put("sword", ITEMS.registerItem(tier.id("sword"), p -> new ChitinGear.Piece(false, tier, p),
-                    p -> extra.apply(p.sword(tier.tools, 3.0F, -2.4F))));
-            pieces.put("pickaxe", ITEMS.registerItem(tier.id("pickaxe"), p -> new ChitinGear.Piece(false, tier, p),
-                    p -> extra.apply(p.pickaxe(tier.tools, 1.0F, -2.8F))));
-            pieces.put("axe", ITEMS.registerItem(tier.id("axe"), p -> new ChitinGear.Piece(false, tier, p),
-                    p -> extra.apply(tier == ChitinGear.Tier.HARDENED ? p.axe(tier.tools, 6.0F, -3.1F) : p.axe(tier.tools, 5.0F, -3.0F))));
-            pieces.put("shovel", ITEMS.registerItem(tier.id("shovel"), p -> new ChitinGear.Piece(false, tier, p),
-                    p -> extra.apply(p.shovel(tier.tools, 1.5F, -3.0F))));
-            pieces.put("hoe", ITEMS.registerItem(tier.id("hoe"), p -> new ChitinGear.Piece(false, tier, p),
-                    p -> extra.apply(p.hoe(tier.tools, -tier.tools.attackDamageBonus(), tier == ChitinGear.Tier.HARDENED ? -1.0F : 0.0F))));
+            pieces.put("sword", ITEMS.registerItem(tier.id("sword"), p -> new ChitinGear.Sword(tier, 3, -2.4F, p), extra));
+            pieces.put("pickaxe", ITEMS.registerItem(tier.id("pickaxe"), p -> new ChitinGear.Pickaxe(tier, 1, -2.8F, p), extra));
+            pieces.put("axe", ITEMS.registerItem(tier.id("axe"), p -> tier == ChitinGear.Tier.HARDENED
+                    ? new ChitinGear.Axe(tier, 6.0F, -3.1F, p) : new ChitinGear.Axe(tier, 5.0F, -3.0F, p), extra));
+            pieces.put("shovel", ITEMS.registerItem(tier.id("shovel"), p -> new ChitinGear.Shovel(tier, 1.5F, -3.0F, p), extra));
+            pieces.put("hoe", ITEMS.registerItem(tier.id("hoe"), p -> new ChitinGear.Hoe(tier, -tier.tools.getAttackDamageBonus(),
+                    tier == ChitinGear.Tier.HARDENED ? -1.0F : 0.0F, p), extra));
             tiers.put(tier, Collections.unmodifiableMap(pieces));
         }
         return Collections.unmodifiableMap(tiers);
     }
 
-    private static DeferredItem<ChitinGear.Piece> armor(String name, ArmorType type) {
-        return ITEMS.registerItem(name, p -> new ChitinGear.Piece(true, p), p -> p.humanoidArmor(ChitinGear.ARMOR, type));
+    private static DeferredItem<ChitinGear.Armor> armor(String name, ArmorItem.Type type) {
+        return ITEMS.registerItem(name, p -> new ChitinGear.Armor(ChitinGear.Tier.CHITIN, type, p));
     }
 
     static {
@@ -247,11 +260,9 @@ public final class ModItems {
             if (block == ModDecor.ANT_EGG_CLUSTER || block == ModDecor.LARVA_CLUSTER) {
                 // Taken from an anthill with Silk Touch: they carry its species.
                 boolean eggs = block == ModDecor.ANT_EGG_CLUSTER;
-                ITEMS.registerItem(block.getId().getPath(), p -> new BroodClusterItem(block.get(), eggs, p),
-                        p -> p.useBlockDescriptionPrefix());
+                ITEMS.registerItem(block.getId().getPath(), p -> new BroodClusterItem(block.get(), eggs, p));
             } else if (block == ModDecor.NEST_DOOR) {
-                ITEMS.registerItem(block.getId().getPath(), p -> new DoubleHighBlockItem(block.get(), p),
-                        p -> p.useBlockDescriptionPrefix());
+                ITEMS.registerItem(block.getId().getPath(), p -> new DoubleHighBlockItem(block.get(), p));
             } else {
                 ITEMS.registerSimpleBlockItem(block);
             }
@@ -262,11 +273,13 @@ public final class ModItems {
         String key = "tooltip.antcolonies." + block.getId().getPath();
         return ITEMS.registerItem(block.getId().getPath(), p -> new BlockItem(block.get(), p) {
             @Override
-            public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip,
-                                        TooltipFlag flag) {
+            public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
+                Consumer<Component> tooltip = lines::add;
                 tooltip.accept(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+                GlassDye.tooltip(stack, tooltip);
+                FrameWood.tooltip(stack, tooltip);
             }
-        }, p -> p.useBlockDescriptionPrefix());
+        });
     }
 
     private ModItems() {}

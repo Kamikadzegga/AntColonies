@@ -1,0 +1,92 @@
+{
+  "loader": "forge:separate_transforms",
+  "textures": {
+    "particle": "antcolonies:block/terrarium_wood_cherry"
+  },
+  "base": {
+    "loader": "forge:composite",
+    "parent": "minecraft:block/block",
+    "textures": {
+      "particle": "antcolonies:block/terrarium_wood_cherry"
+    },
+    "children": {
+      "c0": {
+        "parent": "antcolonies:block/terrarium_cherry",
+        "render_type": "minecraft:cutout"
+      },
+      "c1": {
+        "parent": "antcolonies:block/frame/north_west_cherry",
+        "render_type": "minecraft:cutout"
+      },
+      "c2": {
+        "parent": "antcolonies:block/frame/north_east_cherry",
+        "render_type": "minecraft:cutout"
+      },
+      "c3": {
+        "parent": "antcolonies:block/frame/south_west_cherry",
+        "render_type": "minecraft:cutout"
+      },
+      "c4": {
+        "parent": "antcolonies:block/frame/south_east_cherry",
+        "render_type": "minecraft:cutout"
+      },
+      "c5": {
+        "parent": "antcolonies:block/frame/up_north_cherry",
+        "render_type": "minecraft:cutout"
+      },
+      "c6": {
+        "parent": "antcolonies:block/frame/up_south_cherry",
+        "render_type": "minecraft:cutout"
+      },
+      "c7": {
+        "parent": "antcolonies:block/frame/up_west_cherry",
+        "render_type": "minecraft:cutout"
+      },
+      "c8": {
+        "parent": "antcolonies:block/frame/up_east_cherry",
+        "render_type": "minecraft:cutout"
+      },
+      "c9": {
+        "parent": "antcolonies:block/frame/down_north_cherry",
+        "render_type": "minecraft:cutout"
+      },
+      "c10": {
+        "parent": "antcolonies:block/frame/down_south_cherry",
+        "render_type": "minecraft:cutout"
+      },
+      "c11": {
+        "parent": "antcolonies:block/frame/down_west_cherry",
+        "render_type": "minecraft:cutout"
+      },
+      "c12": {
+        "parent": "antcolonies:block/frame/down_east_cherry",
+        "render_type": "minecraft:cutout"
+      },
+      "c13": {
+        "parent": "antcolonies:block/frame/glass_north",
+        "render_type": "minecraft:translucent"
+      },
+      "c14": {
+        "parent": "antcolonies:block/frame/glass_east",
+        "render_type": "minecraft:translucent"
+      },
+      "c15": {
+        "parent": "antcolonies:block/frame/glass_south",
+        "render_type": "minecraft:translucent"
+      },
+      "c16": {
+        "parent": "antcolonies:block/frame/glass_west",
+        "render_type": "minecraft:translucent"
+      },
+      "c17": {
+        "parent": "antcolonies:block/frame/glass_up",
+        "render_type": "minecraft:translucent"
+      }
+    }
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "antcolonies:block/case_icon/terrarium_cherry"
+    }
+  }
+}

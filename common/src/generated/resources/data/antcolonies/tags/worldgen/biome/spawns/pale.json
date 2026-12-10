@@ -1,6 +1,6 @@
 {
   "values": [
-    "minecraft:pale_garden",
+    "minecraft:dark_forest",
     {
       "id": "regions_unexplored:ashen_woodland",
       "required": false

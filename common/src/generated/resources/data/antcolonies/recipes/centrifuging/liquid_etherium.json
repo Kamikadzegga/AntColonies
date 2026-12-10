@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:liquid_etherium_droplet"
+  },
+  "result": {
+    "id": "arsmagicalegacy:liquid_etherium",
+    "amount": 50
+  },
+  "energy": 2000,
+  "time": 100,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "arsmagicalegacy"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "arsmagicalegacy:liquid_etherium"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:liquid_etherium_droplet"
+    }
+  ]
+}

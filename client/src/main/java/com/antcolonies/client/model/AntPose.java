@@ -32,6 +32,10 @@ public final class AntPose {
     public @Nullable Costume costume;
     /** The wear parts drawn on it this frame (CostumeParts.WEAR): only those are posed. */
     public List<String> wear = List.of();
+    /** In the air on wings: its legs hang. */
+    public float fly;
+    /** Its own mandibles are not drawn: jaws it wears take their place. */
+    public boolean noMandibles;
 
     public AntPose reset() {
         walkPhase = 0;
@@ -49,6 +53,8 @@ public final class AntPose {
         bounce = 0;
         costume = null;
         wear = List.of();
+        fly = 0;
+        noMandibles = false;
         return this;
     }
 
@@ -70,6 +76,8 @@ public final class AntPose {
         copy.bounce = bounce;
         copy.costume = costume;
         copy.wear = wear;
+        copy.fly = fly;
+        copy.noMandibles = noMandibles;
         return copy;
     }
 }

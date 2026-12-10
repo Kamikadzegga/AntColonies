@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "antcolonies:amber_block"
+    }
+  },
+  "pattern": ["AA", "AA"],
+  "result": {
+    "item": "antcolonies:amber_bricks",
+    "count": 4
+  }
+}

@@ -7,13 +7,14 @@ import java.util.Optional;
 import com.antcolonies.colony.genetics.Mutation;
 import com.antcolonies.colony.species.AntSpecies;
 import com.antcolonies.colony.species.Cost;
+import com.antcolonies.colony.PortCodecs;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.crafting.Ingredient;
 
@@ -27,18 +28,18 @@ import net.minecraft.world.item.crafting.Ingredient;
  * @param catalysts what a species mutation takes on top of the evolution's own material
  * @param requires  research that must be known before this one can be discovered
  */
-public record Research(Ingredient material, Optional<Identifier> species, Optional<Identifier> mutation, Tier tier,
-                       Optional<Integer> energy, Optional<Integer> time, List<Cost> catalysts, List<Identifier> requires) {
-    public static final Codec<Research> CODEC = RecordCodecBuilder.<Research>create(i -> i.group(
-            Ingredient.CODEC.fieldOf("material").forGetter(Research::material),
-            Identifier.CODEC.optionalFieldOf("species").forGetter(Research::species),
-            Identifier.CODEC.optionalFieldOf("mutation").forGetter(Research::mutation),
+public record Research(Ingredient material, Optional<ResourceLocation> species, Optional<ResourceLocation> mutation, Tier tier,
+                       Optional<Integer> energy, Optional<Integer> time, List<Cost> catalysts, List<ResourceLocation> requires) {
+    public static final Codec<Research> CODEC = PortCodecs.validate(RecordCodecBuilder.<Research>create(i -> i.group(
+            PortCodecs.INGREDIENT.fieldOf("material").forGetter(Research::material),
+            ResourceLocation.CODEC.optionalFieldOf("species").forGetter(Research::species),
+            ResourceLocation.CODEC.optionalFieldOf("mutation").forGetter(Research::mutation),
             Tier.CODEC.optionalFieldOf("tier", Tier.BASIC).forGetter(Research::tier),
             Codec.intRange(0, 100_000_000).optionalFieldOf("energy").forGetter(Research::energy),
             Codec.intRange(1, 10_000_000).optionalFieldOf("time").forGetter(Research::time),
             Cost.CODEC.listOf().optionalFieldOf("catalysts", List.of()).forGetter(Research::catalysts),
-            Identifier.CODEC.listOf().optionalFieldOf("requires", List.of()).forGetter(Research::requires)
-    ).apply(i, Research::new)).validate(research -> research.species().isPresent() != research.mutation().isPresent()
+            ResourceLocation.CODEC.listOf().optionalFieldOf("requires", List.of()).forGetter(Research::requires)
+    ).apply(i, Research::new)), research -> research.species().isPresent() != research.mutation().isPresent()
             ? DataResult.success(research)
             : DataResult.error(() -> "A research entry needs exactly one of \"species\" and \"mutation\""));
 
@@ -88,7 +89,7 @@ public record Research(Ingredient material, Optional<Identifier> species, Option
     }
 
     /** The lang key of an entry's hint; packs may leave it out (the tier's general hint is shown). */
-    public static String hintKey(Identifier id) {
+    public static String hintKey(ResourceLocation id) {
         return "research." + id.getNamespace() + "." + id.getPath() + ".hint";
     }
 }

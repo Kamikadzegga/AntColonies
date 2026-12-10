@@ -17,27 +17,28 @@ import com.antcolonies.core.registry.ModDataComponents;
 import com.antcolonies.core.registry.ModItems;
 import com.antcolonies.core.registry.ModSounds;
 import com.antcolonies.colony.species.Caste;
+import com.antcolonies.port.Attachments;
+import com.antcolonies.port.ItemData;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.common.util.FakePlayer;
+import net.minecraftforge.common.util.FakePlayer;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Tweezers catch ants into Test Tubes: a wild ant, workers from a wild nest, or workers or eggs from a Terrarium. Workers
@@ -94,12 +95,12 @@ public class TweezersItem extends Item {
             WildNestBlock block = (WildNestBlock) state.getBlock();
             int seconds = WildNestBlock.secondsToRecover(level, pos, state);
             if (seconds != 0) {
-                player.sendOverlayMessage((seconds > 0
+                player.displayClientMessage((seconds > 0
                         ? Component.translatable("message.antcolonies.nest.recovering_in", WildNestBlock.timer(seconds))
-                        : Component.translatable("message.antcolonies.nest.recovering")).withStyle(ChatFormatting.GOLD));
+                        : Component.translatable("message.antcolonies.nest.recovering")).withStyle(ChatFormatting.GOLD), true);
                 return InteractionResult.FAIL;
             }
-            Identifier species = block.speciesAt(serverLevel, pos);
+            ResourceLocation species = block.speciesAt(serverLevel, pos);
             boolean queen = firstNestCatch(player, species) || level.getRandom().nextDouble() < AntConfig.get(AntConfig.NEST_QUEEN_CHANCE);
             ItemStack caught = queen
                     ? queenTube(Genetics.wildQueen(species, level.getRandom()))
@@ -119,13 +120,13 @@ public class TweezersItem extends Item {
         if (player.isShiftKeyDown()) {
             int items = (int) Math.min(16, colony.eggs() / 4);
             if (items <= 0) {
-                player.sendOverlayMessage(Component.translatable("message.antcolonies.tweezers.no_eggs").withStyle(ChatFormatting.RED));
+                player.displayClientMessage(Component.translatable("message.antcolonies.tweezers.no_eggs").withStyle(ChatFormatting.RED), true);
                 return InteractionResult.FAIL;
             }
             colony.addEggs(-items * 4.0);
             // Eggs are carried as they are: no Test Tube.
             ItemStack eggs = new ItemStack(ModItems.ANT_EGG.get(), items);
-            eggs.set(ModDataComponents.SPECIES.get(), colony.species());
+            ItemData.set(eggs, ModDataComponents.SPECIES.get(), colony.species());
             name = eggs.getHoverName();
             Discovery.species(player, colony.species());
             player.getInventory().placeItemBackInInventory(eggs);
@@ -133,7 +134,7 @@ public class TweezersItem extends Item {
             // From a colony that is changing species, the former species' ants come out first, as what they are.
             Colony.Taken taken = colony.nextTaken((int) Math.min(AntSample.pinch(), colony.workers() - colony.maintenanceWorkers()));
             if (taken.count() <= 0) {
-                player.sendOverlayMessage(Component.translatable("message.antcolonies.tweezers.no_workers").withStyle(ChatFormatting.RED));
+                player.displayClientMessage(Component.translatable("message.antcolonies.tweezers.no_workers").withStyle(ChatFormatting.RED), true);
                 return InteractionResult.FAIL;
             }
             ItemStack caught = antTube(new AntSample(taken.species(), Caste.WORKER, taken.count()));
@@ -150,35 +151,35 @@ public class TweezersItem extends Item {
     }
 
     /** A player's first catch from each kind of wild nest is always a Queen. A machine posing as a player never gets one this way. */
-    private static boolean firstNestCatch(Player player, Identifier species) {
+    private static boolean firstNestCatch(Player player, ResourceLocation species) {
         return AntConfig.get(AntConfig.FIRST_NEST_CATCH_QUEEN) && !(player instanceof FakePlayer)
-                && !player.getData(ModAttachments.NESTS_CAUGHT).contains(species);
+                && !Attachments.get(player, ModAttachments.NESTS_CAUGHT).contains(species);
     }
 
-    private static void rememberNest(Player player, Identifier species) {
-        List<Identifier> caught = player.getData(ModAttachments.NESTS_CAUGHT);
+    private static void rememberNest(Player player, ResourceLocation species) {
+        List<ResourceLocation> caught = Attachments.get(player, ModAttachments.NESTS_CAUGHT);
         if (!caught.contains(species)) {
-            List<Identifier> more = new ArrayList<>(caught);
+            List<ResourceLocation> more = new ArrayList<>(caught);
             more.add(species);
-            player.setData(ModAttachments.NESTS_CAUGHT, List.copyOf(more));
+            Attachments.set(player, ModAttachments.NESTS_CAUGHT, List.copyOf(more));
         }
     }
 
     private static void captured(Player player, ItemStack tweezers, InteractionHand hand, Component caught) {
         player.level().playSound(null, player.blockPosition(), ModSounds.CAPTURE.get(), SoundSource.PLAYERS, 0.6F, 1.3F);
-        player.sendOverlayMessage(Component.translatable("message.antcolonies.tweezers.caught", caught).withStyle(ChatFormatting.GREEN));
-        tweezers.hurtAndBreak(1, player, hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+        player.displayClientMessage(Component.translatable("message.antcolonies.tweezers.caught", caught).withStyle(ChatFormatting.GREEN), true);
+        tweezers.hurtAndBreak(1, player, broken -> broken.broadcastBreakEvent(hand));
     }
 
     public static ItemStack queenTube(QueenData queen) {
         ItemStack tube = new ItemStack(ModItems.QUEEN_TEST_TUBE.get());
-        tube.set(ModDataComponents.QUEEN.get(), queen);
+        ItemData.set(tube, ModDataComponents.QUEEN.get(), queen);
         return tube;
     }
 
     public static ItemStack antTube(AntSample sample) {
         ItemStack tube = new ItemStack(ModItems.ANT_TEST_TUBE.get());
-        tube.set(ModDataComponents.ANTS.get(), sample);
+        ItemData.set(tube, ModDataComponents.ANTS.get(), sample);
         return tube;
     }
 
@@ -187,7 +188,7 @@ public class TweezersItem extends Item {
         Colony colony = terrarium.colony();
         Colony.Taken taken = colony.nextTaken(AntSample.MAX);
         if (taken.count() <= 0) {
-            player.sendOverlayMessage(Component.translatable("message.antcolonies.tweezers.no_workers").withStyle(ChatFormatting.RED));
+            player.displayClientMessage(Component.translatable("message.antcolonies.tweezers.no_workers").withStyle(ChatFormatting.RED), true);
             return false;
         }
         ItemStack caught = antTube(new AntSample(taken.species(), Caste.WORKER, taken.count()));
@@ -197,7 +198,7 @@ public class TweezersItem extends Item {
         }
         colony.take(taken);
         player.level().playSound(null, player.blockPosition(), ModSounds.CAPTURE.get(), SoundSource.PLAYERS, 0.6F, 1.3F);
-        player.sendOverlayMessage(Component.translatable("message.antcolonies.tweezers.caught", name).withStyle(ChatFormatting.GREEN));
+        player.displayClientMessage(Component.translatable("message.antcolonies.tweezers.caught", name).withStyle(ChatFormatting.GREEN), true);
         terrarium.setChanged();
         terrarium.syncNow();
         return true;
@@ -209,21 +210,21 @@ public class TweezersItem extends Item {
      */
     private static boolean store(Player player, ItemStack caught) {
         Inventory inventory = player.getInventory();
-        AntSample sample = caught.get(ModDataComponents.ANTS.get());
+        AntSample sample = ItemData.get(caught, ModDataComponents.ANTS.get());
         int tube = sample == null ? -1 : tubeWithRoom(inventory, sample);
         if (tube < 0 && !takeEmptyTube(player)) {
-            player.sendOverlayMessage(Component.translatable("message.antcolonies.tweezers.no_tube").withStyle(ChatFormatting.RED));
+            player.displayClientMessage(Component.translatable("message.antcolonies.tweezers.no_tube").withStyle(ChatFormatting.RED), true);
             return false;
         }
         // Whoever catches an ant has met its species.
-        QueenData queen = caught.get(ModDataComponents.QUEEN.get());
+        QueenData queen = ItemData.get(caught, ModDataComponents.QUEEN.get());
         if (queen != null || sample != null) {
             Discovery.species(player, queen != null ? queen.species() : sample.species());
         }
         if (tube >= 0) {
             ItemStack held = inventory.getItem(tube);
-            AntSample there = held.get(ModDataComponents.ANTS.get());
-            held.set(ModDataComponents.ANTS.get(), there.withCount(there.count() + sample.count()));
+            AntSample there = ItemData.get(held, ModDataComponents.ANTS.get());
+            ItemData.set(held, ModDataComponents.ANTS.get(), there.withCount(there.count() + sample.count()));
         } else {
             inventory.placeItemBackInInventory(caught);
         }
@@ -234,7 +235,7 @@ public class TweezersItem extends Item {
     private static int tubeWithRoom(Inventory inventory, AntSample sample) {
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack other = inventory.getItem(slot);
-            AntSample there = other.get(ModDataComponents.ANTS.get());
+            AntSample there = ItemData.get(other, ModDataComponents.ANTS.get());
             if (there != null && other.getCount() == 1 && there.species().equals(sample.species()) && there.caste() == sample.caste()
                     && there.count() + sample.count() <= AntSample.MAX) {
                 return slot;
@@ -258,7 +259,8 @@ public class TweezersItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
+        Consumer<Component> tooltip = lines::add;
         tooltip.accept(Component.translatable("tooltip.antcolonies.tweezers").withStyle(ChatFormatting.GRAY));
         tooltip.accept(Component.translatable("tooltip.antcolonies.tweezers.terrarium").withStyle(ChatFormatting.DARK_GRAY));
     }

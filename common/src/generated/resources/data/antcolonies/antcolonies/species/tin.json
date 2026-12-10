@@ -9,8 +9,9 @@
     "size": 1.05
   },
   "climate": "any",
+  "soil": "stone",
   "diet": {
-    "consumption": 1.3499999999999999,
+    "consumption": 1.35,
     "special_food": "mineral",
     "special_per_egg": 0.45
   },
@@ -18,21 +19,21 @@
     "rate": 0.6,
     "outputs": [
       {
-        "tag": "c:nuggets/tin",
+        "tag": "forge:nuggets/tin",
         "weight": 40
       },
       {
-        "tag": "c:raw_materials/tin",
+        "tag": "forge:raw_materials/tin",
         "weight": 10,
         "min_stage": 2
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
-        "tag": "c:ingots/tin",
-        "weight": 2,
+        "tag": "forge:ingots/tin",
+        "weight": 4,
         "min_stage": 3,
         "special": true
       }
@@ -58,36 +59,36 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "mekanism"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "thermal"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "machinaopus"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "railcraft"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "energizedpower"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "modern_industrialization"
         }
       ]

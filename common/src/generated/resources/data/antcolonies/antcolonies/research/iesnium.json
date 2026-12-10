@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/iesnium",
+  "material": "#forge:ingots/iesnium",
   "species": "antcolonies:iesnium",
   "tier": "advanced",
   "catalysts": [
@@ -11,9 +11,9 @@
   "requires": [
     "antcolonies:silver"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "occultism"
     }
   ]

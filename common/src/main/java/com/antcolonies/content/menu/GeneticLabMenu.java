@@ -7,7 +7,8 @@ import com.antcolonies.core.registry.ModItems;
 import com.antcolonies.core.registry.ModMenus;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.util.Mth;
+import com.antcolonies.port.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
@@ -129,7 +130,7 @@ public class GeneticLabMenu extends BaseMenu {
 
     /** Opens a page on this side; the screen also sends the page's button so the server's menu follows. */
     public void setTab(int tab) {
-        this.tab = Math.clamp(tab, 0, TABS - 1);
+        this.tab = Mth.clamp(tab, 0, TABS - 1);
     }
 
     public ItemStack queenStack() {

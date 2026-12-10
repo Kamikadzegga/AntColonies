@@ -12,7 +12,8 @@ import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 /** A generic upgrade of one type and tier; see {@link UpgradeType} for what each does where. */
 public class UpgradeItem extends Item {
@@ -34,7 +35,8 @@ public class UpgradeItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
+        Consumer<Component> tooltip = lines::add;
         tooltip.accept(Component.translatable("tooltip.antcolonies.upgrade.tier", tier).withStyle(ChatFormatting.GOLD));
         // What it does at this tier, in numbers, for each place it works; then where it goes.
         for (Component line : UpgradeEffects.lines(type, tier)) {

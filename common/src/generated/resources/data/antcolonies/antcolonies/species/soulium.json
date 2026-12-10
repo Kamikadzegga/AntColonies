@@ -9,6 +9,7 @@
     "crystal": "#9B7765"
   },
   "climate": "nether",
+  "soil": "dark",
   "diet": {
     "consumption": 1.4,
     "special_food": "nether",
@@ -23,15 +24,15 @@
       },
       {
         "item": "minecraft:soul_sand",
-        "weight": 16
+        "weight": 5.333
       },
       {
         "item": "minecraft:soul_soil",
-        "weight": 10
+        "weight": 3.333
       },
       {
         "item": "minecraft:netherrack",
-        "weight": 10
+        "weight": 3.333
       }
     ]
   },
@@ -55,9 +56,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "mysticalagriculture"
     },
     {

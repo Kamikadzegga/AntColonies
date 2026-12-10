@@ -1,0 +1,44 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:experience_droplet"
+  },
+  "result": {
+    "id": "pneumaticcraft:memory_essence",
+    "amount": 20
+  },
+  "energy": 2000,
+  "time": 100,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "pneumaticcraft"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "pneumaticcraft:memory_essence"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:experience_droplet"
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "enderio:xp_juice"
+      }
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "industrialforegoing:essence"
+      }
+    }
+  ]
+}

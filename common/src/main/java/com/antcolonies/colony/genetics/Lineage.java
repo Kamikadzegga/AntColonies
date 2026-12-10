@@ -10,9 +10,9 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import com.antcolonies.port.ByteBufCodecs;
+import com.antcolonies.port.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Where a Queen comes from.
@@ -21,31 +21,31 @@ import net.minecraft.resources.Identifier;
  * @param generation how many generations of rearing lie behind her
  * @param history    every species her line has been, oldest first
  */
-public record Lineage(UUID id, String name, Optional<UUID> parent, int generation, List<Identifier> history) {
+public record Lineage(UUID id, String name, Optional<UUID> parent, int generation, List<ResourceLocation> history) {
     public static final Codec<Lineage> CODEC = RecordCodecBuilder.create(i -> i.group(
             UUIDUtil.CODEC.fieldOf("id").forGetter(Lineage::id),
             Codec.STRING.optionalFieldOf("name", "").forGetter(Lineage::name),
             UUIDUtil.CODEC.optionalFieldOf("parent").forGetter(Lineage::parent),
             Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("generation", 0).forGetter(Lineage::generation),
-            Identifier.CODEC.listOf().optionalFieldOf("history", List.of()).forGetter(Lineage::history)
+            ResourceLocation.CODEC.listOf().optionalFieldOf("history", List.of()).forGetter(Lineage::history)
     ).apply(i, Lineage::new));
 
     public static final StreamCodec<ByteBuf, Lineage> STREAM_CODEC = StreamCodec.composite(
-            UUIDUtil.STREAM_CODEC, Lineage::id,
+            ByteBufCodecs.UUID, Lineage::id,
             ByteBufCodecs.STRING_UTF8, Lineage::name,
-            ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), Lineage::parent,
+            ByteBufCodecs.optional(ByteBufCodecs.UUID), Lineage::parent,
             ByteBufCodecs.VAR_INT, Lineage::generation,
-            Identifier.STREAM_CODEC.apply(ByteBufCodecs.list(64)), Lineage::history,
+            ByteBufCodecs.IDENTIFIER.apply(ByteBufCodecs.list(64)), Lineage::history,
             Lineage::new);
 
-    public Lineage withSpecies(Identifier species) {
-        List<Identifier> next = new ArrayList<>(history);
-        if (next.isEmpty() || !next.getLast().equals(species)) {
+    public Lineage withSpecies(ResourceLocation species) {
+        List<ResourceLocation> next = new ArrayList<>(history);
+        if (next.isEmpty() || !next.get(next.size() - 1).equals(species)) {
             next.add(species);
         }
         // Long lines keep their newest 32 entries.
         while (next.size() > 32) {
-            next.removeFirst();
+            next.remove(0);
         }
         return new Lineage(id, name, parent, generation, List.copyOf(next));
     }

@@ -1,17 +1,24 @@
 package com.antcolonies.client;
 
 import com.antcolonies.AntColonies;
+import com.antcolonies.client.companion.CompanionLook;
 import com.antcolonies.client.model.AntModel;
 import com.antcolonies.client.model.CarryModel;
 import com.antcolonies.client.model.CartModel;
 import com.antcolonies.client.model.ChitinHelmetModel;
+import com.antcolonies.client.model.JawsModel;
+import com.antcolonies.client.model.LaserModel;
+import com.antcolonies.client.model.WingsModel;
 import com.antcolonies.client.renderer.CentrifugeRenderer;
+import com.antcolonies.client.renderer.DecorRenderer;
 import com.antcolonies.client.renderer.GeneticLabRenderer;
+import com.antcolonies.client.renderer.KeptPerBlock;
 import com.antcolonies.client.renderer.StructureRenderer;
 import com.antcolonies.client.renderer.TerrariumRenderer;
 import com.antcolonies.client.renderer.WildAntRenderer;
 import com.antcolonies.client.screen.CentrifugeScreen;
 import com.antcolonies.client.screen.CompanionCartScreen;
+import com.antcolonies.client.screen.CompanionRosterScreen;
 import com.antcolonies.client.screen.CompanionScreen;
 import com.antcolonies.client.screen.GeneratorScreen;
 import com.antcolonies.client.screen.GeneticLabScreen;
@@ -25,9 +32,10 @@ import com.antcolonies.client.screen.UpgradeStationScreen;
 import com.antcolonies.client.terrarium.HuntVisuals;
 import com.antcolonies.content.entity.GuardAnt;
 import com.antcolonies.content.entity.WildAnt;
-import com.antcolonies.content.item.ChitinGear;
+import com.antcolonies.content.block.GlassDye;
 import com.antcolonies.content.recipe.CentrifugingRecipe;
 import com.antcolonies.core.registry.ModBlockEntities;
+import com.antcolonies.core.registry.ModBlocks;
 import com.antcolonies.core.registry.ModEntities;
 import com.antcolonies.core.registry.ModItems;
 import com.antcolonies.core.registry.ModMenus;
@@ -36,35 +44,49 @@ import com.antcolonies.colony.species.Caste;
 import com.antcolonies.core.registry.ModRecipes;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
-import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.LevelEvent;
+import java.util.Map;
 
-/** Client setup: renderers, model layers, screens, particles and the species tint. Never loaded on a dedicated server. */
-@Mod(value = AntColonies.MODID, dist = Dist.CLIENT)
-@EventBusSubscriber(modid = AntColonies.MODID, value = Dist.CLIENT)
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.renderer.block.BlockModelShaper;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.event.RecipesUpdatedEvent;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
+import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TagsUpdatedEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+
+/**
+ * Client setup: renderers, model layers, screens, particles and the species tint. Never loaded on a dedicated server.
+ * Its subscribers are public: Forge 47 finds no others.
+ */
+@Mod.EventBusSubscriber(modid = AntColonies.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class AntColoniesClient {
     @SubscribeEvent
-    static void registerLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
+    public static void registerLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(AntModel.WORKER, () -> AntModel.create(Caste.WORKER));
         event.registerLayerDefinition(AntModel.SOLDIER, () -> AntModel.create(Caste.SOLDIER));
         event.registerLayerDefinition(AntModel.QUEEN, () -> AntModel.create(Caste.QUEEN));
         event.registerLayerDefinition(CarryModel.LAYER, CarryModel::create);
         event.registerLayerDefinition(CartModel.LAYER, CartModel::create);
+        event.registerLayerDefinition(WingsModel.LAYER, WingsModel::create);
+        event.registerLayerDefinition(LaserModel.LAYER, LaserModel::create);
+        event.registerLayerDefinition(JawsModel.LAYER, JawsModel::create);
         event.registerLayerDefinition(ChitinHelmetModel.LAYER, ChitinHelmetModel::create);
         event.registerLayerDefinition(ChitinHelmetModel.SPINES, ChitinHelmetModel::createSpines);
         event.registerLayerDefinition(ChitinHelmetModel.WINGS, ChitinHelmetModel::createWings);
@@ -72,50 +94,46 @@ public final class AntColoniesClient {
 
     /** Fires on every resource reload, after the model layers are baked. */
     @SubscribeEvent
-    static void addLayers(EntityRenderersEvent.AddLayers event) {
+    public static void addLayers(EntityRenderersEvent.AddLayers event) {
         ChitinHelmetModel.bake(event.getEntityModels());
     }
 
     @SubscribeEvent
-    static void registerItemExtensions(RegisterClientExtensionsEvent event) {
-        event.registerItem(ChitinHelmetModel.EXTENSIONS, ModItems.CHITIN_HELMET.get());
-        // Every tier's helmet is the same ant's head, in its own skin.
-        ModItems.CHITIN_TIERS.values().forEach(tier -> event.registerItem(ChitinHelmetModel.EXTENSIONS, tier.get("helmet").get()));
-        // Spines on the Hardened and Infernal chestplates, a Queen's wings on the Void one.
-        var tiers = ModItems.CHITIN_TIERS;
-        event.registerItem(ChitinHelmetModel.SPINE_EXTENSIONS,
-                tiers.get(ChitinGear.Tier.HARDENED).get("chestplate").get(),
-                tiers.get(ChitinGear.Tier.INFERNAL).get("chestplate").get());
-        event.registerItem(ChitinHelmetModel.WING_EXTENSIONS, tiers.get(ChitinGear.Tier.VOID).get("chestplate").get());
-    }
-
-    @SubscribeEvent
-    static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.WILD_ANT.get(), WildAntRenderer<WildAnt>::new);
         event.registerEntityRenderer(ModEntities.GUARD_ANT.get(), WildAntRenderer<GuardAnt>::new);
         event.registerBlockEntityRenderer(ModBlockEntities.TERRARIUM.get(), TerrariumRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.STRUCTURE.get(), StructureRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.DECOR.get(), DecorRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.GENETIC_LAB.get(), GeneticLabRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CENTRIFUGE.get(), CentrifugeRenderer::new);
     }
 
     @SubscribeEvent
-    static void registerScreens(RegisterMenuScreensEvent event) {
-        event.register(ModMenus.TERRARIUM.get(), TerrariumScreen::new);
+    public static void clientSetup(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> {
+            registerScreens();
+            registerItemProperties();
+            registerGameEvents();
+        });
+    }
+
+    private static void registerScreens() {
+        MenuScreens.register(ModMenus.TERRARIUM.get(), TerrariumScreen::new);
         // A Colony Connector has a screen of its own.
-        event.<StructureMenu, AntScreen<StructureMenu>>register(ModMenus.STRUCTURE.get(), (menu, inventory, title) ->
+        MenuScreens.<StructureMenu, AntScreen<StructureMenu>>register(ModMenus.STRUCTURE.get(), (menu, inventory, title) ->
                 menu.structure().kind() == StructureKind.COLONY_CONNECTOR ? new ConnectorScreen(menu, inventory, title)
                         : new StructureScreen(menu, inventory, title));
-        event.register(ModMenus.GENETIC_LAB.get(), GeneticLabScreen::new);
-        event.register(ModMenus.UPGRADE_STATION.get(), UpgradeStationScreen::new);
-        event.register(ModMenus.GENERATOR.get(), GeneratorScreen::new);
-        event.register(ModMenus.CENTRIFUGE.get(), CentrifugeScreen::new);
-        event.register(ModMenus.COMPANION.get(), CompanionScreen::new);
-        event.register(ModMenus.COMPANION_CART.get(), CompanionCartScreen::new);
+        MenuScreens.register(ModMenus.GENETIC_LAB.get(), GeneticLabScreen::new);
+        MenuScreens.register(ModMenus.UPGRADE_STATION.get(), UpgradeStationScreen::new);
+        MenuScreens.register(ModMenus.GENERATOR.get(), GeneratorScreen::new);
+        MenuScreens.register(ModMenus.CENTRIFUGE.get(), CentrifugeScreen::new);
+        MenuScreens.register(ModMenus.COMPANION.get(), CompanionScreen::new);
+        MenuScreens.register(ModMenus.COMPANION_CART.get(), CompanionCartScreen::new);
     }
 
     @SubscribeEvent
-    static void registerParticles(RegisterParticleProvidersEvent event) {
+    public static void registerParticles(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ModParticles.SOIL.get(), sprites -> new AntParticle.Provider(sprites, AntParticle.Kind.SOIL));
         event.registerSpriteSet(ModParticles.CRUMB.get(), sprites -> new AntParticle.Provider(sprites, AntParticle.Kind.CRUMB));
         event.registerSpriteSet(ModParticles.SPARKLE.get(), sprites -> new AntParticle.Provider(sprites, AntParticle.Kind.SPARKLE));
@@ -123,29 +141,94 @@ public final class AntColoniesClient {
         event.registerSpriteSet(ModParticles.EVOLUTION.get(), sprites -> new AntParticle.Provider(sprites, AntParticle.Kind.EVOLUTION));
     }
 
+    /** The species items take their species' colours; the colony blocks' items their glass dye. */
     @SubscribeEvent
-    static void registerTints(RegisterColorHandlersEvent.ItemTintSources event) {
-        event.register(SpeciesTint.ID, SpeciesTint.MAP_CODEC);
+    public static void registerItemTints(RegisterColorHandlersEvent.Item event) {
+        SpeciesTint.register(event);
+        event.register(new GlassTint.ForItem(-1), glassed().stream().map(Block::asItem).toArray(Item[]::new));
     }
 
-    /** Gives the mod a Config button in the Mods list (NeoForge's configuration screen). */
-    public AntColoniesClient(ModContainer container) {
-        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+    /** Item models can tell the wood of a colony block's frame and whether its glass is dyed; the Chitin Shield is held up. */
+    private static void registerItemProperties() {
+        FrameWoodProperty frameWood = new FrameWoodProperty();
+        for (Block block : glassed()) {
+            ItemProperties.register(block.asItem(), FrameWoodProperty.ID, frameWood);
+            ItemProperties.register(block.asItem(), GlassTint.DYED_PROPERTY, (stack, level, owner, seed) -> GlassDye.ofItem(stack) == null ? 0 : 1);
+        }
+        ItemProperties.register(ModItems.CHITIN_SHIELD.get(), new ResourceLocation("blocking"),
+                (stack, level, owner, seed) -> owner != null && owner.isUsingItem() && owner.getUseItem() == stack ? 1 : 0);
+    }
+
+    /** The colony blocks' glass takes its dye colour. */
+    @SubscribeEvent
+    public static void registerBlockTints(RegisterColorHandlersEvent.Block event) {
+        event.register(GlassTint.INSTANCE, glassed().toArray(Block[]::new));
+    }
+
+    /** The colony blocks: the Formicarium, its chambers and sites, and the decorations. */
+    private static List<Block> glassed() {
+        List<Block> glassed = new ArrayList<>();
+        glassed.add(ModBlocks.TERRARIUM.get());
+        ModBlocks.STRUCTURES.values().forEach(block -> glassed.add(block.get()));
+        ModBlocks.DECOR.values().forEach(block -> glassed.add(block.get()));
+        return glassed;
+    }
+
+    /** The stain models of dyed glass, which no blockstate file of a real block names. */
+    @SubscribeEvent
+    public static void registerStainModels(ModelEvent.RegisterAdditional event) {
+        DyedGlassModel.readLayouts(glassed()).forEach(event::register);
+    }
+
+    /** The stain of dyed glass (drawn only while a block is dyed) and the frame wood (the plank texture of the block's frame). */
+    @SubscribeEvent
+    public static void wrapColonyModels(ModelEvent.ModifyBakingResult event) {
+        Map<ResourceLocation, BakedModel> models = event.getModels();
+        FrameWoodModel.clearCache();
+        for (Block block : glassed()) {
+            Map<BakedModel, BakedModel> wrapped = new IdentityHashMap<>();
+            for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+                ModelResourceLocation id = BlockModelShaper.stateToModelLocation(state);
+                BakedModel model = models.get(id);
+                if (model != null) {
+                    models.put(id, wrapped.computeIfAbsent(model, original -> DyedGlassModel.wrap(new FrameWoodModel(original), block, models)));
+                }
+            }
+        }
+    }
+
+    /** Game events of the client; Forge 47 has no config screen of its own, so the mod has no Config button. */
+    private static void registerGameEvents() {
         // The Droplet Centrifuge's recipes, as the server sends them; dropped on leaving the world.
-        NeoForge.EVENT_BUS.addListener((RecipesReceivedEvent event) -> {
-            List<CentrifugingRecipe> recipes = new ArrayList<>();
-            event.getRecipeMap().byType(ModRecipes.CENTRIFUGING.get()).forEach(holder -> recipes.add(holder.value()));
+        MinecraftForge.EVENT_BUS.addListener((RecipesUpdatedEvent event) -> {
+            List<CentrifugingRecipe> recipes = new ArrayList<>(event.getRecipeManager().getAllRecipesFor(ModRecipes.CENTRIFUGING.get()));
             CentrifugingRecipe.setClientRecipes(recipes);
+            ClientSpecies.dataChanged();
         });
-        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event)
-                -> CentrifugingRecipe.setClientRecipes(List.of()));
-        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> ClientResearch.clear());
-        // The Hunting Grounds' stand-in mobs belong to the world being left (the server's own levels unload on its thread: not those).
-        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> HuntVisuals.clear());
-        NeoForge.EVENT_BUS.addListener((LevelEvent.Unload event) -> {
-            if (event.getLevel().isClientSide()) {
-                HuntVisuals.clear();
+        MinecraftForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> {
+            if (event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.CLIENT_PACKET_RECEIVED) {
+                ClientSpecies.dataChanged();
             }
         });
+        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event)
+                -> CentrifugingRecipe.setClientRecipes(List.of()));
+        // Client caches of what the world's data and the companions' gear look like.
+        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> {
+            FluidLook.clearCache();
+            CompanionLook.clearCache();
+            ClientSpecies.dataChanged();
+        });
+        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> ClientResearch.clear());
+        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> CompanionRosterScreen.clearCalls());
+        // The Hunting Grounds' stand-in mobs belong to the world being left (the server's own levels unload on its thread: not those).
+        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> HuntVisuals.clear());
+        MinecraftForge.EVENT_BUS.addListener((LevelEvent.Unload event) -> {
+            if (event.getLevel().isClientSide()) {
+                HuntVisuals.clear();
+                KeptPerBlock.clearAll();
+            }
+        });
+        // What the colony renderers keep per block entity belongs to the world being left.
+        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> KeptPerBlock.clearAll());
     }
 }

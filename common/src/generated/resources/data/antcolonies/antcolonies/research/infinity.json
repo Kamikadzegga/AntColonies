@@ -1,10 +1,10 @@
 {
-  "material": "#c:dusts/grains_of_infinity",
+  "material": "#forge:dusts/grains_of_infinity",
   "species": "antcolonies:infinity",
   "tier": "basic",
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "enderio"
     }
   ]

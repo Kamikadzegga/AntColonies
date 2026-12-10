@@ -12,7 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /** The client's copy of what its player knows: their own research and their team's, as the server last sent them. */
 public final class ClientResearch {
@@ -23,18 +23,25 @@ public final class ClientResearch {
         TEAM
     }
 
-    private static final SystemToast.SystemToastId TOAST = new SystemToast.SystemToastId();
+    /** 1.20.1 has no new toast ids: the vanilla one least likely to be showing, with the same five seconds. */
+    private static final SystemToast.SystemToastIds TOAST = SystemToast.SystemToastIds.PERIODIC_NOTIFICATION;
 
     private static Knowledge personal = Knowledge.EMPTY;
     private static Optional<Knowledge> team = Optional.empty();
     private static Knowledge view = Knowledge.EMPTY;
+    /** Goes up each time what the player knows is replaced: screens that show it make their rows again. */
+    private static int version;
 
     public static void accept(KnowledgePayload payload) {
         personal = payload.personal();
         team = payload.team();
         view = team.map(personal::union).orElse(personal);
+        version++;
         for (KnowledgePayload.News news : payload.news()) {
-            announce(news);
+            // Species of the wild are known from the start: meeting one is no news.
+            if (news.kind() != Knowledge.Kind.SPECIES || !Knowledge.wild(ClientSpecies.registries(), news.id())) {
+                announce(news);
+            }
         }
     }
 
@@ -42,6 +49,16 @@ public final class ClientResearch {
         personal = Knowledge.EMPTY;
         team = Optional.empty();
         view = Knowledge.EMPTY;
+        version++;
+    }
+
+    public static int version() {
+        return version;
+    }
+
+    /** Whether the player knows a species: met by them or their team, or one of the wild ones everybody knows. */
+    public static boolean knowsSpecies(ResourceLocation species) {
+        return view.knowsSpecies(ClientSpecies.registries(), species);
     }
 
     /** Everything the player can use: their own knowledge and their team's. */
@@ -53,7 +70,7 @@ public final class ClientResearch {
         return team.isPresent();
     }
 
-    public static Owner owner(Knowledge.Kind kind, Identifier id) {
+    public static Owner owner(Knowledge.Kind kind, ResourceLocation id) {
         if (team.isPresent() && team.get().knows(kind, id)) {
             return Owner.TEAM;
         }
@@ -61,7 +78,7 @@ public final class ClientResearch {
     }
 
     /** An entry's hint: its own line from the lang file, or its tier's general hint when a pack gave it none. */
-    public static Component hint(Identifier id, Research research) {
+    public static Component hint(ResourceLocation id, Research research) {
         String key = Research.hintKey(id);
         return Language.getInstance().has(key) ? Component.translatable(key)
                 : Component.translatable("research.antcolonies.hint." + research.tier().getSerializedName());
@@ -81,7 +98,7 @@ public final class ClientResearch {
             case SPECIES -> "toast.antcolonies.species";
             case ANALYSIS -> "toast.antcolonies.analysis";
         };
-        SystemToast.add(minecraft.getToastManager(), TOAST, Component.translatable(inTeam() ? title + ".team" : title), what);
+        SystemToast.add(minecraft.getToasts(), TOAST, Component.translatable(inTeam() ? title + ".team" : title), what);
     }
 
     private ClientResearch() {}

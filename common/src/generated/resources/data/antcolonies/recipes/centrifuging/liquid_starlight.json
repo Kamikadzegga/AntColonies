@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:liquid_starlight_droplet"
+  },
+  "result": {
+    "id": "astralsorcery:liquid_starlight",
+    "amount": 50
+  },
+  "energy": 2000,
+  "time": 100,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "astralsorcery"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "astralsorcery:liquid_starlight"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:liquid_starlight_droplet"
+    }
+  ]
+}

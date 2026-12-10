@@ -11,7 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.level.pathfinder.BlockPathTypes;
 import org.jspecify.annotations.Nullable;
 
 /** Keeps a following companion near its owner: it walks, and catches up at once when it is far behind or stuck. */
@@ -56,7 +56,8 @@ public class CompanionFollowGoal extends Goal {
     public boolean canContinueToUse() {
         CompanionData data = CompanionGoals.data(mob);
         return data != null && data.command() == CompanionCommand.FOLLOW && mob.getTarget() == null && owner != null && owner.isAlive()
-                && owner.level() == mob.level() && !mob.isPassenger() && !mob.isLeashed() && mob.distanceToSqr(owner) > STOP * STOP;
+                && !owner.isSpectator() && owner.level() == mob.level() && !mob.isPassenger() && !mob.isLeashed()
+                && mob.distanceToSqr(owner) > STOP * STOP;
     }
 
     @Override
@@ -65,15 +66,15 @@ public class CompanionFollowGoal extends Goal {
         nextPath = 0;
         stuck = 0;
         nearest = Double.MAX_VALUE;
-        waterMalus = mob.getPathfindingMalus(PathType.WATER);
-        mob.setPathfindingMalus(PathType.WATER, 0);
+        waterMalus = mob.getPathfindingMalus(BlockPathTypes.WATER);
+        mob.setPathfindingMalus(BlockPathTypes.WATER, 0);
     }
 
     @Override
     public void stop() {
         owner = null;
         mob.getNavigation().stop();
-        mob.setPathfindingMalus(PathType.WATER, waterMalus);
+        mob.setPathfindingMalus(BlockPathTypes.WATER, waterMalus);
     }
 
     @Override

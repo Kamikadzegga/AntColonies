@@ -3,7 +3,7 @@ package com.antcolonies.content.worldgen;
 import java.util.Optional;
 
 import com.antcolonies.core.registry.ModStructures;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.QuartPos;
@@ -15,7 +15,7 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
 
 /** An End anthill: a nest of Chorus Ants dug into an outer island, only where the island is solid and flat enough. */
 public class EndAnthill extends Structure {
-    public static final MapCodec<EndAnthill> CODEC = simpleCodec(EndAnthill::new);
+    public static final Codec<EndAnthill> CODEC = simpleCodec(EndAnthill::new);
     private static final int MAX_SLOPE = 3;
 
     public EndAnthill(StructureSettings settings) {
@@ -35,7 +35,7 @@ public class EndAnthill extends Structure {
         for (int[] sample : samples) {
             int ground = generator.getFirstOccupiedHeight(cx + sample[0], cz + sample[1], Heightmap.Types.WORLD_SURFACE_WG, context.heightAccessor(),
                     context.randomState());
-            if (ground <= context.heightAccessor().getMinY() + 1) {
+            if (ground <= context.heightAccessor().getMinBuildHeight() + 1) {
                 return Optional.empty(); // the void
             }
             lowest = Math.min(lowest, ground);

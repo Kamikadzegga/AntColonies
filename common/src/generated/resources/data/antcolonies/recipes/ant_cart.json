@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "I": {
+      "item": "minecraft:iron_nugget"
+    },
+    "B": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": ["P P", "PPP", "IBI"],
+  "result": {
+    "item": "antcolonies:ant_cart"
+  }
+}

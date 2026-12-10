@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "antcolonies:void_chitin"
+    },
+    "P": {
+      "item": "antcolonies:infernal_chitin_ant_plates"
+    }
+  },
+  "pattern": [" C ", "CPC", " C "],
+  "result": {
+    "item": "antcolonies:void_chitin_ant_plates"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": {
+      "item": "antcolonies:packed_anthill_soil"
+    }
+  },
+  "pattern": ["PP", "PP"],
+  "result": {
+    "item": "antcolonies:anthill_bricks",
+    "count": 4
+  }
+}

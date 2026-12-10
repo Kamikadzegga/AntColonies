@@ -3,8 +3,8 @@ package com.antcolonies.colony.species;
 import com.mojang.serialization.Codec;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import com.antcolonies.port.ByteBufCodecs;
+import com.antcolonies.port.StreamCodec;
 import net.minecraft.util.StringRepresentable;
 
 /** The three kinds of ant drawn and caught: each has its own body shape. */

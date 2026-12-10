@@ -1,0 +1,25 @@
+{
+  "parent": "antcolonies:lab",
+  "criteria": {
+    "evolution": {
+      "trigger": "antcolonies:colony",
+      "conditions": {
+        "category": "mineral"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "antcolonies:evolution_catalyst"
+    },
+    "title": {
+      "translate": "advancements.antcolonies.evolution.title"
+    },
+    "description": {
+      "translate": "advancements.antcolonies.evolution.description"
+    }
+  },
+  "requirements": [
+    ["evolution"]
+  ]
+}

@@ -10,10 +10,11 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.resources.Identifier;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
  * Every player's and every team's genetic research, saved with the world (in the Overworld's data folder).
@@ -33,7 +34,8 @@ public final class ResearchStore extends SavedData {
             OWNERS.optionalFieldOf("teams", Map.of()).forGetter(store -> store.teams)
     ).apply(i, ResearchStore::new));
 
-    public static final SavedDataType<ResearchStore> TYPE = new SavedDataType<>(AntColonies.id("genetic_research"), ResearchStore::new, CODEC);
+    /** The saved file's name (data/antcolonies_genetic_research.dat). */
+    public static final String NAME = AntColonies.MODID + "_genetic_research";
 
     private final Map<UUID, Knowledge> players = new LinkedHashMap<>();
     private final Map<UUID, Knowledge> teams = new LinkedHashMap<>();
@@ -55,7 +57,17 @@ public final class ResearchStore extends SavedData {
     }
 
     public static ResearchStore of(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return server.overworld().getDataStorage().computeIfAbsent(ResearchStore::load, ResearchStore::new, NAME);
+    }
+
+    private static ResearchStore load(CompoundTag tag) {
+        return CODEC.parse(NbtOps.INSTANCE, tag).resultOrPartial(AntColonies.LOGGER::error).orElseGet(ResearchStore::new);
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag) {
+        CODEC.encodeStart(NbtOps.INSTANCE, this).resultOrPartial(AntColonies.LOGGER::error).ifPresent(saved -> tag.merge((CompoundTag) saved));
+        return tag;
     }
 
     public Knowledge personal(UUID player) {
@@ -76,7 +88,7 @@ public final class ResearchStore extends SavedData {
      * Records a discovery made by a player: for the team when they are in one, for themselves otherwise.
      * Returns false when they could already use it (nothing is written twice).
      */
-    public boolean discover(MinecraftServer server, UUID player, Knowledge.Kind kind, Identifier id) {
+    public boolean discover(MinecraftServer server, UUID player, Knowledge.Kind kind, ResourceLocation id) {
         Optional<UUID> team = Teams.teamOf(server, player);
         if (personal(player).knows(kind, id) || team.isPresent() && team(team.get()).knows(kind, id)) {
             return false;

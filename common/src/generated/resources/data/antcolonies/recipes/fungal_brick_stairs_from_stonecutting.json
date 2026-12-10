@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "antcolonies:fungal_bricks"
+  },
+  "result": "antcolonies:fungal_brick_stairs",
+  "count": 1
+}

@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:portal_fluid_droplet"
+  },
+  "result": {
+    "id": "justdirethings:portal_fluid_source",
+    "amount": 25
+  },
+  "energy": 4000,
+  "time": 160,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "justdirethings"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "justdirethings:portal_fluid_source"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:portal_fluid_droplet"
+    }
+  ]
+}

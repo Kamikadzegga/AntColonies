@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "antcolonies:royal_chitin_block"
+  },
+  "result": "antcolonies:royal_chitin_bricks",
+  "count": 1
+}

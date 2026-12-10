@@ -19,7 +19,7 @@
     "rate": 0.35,
     "outputs": [
       {
-        "tag": "c:raw_materials/uraninite",
+        "tag": "forge:raw_materials/uraninite",
         "weight": 36
       },
       {
@@ -28,7 +28,7 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 14
+        "weight": 4.667
       }
     ]
   },
@@ -52,9 +52,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "powah"
     }
   ]

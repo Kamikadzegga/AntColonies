@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:pink_slime_droplet"
+  },
+  "result": {
+    "id": "industrialforegoing:pink_slime",
+    "amount": 25
+  },
+  "energy": 2400,
+  "time": 120,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "industrialforegoing"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "industrialforegoing:pink_slime"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:pink_slime_droplet"
+    }
+  ]
+}

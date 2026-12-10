@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "underground",
+  "soil": "pale",
   "diet": {
     "consumption": 1.4,
     "special_food": "crystal",
@@ -19,11 +20,11 @@
     "rate": 0.45,
     "outputs": [
       {
-        "tag": "c:gems/certus_quartz",
+        "tag": "forge:gems/certus_quartz",
         "weight": 40
       },
       {
-        "tag": "c:dusts/certus_quartz",
+        "tag": "forge:dusts/certus_quartz",
         "weight": 12
       },
       {
@@ -31,8 +32,8 @@
         "weight": 10
       },
       {
-        "tag": "c:gems/fluix",
-        "weight": 0.5,
+        "tag": "forge:gems/fluix",
+        "weight": 2.5,
         "min_stage": 3,
         "special": true
       }
@@ -58,9 +59,9 @@
     "eggs": 0.85,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "ae2"
     }
   ]

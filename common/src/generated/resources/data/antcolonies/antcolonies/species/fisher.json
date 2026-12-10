@@ -9,6 +9,7 @@
     "costume": "fisher"
   },
   "climate": "temperate",
+  "soil": "sand",
   "diet": {
     "consumption": 1.1
   },
@@ -52,7 +53,7 @@
       },
       {
         "item": "minecraft:leather_boots",
-        "weight": 0.1,
+        "weight": 0.2,
         "min_stage": 2,
         "special": true
       }

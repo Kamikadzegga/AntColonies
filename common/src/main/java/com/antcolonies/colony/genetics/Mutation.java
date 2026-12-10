@@ -8,7 +8,7 @@ import com.antcolonies.colony.species.Cost;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A mutation a Queen can carry: got at random when she is reared, or on purpose from its {@code catalyst}.
@@ -32,7 +32,7 @@ public record Mutation(MutationEffects effects, int randomWeight, boolean negati
         return categories.isEmpty() || categories.contains(category);
     }
 
-    public static String translationKey(Identifier id) {
+    public static String translationKey(ResourceLocation id) {
         return "mutation." + id.getNamespace() + "." + id.getPath();
     }
 

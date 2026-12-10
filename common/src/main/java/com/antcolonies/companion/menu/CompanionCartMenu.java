@@ -4,7 +4,7 @@ import com.antcolonies.companion.CompanionCart;
 import com.antcolonies.content.menu.BaseMenu;
 import com.antcolonies.core.registry.ModMenus;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.antcolonies.port.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Mob;

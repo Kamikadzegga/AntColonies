@@ -8,7 +8,8 @@ import com.antcolonies.core.registry.ModMenus;
 import com.antcolonies.colony.upgrade.SpeciesUpgradeKind;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.util.Mth;
+import com.antcolonies.port.RegistryFriendlyByteBuf;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -86,7 +87,7 @@ public class UpgradeStationMenu extends BaseMenu {
 
             @Override
             public void set(int value) {
-                station.select(SpeciesUpgradeKind.values()[Math.clamp(value, 0, SpeciesUpgradeKind.values().length - 1)]);
+                station.select(SpeciesUpgradeKind.values()[Mth.clamp(value, 0, SpeciesUpgradeKind.values().length - 1)]);
             }
         });
         slotsChanged(station);
@@ -101,7 +102,7 @@ public class UpgradeStationMenu extends BaseMenu {
     }
 
     public SpeciesUpgradeKind selected() {
-        return SpeciesUpgradeKind.values()[Math.clamp(selected.get(), 0, SpeciesUpgradeKind.values().length - 1)];
+        return SpeciesUpgradeKind.values()[Mth.clamp(selected.get(), 0, SpeciesUpgradeKind.values().length - 1)];
     }
 
     private Optional<UpgradeStationBlockEntity.Result> current() {

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "tag": "forge:storage_blocks/diamond"
+    },
+    "D": {
+      "tag": "forge:gems/diamond"
+    },
+    "N": {
+      "tag": "forge:ingots/netherite"
+    },
+    "C": {
+      "item": "antcolonies:infernal_chitin"
+    }
+  },
+  "pattern": ["B B", "DND", " C "],
+  "result": {
+    "item": "antcolonies:diamond_jaws"
+  }
+}

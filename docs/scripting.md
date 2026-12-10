@@ -4,8 +4,11 @@ Scripts for changing Ant Colonies in a modpack. Scripts are optional: everything
 [modpack guide](modpack-guide.md) works as plain JSON files, and those files load from `kubejs/data/` or
 `kubegroovy/data/` unchanged.
 
-> **Status.** Every script on this page was tested in game on Minecraft 26.1.2, with KubeJS 8.0.8 and KubeGroovy
-> 1.0.3, on a dedicated server with a player, before and after `/reload`.
+> **Status on 1.20.1.** The script check with KubeJS 2001.6.5 passed in game on a dedicated server with a player (60
+> checks on the server, 18 on the client). KubeGroovy has no 1.20.1 build, so skip its blocks. The examples were written
+> for KubeJS 8, so some calls differ in KubeJS 6: a fluid's colour is `.thickTexture(0xC98A2B)` instead of `.tint(...)`,
+> data folders have the plural names of the [modpack guide](modpack-guide.md#where-files-go), and a shaped recipe's
+> `getIngredients()` lists its empty slots.
 
 ## Contents
 
@@ -298,6 +301,5 @@ Chamber with Syrup Droplets, and the Centrifuge draws the syrup in the fluid's o
 - **Biome tags can be added to, not removed from.** In KubeJS 8.0.8, `remove`, `removeAll` and `replace` in a
   `worldgen/biome` tag event change nothing and give no error; the same calls work on item tags. In KubeGroovy 1.0.3 a
   removal shows only after a `/reload`. Use a tag file with `"replace": true`.
-- **JEI on a server.** Since Minecraft 26.1 the server no longer sends crafting recipes to players. JEI shows the
-  default recipes, with a red notice, unless JEI is installed on the server too.
+- **JEI on a server.** On 1.20.1 the server still sends its recipes, so JEI shows them as usual.
 - **No colony bindings.** Scripts can't read or change a colony's population, food or genetics.

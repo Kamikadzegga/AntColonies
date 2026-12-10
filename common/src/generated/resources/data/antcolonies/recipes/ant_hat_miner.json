@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": {
+      "item": "minecraft:torch"
+    },
+    "I": {
+      "item": "minecraft:iron_nugget"
+    },
+    "N": {
+      "item": "minecraft:yellow_dye"
+    }
+  },
+  "pattern": [" T ", "INI"],
+  "result": {
+    "item": "antcolonies:ant_hat_miner"
+  }
+}

@@ -12,7 +12,7 @@
           "texture": "#side"
         },
         "up": {
-          "texture": "#side"
+          "texture": "#top"
         },
         "north": {
           "texture": "#side"
@@ -36,7 +36,7 @@
           "texture": "#side"
         },
         "up": {
-          "texture": "#side"
+          "texture": "#top"
         },
         "north": {
           "texture": "#side"
@@ -53,8 +53,8 @@
       }
     },
     {
-      "from": [5, 7, 5],
-      "to": [11, 9, 11],
+      "from": [5.0, 7.0, 5.0],
+      "to": [11.0, 9.0, 11.0],
       "faces": {
         "down": {
           "texture": "#side"

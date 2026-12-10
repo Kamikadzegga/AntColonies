@@ -1,0 +1,28 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:sal_ammoniac_solution_droplet"
+  },
+  "result": {
+    "id": "theurgy:sal_ammoniac",
+    "amount": 50
+  },
+  "energy": 800,
+  "time": 60,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "theurgy"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "theurgy:sal_ammoniac"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:sal_ammoniac_solution_droplet"
+    }
+  ]
+}

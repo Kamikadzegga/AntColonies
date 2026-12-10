@@ -7,9 +7,10 @@ import java.util.UUID;
 import com.antcolonies.colony.genetics.QueenData;
 import com.antcolonies.content.item.AntSample;
 import com.antcolonies.core.registry.ModDataComponents;
+import com.antcolonies.port.ItemData;
 
 import net.minecraft.core.HolderLookup;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
@@ -54,9 +55,9 @@ public final class Discovery {
         if (!(player.level() instanceof ServerLevel level) || stack.isEmpty()) {
             return Outcome.NONE;
         }
-        QueenData queen = stack.get(ModDataComponents.QUEEN.get());
-        AntSample ants = stack.get(ModDataComponents.ANTS.get());
-        Identifier species = queen != null ? queen.species() : ants != null ? ants.species() : stack.get(ModDataComponents.SPECIES.get());
+        QueenData queen = ItemData.get(stack, ModDataComponents.QUEEN.get());
+        AntSample ants = ItemData.get(stack, ModDataComponents.ANTS.get());
+        ResourceLocation species = queen != null ? queen.species() : ants != null ? ants.species() : ItemData.get(stack, ModDataComponents.SPECIES.get());
         if (species != null) {
             boolean fresh = queen != null ? analysed(player, species) : species(player, species);
             return fresh ? Outcome.SPECIES_NEW : Outcome.SPECIES_KNOWN;
@@ -78,7 +79,7 @@ public final class Discovery {
     }
 
     /** Records one discovery and tells the clients; false when it was already known. */
-    public static boolean record(MinecraftServer server, UUID player, Knowledge.Kind kind, Identifier id) {
+    public static boolean record(MinecraftServer server, UUID player, Knowledge.Kind kind, ResourceLocation id) {
         if (!ResearchStore.of(server).discover(server, player, kind, id)) {
             return false;
         }
@@ -87,12 +88,12 @@ public final class Discovery {
     }
 
     /** A species met in person (scanned, caught, kept or made): false when it was known, or off the server. */
-    public static boolean species(Player player, Identifier species) {
+    public static boolean species(Player player, ResourceLocation species) {
         return player.level() instanceof ServerLevel level && record(level.getServer(), player.getUUID(), Knowledge.Kind.SPECIES, species);
     }
 
     /** A Queen of this species was analysed: her species counts as met as well. */
-    public static boolean analysed(Player player, Identifier species) {
+    public static boolean analysed(Player player, ResourceLocation species) {
         if (!(player.level() instanceof ServerLevel level)) {
             return false;
         }

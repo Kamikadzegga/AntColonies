@@ -1,0 +1,12 @@
+{
+  "type": "forge:add_spawns",
+  "biomes": "#antcolonies:has_wild_ants",
+  "spawners": [
+    {
+      "type": "antcolonies:wild_ant",
+      "minCount": 2,
+      "maxCount": 5,
+      "weight": 12
+    }
+  ]
+}

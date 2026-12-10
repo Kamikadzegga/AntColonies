@@ -11,21 +11,22 @@
     "size": 1.15
   },
   "climate": "any",
+  "soil": "end",
   "diet": {
     "consumption": 2.2,
     "special_food": "crystal",
     "special_per_egg": 1.5
   },
   "production": {
-    "rate": 0.03,
+    "rate": 0.15,
     "outputs": [
       {
         "item": "minecraft:end_stone",
-        "weight": 30
+        "weight": 6.667
       },
       {
         "item": "minecraft:chorus_fruit",
-        "weight": 18
+        "weight": 10
       },
       {
         "item": "minecraft:purpur_block",
@@ -34,13 +35,13 @@
       },
       {
         "item": "minecraft:ender_pearl",
-        "weight": 8,
+        "weight": 16,
         "min_stage": 2
       },
       {
         "item": "minecraft:shulker_shell",
-        "weight": 0.2,
-        "min_stage": 4,
+        "weight": 10,
+        "min_stage": 3,
         "special": true
       }
     ]

@@ -7,10 +7,9 @@
     "minecraft:flower_forest",
     "minecraft:birch_forest",
     "minecraft:cherry_grove",
-    "#c:is_plains",
-    "#c:is_forest",
-    "#c:is_birch_forest",
-    "#c:is_flower_forest",
+    "#forge:is_plains",
+    "#minecraft:is_forest",
+    "minecraft:old_growth_birch_forest",
     {
       "id": "terralith:blooming_plateau",
       "required": false

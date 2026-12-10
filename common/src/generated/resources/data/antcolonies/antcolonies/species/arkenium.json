@@ -9,6 +9,7 @@
     "crystal": "#C8D0E0"
   },
   "climate": "any",
+  "soil": "stone",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -23,7 +24,7 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 30
+        "weight": 10
       }
     ]
   },
@@ -47,9 +48,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "aether_ii"
     },
     {

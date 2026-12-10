@@ -1,0 +1,14 @@
+{
+  "loader": "forge:separate_transforms",
+  "textures": {
+    "particle": "antcolonies:block/larva_cluster"
+  },
+  "base": {
+    "parent": "antcolonies:block/larva_cluster"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "antcolonies:block/case_icon/larva_cluster"
+    }
+  }
+}

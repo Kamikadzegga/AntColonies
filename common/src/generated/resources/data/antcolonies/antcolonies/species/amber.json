@@ -18,19 +18,19 @@
     "rate": 0.45,
     "outputs": [
       {
-        "tag": "c:gems/amber",
+        "tag": "forge:gems/amber",
         "weight": 34
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 12
+        "weight": 4
       },
       {
-        "tag": "c:raw_materials/cinnabar",
+        "tag": "forge:raw_materials/cinnabar",
         "weight": 8
       },
       {
-        "tag": "c:gems/quicksilver",
+        "tag": "forge:gems/quicksilver",
         "weight": 6,
         "min_stage": 2
       }
@@ -56,9 +56,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "thaumaturge"
     }
   ]

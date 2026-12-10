@@ -9,6 +9,7 @@
     "crystal": "#A88FA1"
   },
   "climate": "any",
+  "soil": "stone",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -18,16 +19,16 @@
     "rate": 0.008,
     "outputs": [
       {
-        "tag": "c:raw_materials/novite",
+        "tag": "forge:raw_materials/novite",
         "weight": 6
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 44
+        "weight": 14.667
       },
       {
-        "tag": "c:ingots/novite",
-        "weight": 0.3,
+        "tag": "forge:ingots/novite",
+        "weight": 1.5,
         "min_stage": 3,
         "special": true
       }
@@ -53,9 +54,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "stellaris"
     }
   ]

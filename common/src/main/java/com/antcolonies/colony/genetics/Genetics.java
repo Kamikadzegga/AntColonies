@@ -15,7 +15,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -29,7 +29,7 @@ public final class Genetics {
     private static final String[] NAME_END = {"a", "ia", "is", "ra", "elle", "ine", "ys", "ora", "eth", "ix"};
     private static final String[] NUMERALS = {"", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"};
 
-    public static QueenData wildQueen(Identifier species, RandomSource random) {
+    public static QueenData wildQueen(ResourceLocation species, RandomSource random) {
         List<Integer> levels = new ArrayList<>();
         for (int t = 0; t < Trait.values().length; t++) {
             levels.add(rollStartingLevel(random));
@@ -63,7 +63,7 @@ public final class Genetics {
      *
      * @param mate a Genetic Sample's genes crossed in, or null
      */
-    public static Genome daughter(Genome mother, @Nullable Genome mate, Identifier species, RandomSource random, RegistryAccess registries,
+    public static Genome daughter(Genome mother, @Nullable Genome mate, ResourceLocation species, RandomSource random, RegistryAccess registries,
                                   Category category, double mutationBonus) {
         double variation = AntConfig.get(AntConfig.INHERITANCE_VARIATION);
         List<Integer> levels = new ArrayList<>();
@@ -80,9 +80,9 @@ public final class Genetics {
             }
             levels.add(Mth.clamp(level, Trait.MIN_LEVEL, Trait.maxLevel()));
         }
-        List<Identifier> mutations = new ArrayList<>(mother.mutations());
+        List<ResourceLocation> mutations = new ArrayList<>(mother.mutations());
         if (mate != null) {
-            for (Identifier inherited : mate.mutations()) {
+            for (ResourceLocation inherited : mate.mutations()) {
                 // A protected mutation always passes on (the coin is still tossed, so other Queens roll as before).
                 if (!mutations.contains(inherited) && (random.nextBoolean() | mate.protects(inherited))
                         && (isFlaw(inherited, registries) || roomForBeneficial(mutations, registries))) {
@@ -92,7 +92,7 @@ public final class Genetics {
         }
         double chance = AntConfig.get(AntConfig.BASE_MUTATION_CHANCE) * mother.multiplier(Trait.MUTATION_PROBABILITY) * mutationBonus;
         if (random.nextDouble() < chance) {
-            Identifier mutation = randomMutation(registries, category, mother.level(Trait.MUTATION_PROBABILITY), random);
+            ResourceLocation mutation = randomMutation(registries, category, mother.level(Trait.MUTATION_PROBABILITY), random);
             // A stable line throws fewer flaws: a new flaw is shed with a chance equal to the mother's stability.
             boolean shed = mutation != null && mother.stability() > 0 && isFlaw(mutation, registries)
                     && random.nextDouble() < mother.stability();
@@ -103,26 +103,26 @@ public final class Genetics {
         }
         UUID id = new UUID(random.nextLong(), random.nextLong());
         int generation = mother.lineage().generation() + 1;
-        List<Identifier> history = new ArrayList<>(mother.lineage().history());
-        if (history.isEmpty() || !history.getLast().equals(species)) {
+        List<ResourceLocation> history = new ArrayList<>(mother.lineage().history());
+        if (history.isEmpty() || !history.get(history.size() - 1).equals(species)) {
             history.add(species);
         }
         while (history.size() > 32) {
-            history.removeFirst();
+            history.remove(0);
         }
         Lineage lineage = new Lineage(id, name(id, generation), Optional.of(mother.lineage().id()), generation, history);
         return new Genome(levels, mutations, lineage);
     }
 
     /** Whether a mutation is a flaw. Unknown ids (from a removed data pack) count as beneficial. */
-    public static boolean isFlaw(Identifier id, HolderLookup.Provider registries) {
+    public static boolean isFlaw(ResourceLocation id, HolderLookup.Provider registries) {
         return registries.lookup(ModRegistries.MUTATION).flatMap(lookup -> lookup.get(ResourceKey.create(ModRegistries.MUTATION, id)))
                 .map(mutation -> mutation.value().negative()).orElse(false);
     }
 
-    public static int beneficial(List<Identifier> mutations, HolderLookup.Provider registries) {
+    public static int beneficial(List<ResourceLocation> mutations, HolderLookup.Provider registries) {
         int count = 0;
-        for (Identifier id : mutations) {
+        for (ResourceLocation id : mutations) {
             if (!isFlaw(id, registries)) {
                 count++;
             }
@@ -130,21 +130,21 @@ public final class Genetics {
         return count;
     }
 
-    public static boolean roomForBeneficial(List<Identifier> mutations, HolderLookup.Provider registries) {
+    public static boolean roomForBeneficial(List<ResourceLocation> mutations, HolderLookup.Provider registries) {
         return beneficial(mutations, registries) < AntConfig.get(AntConfig.MAX_BENEFICIAL_MUTATIONS);
     }
 
-    public static @Nullable Identifier randomMutation(RegistryAccess registries, Category category, int mutationLevel, RandomSource random) {
-        Optional<Registry<Mutation>> registry = registries.lookup(ModRegistries.MUTATION);
+    public static @Nullable ResourceLocation randomMutation(RegistryAccess registries, Category category, int mutationLevel, RandomSource random) {
+        Optional<Registry<Mutation>> registry = registries.registry(ModRegistries.MUTATION);
         if (registry.isEmpty()) {
             return null;
         }
-        List<Map.Entry<Identifier, Mutation>> candidates = new ArrayList<>();
+        List<Map.Entry<ResourceLocation, Mutation>> candidates = new ArrayList<>();
         int total = 0;
         for (var entry : registry.get().entrySet()) {
             Mutation mutation = entry.getValue();
             if (mutation.randomWeight() > 0 && mutation.appliesTo(category) && (!mutation.rare() || mutationLevel >= 5)) {
-                candidates.add(Map.entry(entry.getKey().identifier(), mutation));
+                candidates.add(Map.entry(entry.getKey().location(), mutation));
                 total += mutation.randomWeight();
             }
         }
@@ -152,7 +152,7 @@ public final class Genetics {
             return null;
         }
         int pick = random.nextInt(total);
-        for (Map.Entry<Identifier, Mutation> candidate : candidates) {
+        for (Map.Entry<ResourceLocation, Mutation> candidate : candidates) {
             pick -= candidate.getValue().randomWeight();
             if (pick < 0) {
                 return candidate.getKey();
@@ -168,7 +168,7 @@ public final class Genetics {
         if (lookup.isEmpty()) {
             return effects;
         }
-        for (Identifier id : genome.mutations()) {
+        for (ResourceLocation id : genome.mutations()) {
             Optional<Holder.Reference<Mutation>> mutation = lookup.get().get(ResourceKey.create(ModRegistries.MUTATION, id));
             if (mutation.isPresent()) {
                 effects = effects.and(mutation.get().value().effects());

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "antcolonies:chitin_plate"
+    },
+    "R": {
+      "item": "antcolonies:ant_resin"
+    },
+    "G": {
+      "item": "minecraft:glowstone"
+    }
+  },
+  "pattern": [" C ", "RGR", " C "],
+  "result": {
+    "item": "antcolonies:pheromone_lamp"
+  }
+}

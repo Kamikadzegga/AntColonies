@@ -1,15 +1,17 @@
 package com.antcolonies.content.block;
 
 import com.antcolonies.content.blockentity.UpgradeStationBlockEntity;
+import com.antcolonies.port.Menus;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -24,7 +26,7 @@ public class UpgradeStationBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
     }
 
@@ -33,17 +35,27 @@ public class UpgradeStationBlock extends BaseEntityBlock {
         return new UpgradeStationBlockEntity(pos, state);
     }
 
+    // 1.20.1: BaseEntityBlock draws nothing unless told to use the block model.
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
-        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof UpgradeStationBlockEntity station) {
-            player.openMenu(station, pos);
-        }
-        return InteractionResult.SUCCESS;
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
     }
 
-    // 26.1.2: every block still names its codec.
     @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return simpleCodec(UpgradeStationBlock::new);
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        BlockHooks.beforeRemoval(state, level, pos, newState);
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
+        return hand == InteractionHand.MAIN_HAND ? useWithoutItem(state, level, pos, player, hitResult) : InteractionResult.PASS;
+    }
+
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof UpgradeStationBlockEntity station) {
+            Menus.open(player, station);
+        }
+        return InteractionResult.SUCCESS;
     }
 }

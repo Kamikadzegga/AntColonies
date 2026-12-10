@@ -10,6 +10,7 @@
     "size": 1.05
   },
   "climate": "any",
+  "soil": "stone",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -19,21 +20,21 @@
     "rate": 0.45,
     "outputs": [
       {
-        "tag": "c:nuggets/titanium",
+        "tag": "forge:nuggets/titanium",
         "weight": 40
       },
       {
-        "tag": "c:raw_materials/titanium",
+        "tag": "forge:raw_materials/titanium",
         "weight": 10,
         "min_stage": 2
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
-        "tag": "c:ingots/titanium",
-        "weight": 2,
+        "tag": "forge:ingots/titanium",
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }
@@ -59,16 +60,16 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "stellaris"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "modern_industrialization"
         }
       ]

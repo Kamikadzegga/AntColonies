@@ -1,0 +1,92 @@
+{
+  "type": "antcolonies:centrifuging",
+  "ingredient": {
+    "item": "antcolonies:experience_droplet"
+  },
+  "result": {
+    "id": "sophisticatedcore:xp_still",
+    "amount": 20
+  },
+  "energy": 2000,
+  "time": 100,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "sophisticatedcore"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:fluid",
+      "value": "sophisticatedcore:xp_still"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "antcolonies:experience_droplet"
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "enderio:xp_juice"
+      }
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "industrialforegoing:essence"
+      }
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "pneumaticcraft:memory_essence"
+      }
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "mob_grinding_utils:fluid_xp"
+      }
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "create_enchantment_industry:experience"
+      }
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "justdirethings:xp_fluid_source"
+      }
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "energizedpower:liquid_xp"
+      }
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "antcolonies:registered",
+        "registry": "minecraft:fluid",
+        "value": "neovitae:liquified_experience_source"
+      }
+    }
+  ]
+}

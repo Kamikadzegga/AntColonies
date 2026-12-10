@@ -11,6 +11,7 @@
     "size": 1.15
   },
   "climate": "any",
+  "soil": "end",
   "diet": {
     "consumption": 1.6,
     "special_food": "crystal",
@@ -21,7 +22,7 @@
     "outputs": [
       {
         "item": "minecraft:end_stone",
-        "weight": 20
+        "weight": 6.667
       },
       {
         "item": "minecraft:ender_pearl",
@@ -38,13 +39,13 @@
       },
       {
         "item": "minecraft:dragon_breath",
-        "weight": 0.6,
+        "weight": 3,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:dragon_head",
-        "weight": 0.02,
+        "weight": 0.1,
         "min_stage": 4,
         "special": true
       }

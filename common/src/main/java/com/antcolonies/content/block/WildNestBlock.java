@@ -8,14 +8,21 @@ import com.antcolonies.content.blockentity.RaidedNest;
 import com.antcolonies.content.blockentity.WildNestBlockEntity;
 import com.antcolonies.content.entity.WildAnt;
 import com.antcolonies.core.registry.ModBlockEntities;
+import com.antcolonies.core.registry.ModDataComponents;
 import com.antcolonies.core.registry.ModEntities;
 import com.antcolonies.colony.species.Caste;
+import com.antcolonies.port.ItemData;
+
+import java.util.List;
+
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -27,8 +34,11 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraftforge.common.util.FakePlayer;
 
 import org.jspecify.annotations.Nullable;
 
@@ -42,7 +52,7 @@ public class WildNestBlock extends Block implements EntityBlock {
     public static final BooleanProperty HOME = BooleanProperty.create("home");
     private static final VoxelShape SHAPE = Block.box(1, 0, 1, 15, 9, 15);
 
-    private final Identifier species;
+    private final ResourceLocation species;
 
     public WildNestBlock(String species, Properties properties) {
         super(properties);
@@ -50,12 +60,12 @@ public class WildNestBlock extends Block implements EntityBlock {
         registerDefaultState(stateDefinition.any().setValue(RECOVERING, false).setValue(HOME, false));
     }
 
-    public Identifier species() {
+    public ResourceLocation species() {
         return species;
     }
 
     /** The species of the nest at a spot: a world nest answers for itself (a nest dweller may live in it), else the block's. */
-    public Identifier speciesAt(ServerLevel level, BlockPos pos) {
+    public ResourceLocation speciesAt(ServerLevel level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof WildNestBlockEntity nest ? nest.species(level) : species;
     }
 
@@ -89,18 +99,52 @@ public class WildNestBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
     }
 
     public void raid(ServerLevel level, BlockPos pos, BlockState state, Player player) {
-        int ticks = Math.max(1, AntConfig.get(AntConfig.NEST_RECOVERY_SECONDS) * 20);
-        level.setBlock(pos, state.setValue(RECOVERING, true), Block.UPDATE_ALL);
-        level.scheduleTick(pos, this, ticks);
-        if (level.getBlockEntity(pos) instanceof RaidedNest nest) {
-            nest.setRecoveredAt(level.getGameTime() + ticks);
-        }
+        startRecovery(level, pos, state, level.getGameTime() + recoveryTicks());
         defend(level, pos, player);
+    }
+
+    /** Ticks a raided nest takes to recover (config nestRecoverySeconds). */
+    private static int recoveryTicks() {
+        return Math.max(1, AntConfig.get(AntConfig.NEST_RECOVERY_SECONDS) * 20);
+    }
+
+    /** Makes the nest recover until the game time {@code recoveredAt}. */
+    private void startRecovery(Level level, BlockPos pos, BlockState state, long recoveredAt) {
+        level.setBlock(pos, state.setValue(RECOVERING, true), Block.UPDATE_ALL);
+        level.scheduleTick(pos, this, (int) Mth.clamp(recoveredAt - level.getGameTime(), 1, Integer.MAX_VALUE));
+        if (level.getBlockEntity(pos) instanceof RaidedNest nest) {
+            nest.setRecoveredAt(recoveredAt);
+        }
+    }
+
+    // --- Moving a raided nest: its recovery goes with it ---
+
+    /** A recovering nest picked up with Silk Touch keeps the time its ants are back on the item. */
+    @Override
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        List<ItemStack> drops = super.getDrops(state, params);
+        if (state.getValue(RECOVERING)) {
+            long recoveredAt = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof RaidedNest nest ? nest.recoveredAt() : 0;
+            // A nest that never knew its time gets the full recovery.
+            long carried = recoveredAt > 0 ? recoveredAt : params.getLevel().getGameTime() + recoveryTicks();
+            drops.stream().filter(drop -> drop.is(asItem())).forEach(drop -> ItemData.set(drop, ModDataComponents.RECOVERED_AT.get(), carried));
+        }
+        return drops;
+    }
+
+    /** Placed from an item that still has its recovery to sit out, it goes on recovering. */
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity by, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, by, stack);
+        Long recoveredAt = ItemData.get(stack, ModDataComponents.RECOVERED_AT.get());
+        if (!level.isClientSide() && recoveredAt != null && recoveredAt > level.getGameTime()) {
+            startRecovery(level, pos, state, recoveredAt);
+        }
     }
 
     /** Seconds until a raided nest's ants are back: 0 when they are (or its time has come), -1 when its time is not known. */
@@ -130,7 +174,7 @@ public class WildNestBlock extends Block implements EntityBlock {
 
     /** The scheduled tick ends the recovery of a nest that does not know its time; one that does recovers by the clock. */
     @Override
-    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (state.getValue(RECOVERING) && secondsToRecover(level, pos, state) <= 0) {
             level.setBlock(pos, state.setValue(RECOVERING, false), Block.UPDATE_ALL);
         }
@@ -138,24 +182,25 @@ public class WildNestBlock extends Block implements EntityBlock {
 
     /** A nest from before nests had a block entity gets one here: asking for it makes it. */
     @Override
-    protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+    public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         level.getBlockEntity(pos);
     }
 
     /** Breaking or raiding a wild nest brings out one to three soldiers; a home nest's ants know you. */
     public void defend(ServerLevel level, BlockPos pos, Player player) {
-        if (level.getBlockState(pos).getOptionalValue(HOME).orElse(false)) {
+        // A machine breaking it (a player stand-in) can't be fought: no soldiers for it.
+        if (level.getBlockState(pos).getOptionalValue(HOME).orElse(false) || player instanceof FakePlayer) {
             return;
         }
         int soldiers = 1 + level.getRandom().nextInt(3);
         for (int i = 0; i < soldiers; i++) {
-            WildAnt ant = ModEntities.WILD_ANT.get().create(level, EntitySpawnReason.TRIGGERED);
+            WildAnt ant = ModEntities.WILD_ANT.get().create(level);
             if (ant == null) {
                 continue;
             }
             ant.setSpecies(speciesAt(level, pos));
             ant.setCaste(Caste.SOLDIER);
-            ant.snapTo(pos.getX() + 0.5 + level.getRandom().nextGaussian() * 0.4, pos.getY() + 0.6,
+            ant.moveTo(pos.getX() + 0.5 + level.getRandom().nextGaussian() * 0.4, pos.getY() + 0.6,
                     pos.getZ() + 0.5 + level.getRandom().nextGaussian() * 0.4, level.getRandom().nextFloat() * 360, 0);
             if (!WildAnt.ignores(player)) {
                 ant.setTarget(player); // a player in full Chitin smells like the colony
@@ -165,11 +210,23 @@ public class WildNestBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (level instanceof ServerLevel serverLevel && !player.isCreative()) {
             defend(serverLevel, pos, player);
         }
-        return super.playerWillDestroy(level, pos, state, player);
+        super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        BlockHooks.beforeRemoval(state, level, pos, newState);
+        super.onRemove(state, level, pos, newState, movedByPiston);
+        // The newer game's isValidBlockState: a nest turned home or wild in place gets the block entity of its new kind.
+        BlockEntity be = level.getBlockEntity(pos);
+        if (state.is(newState.getBlock()) && (be instanceof WildNestBlockEntity wild && !wild.isValidBlockState(newState)
+                || be instanceof HomeNestBlockEntity home && !home.isValidBlockState(newState))) {
+            level.removeBlockEntity(pos);
+        }
     }
 
     @Override

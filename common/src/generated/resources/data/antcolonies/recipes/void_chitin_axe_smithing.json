@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": {
+    "item": "minecraft:netherite_ingot"
+  },
+  "base": {
+    "item": "antcolonies:infernal_chitin_axe"
+  },
+  "result": {
+    "item": "antcolonies:void_chitin_axe"
+  },
+  "template": {
+    "item": "antcolonies:void_reinforcement"
+  }
+}

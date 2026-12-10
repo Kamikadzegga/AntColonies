@@ -19,10 +19,10 @@
     "outputs": [
       {
         "item": "minecraft:cobbled_deepslate",
-        "weight": 30
+        "weight": 10
       },
       {
-        "tag": "c:dusts/grains_of_infinity",
+        "tag": "forge:dusts/grains_of_infinity",
         "weight": 20
       },
       {
@@ -51,9 +51,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "enderio"
     }
   ]

@@ -1,5 +1,6 @@
 package com.antcolonies.companion;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -9,11 +10,12 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import com.antcolonies.port.RegistryFriendlyByteBuf;
+import com.antcolonies.port.ByteBufCodecs;
+import com.antcolonies.port.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One companion: who it is, whose it is, how far it has come and what it wears.
@@ -26,74 +28,83 @@ import net.minecraft.world.item.ItemStack;
  * @param post     where it was told to stay or guard
  * @param form     a transformation (see {@link CompanionForms})
  */
-public record CompanionData(UUID id, Optional<Owner> owner, Identifier type, Identifier species, int strength, int level, int xp,
-                            CompanionCommand command, Optional<BlockPos> post, Gear gear, Optional<Identifier> form,
+public record CompanionData(UUID id, Optional<Owner> owner, ResourceLocation type, ResourceLocation species, int strength, int level, int xp,
+                            CompanionCommand command, Optional<BlockPos> post, Gear gear, Optional<ResourceLocation> form,
                             Personality personality) {
     // Read leniently: one bad value (an item whose mod is gone) must not take the whole companion with it.
     public static final MapCodec<CompanionData> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             UUIDUtil.CODEC.fieldOf("id").forGetter(CompanionData::id),
             Owner.CODEC.optionalFieldOf("owner").forGetter(CompanionData::owner),
-            Identifier.CODEC.fieldOf("type").forGetter(CompanionData::type),
-            Identifier.CODEC.fieldOf("species").forGetter(CompanionData::species),
-            Codec.INT.lenientOptionalFieldOf("strength", 1).forGetter(CompanionData::strength),
-            Codec.INT.lenientOptionalFieldOf("level", 1).forGetter(CompanionData::level),
-            Codec.INT.lenientOptionalFieldOf("xp", 0).forGetter(CompanionData::xp),
-            CompanionCommand.CODEC.lenientOptionalFieldOf("command", CompanionCommand.FOLLOW).forGetter(CompanionData::command),
-            BlockPos.CODEC.lenientOptionalFieldOf("post").forGetter(CompanionData::post),
-            Gear.CODEC.lenientOptionalFieldOf("gear", Gear.EMPTY).forGetter(CompanionData::gear),
-            Identifier.CODEC.lenientOptionalFieldOf("form").forGetter(CompanionData::form),
-            Personality.CODEC.lenientOptionalFieldOf("personality", Personality.CURIOUS).forGetter(CompanionData::personality)
+            ResourceLocation.CODEC.fieldOf("type").forGetter(CompanionData::type),
+            ResourceLocation.CODEC.fieldOf("species").forGetter(CompanionData::species),
+            Codec.INT.optionalFieldOf("strength", 1).forGetter(CompanionData::strength),
+            Codec.INT.optionalFieldOf("level", 1).forGetter(CompanionData::level),
+            Codec.INT.optionalFieldOf("xp", 0).forGetter(CompanionData::xp),
+            CompanionCommand.CODEC.optionalFieldOf("command", CompanionCommand.FOLLOW).forGetter(CompanionData::command),
+            BlockPos.CODEC.optionalFieldOf("post").forGetter(CompanionData::post),
+            Gear.CODEC.optionalFieldOf("gear", Gear.EMPTY).forGetter(CompanionData::gear),
+            ResourceLocation.CODEC.optionalFieldOf("form").forGetter(CompanionData::form),
+            Personality.CODEC.optionalFieldOf("personality", Personality.CURIOUS).forGetter(CompanionData::personality)
     ).apply(i, CompanionData::new));
     public static final Codec<CompanionData> CODEC = MAP_CODEC.codec();
     public static final StreamCodec<RegistryFriendlyByteBuf, CompanionData> STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC);
 
     public static final int SLOT_ARMOR = 0;
-    public static final int SLOT_COSTUME = 1;
-    public static final int SLOT_CART = 2;
+    public static final int SLOT_HAT = 1;
+    public static final int SLOT_EQUIPMENT = 2;
     public static final int GEAR_SLOTS = 3;
 
     public record Owner(UUID id, String name) {
         public static final Codec<Owner> CODEC = RecordCodecBuilder.create(i -> i.group(
                 UUIDUtil.CODEC.fieldOf("id").forGetter(Owner::id),
-                Codec.STRING.lenientOptionalFieldOf("name", "").forGetter(Owner::name)
+                Codec.STRING.optionalFieldOf("name", "").forGetter(Owner::name)
         ).apply(i, Owner::new));
     }
 
-    /** What it wears: armor, a costume and a cart, each in a slot of its own. */
-    public record Gear(ItemStack armor, ItemStack costume, ItemStack cart) {
+    /** What it wears: armor, a hat and one piece of equipment (see {@link Equipment}), each in a slot of its own. */
+    public record Gear(ItemStack armor, ItemStack hat, ItemStack equipment) {
         public static final Gear EMPTY = new Gear(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
         public static final Codec<Gear> CODEC = RecordCodecBuilder.create(i -> i.group(
-                ItemStack.OPTIONAL_CODEC.lenientOptionalFieldOf("armor", ItemStack.EMPTY).forGetter(Gear::armor),
-                ItemStack.OPTIONAL_CODEC.lenientOptionalFieldOf("costume", ItemStack.EMPTY).forGetter(Gear::costume),
-                ItemStack.OPTIONAL_CODEC.lenientOptionalFieldOf("cart", ItemStack.EMPTY).forGetter(Gear::cart)
-        ).apply(i, Gear::new));
+                ItemStack.CODEC.optionalFieldOf("armor", ItemStack.EMPTY).forGetter(Gear::armor),
+                ItemStack.CODEC.optionalFieldOf("hat", ItemStack.EMPTY).forGetter(Gear::hat),
+                // Saved as "costume" before 1.0: read, never written.
+                ItemStack.CODEC.optionalFieldOf("costume", ItemStack.EMPTY).forGetter(gear -> ItemStack.EMPTY),
+                ItemStack.CODEC.optionalFieldOf("equipment", ItemStack.EMPTY).forGetter(Gear::equipment),
+                // Saved as "cart" before 1.0: read, never written.
+                ItemStack.CODEC.optionalFieldOf("cart", ItemStack.EMPTY).forGetter(gear -> ItemStack.EMPTY)
+        ).apply(i, (armor, hat, oldHat, equipment, oldEquipment) -> new Gear(armor, hat.isEmpty() ? oldHat : hat,
+                equipment.isEmpty() ? oldEquipment : equipment)));
 
         // Item stacks have no equality of their own.
         @Override
         public boolean equals(Object other) {
-            return other instanceof Gear gear && ItemStack.matches(armor, gear.armor) && ItemStack.matches(costume, gear.costume)
-                    && ItemStack.matches(cart, gear.cart);
+            return other instanceof Gear gear && ItemStack.matches(armor, gear.armor) && ItemStack.matches(hat, gear.hat)
+                    && ItemStack.matches(equipment, gear.equipment);
         }
 
         @Override
         public int hashCode() {
-            return 31 * (31 * ItemStack.hashItemAndComponents(armor) + ItemStack.hashItemAndComponents(costume))
-                    + ItemStack.hashItemAndComponents(cart);
+            return 31 * (31 * hash(armor) + hash(hat)) + hash(equipment);
+        }
+
+        /** The item and its data, as the newer ItemStack.hashItemAndComponents. */
+        private static int hash(ItemStack stack) {
+            return stack.isEmpty() ? 0 : 31 * stack.getItem().hashCode() + Objects.hashCode(stack.getTag());
         }
 
         public ItemStack get(int slot) {
             return switch (slot) {
                 case SLOT_ARMOR -> armor;
-                case SLOT_COSTUME -> costume;
-                default -> cart;
+                case SLOT_HAT -> hat;
+                default -> equipment;
             };
         }
 
         public Gear with(int slot, ItemStack stack) {
             return switch (slot) {
-                case SLOT_ARMOR -> new Gear(stack, costume, cart);
-                case SLOT_COSTUME -> new Gear(armor, stack, cart);
-                default -> new Gear(armor, costume, stack);
+                case SLOT_ARMOR -> new Gear(stack, hat, equipment);
+                case SLOT_HAT -> new Gear(armor, stack, equipment);
+                default -> new Gear(armor, hat, stack);
             };
         }
     }
@@ -102,11 +113,20 @@ public record CompanionData(UUID id, Optional<Owner> owner, Identifier type, Ide
         return owner.isPresent() && owner.get().id().equals(player);
     }
 
-    public boolean hasCart() {
-        return !gear.cart().isEmpty();
+    /** What is in its equipment slot, or null. */
+    public @Nullable Equipment equipment() {
+        return Equipment.of(gear.equipment());
     }
 
-    public boolean hasForm(Identifier wanted) {
+    public boolean has(Equipment kind) {
+        return equipment() == kind;
+    }
+
+    public boolean hasCart() {
+        return has(Equipment.CART);
+    }
+
+    public boolean hasForm(ResourceLocation wanted) {
         return form.isPresent() && form.get().equals(wanted);
     }
 
@@ -137,7 +157,7 @@ public record CompanionData(UUID id, Optional<Owner> owner, Identifier type, Ide
         return new CompanionData(id, owner, type, species, strength, level, xp, command, post, next, form, personality);
     }
 
-    public CompanionData withForm(Optional<Identifier> next) {
+    public CompanionData withForm(Optional<ResourceLocation> next) {
         return new CompanionData(id, owner, type, species, strength, level, xp, command, post, gear, next, personality);
     }
 }

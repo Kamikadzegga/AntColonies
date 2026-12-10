@@ -19,20 +19,20 @@
     "rate": 0.03,
     "outputs": [
       {
-        "tag": "c:gems/turquoise",
+        "tag": "forge:gems/turquoise",
         "weight": 20
       },
       {
-        "tag": "c:dusts/turquoise",
+        "tag": "forge:dusts/turquoise",
         "weight": 4
       },
       {
         "item": "minecraft:cobbled_deepslate",
-        "weight": 22
+        "weight": 7.333
       },
       {
         "item": "minecraft:calcite",
-        "weight": 4,
+        "weight": 1.333,
         "min_stage": 2
       }
     ]
@@ -57,9 +57,9 @@
     "eggs": 0.8,
     "growth": 0.85
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "silentgems"
     }
   ]

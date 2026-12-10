@@ -3,11 +3,11 @@ package com.antcolonies.companion.menu;
 import com.antcolonies.AntColonies;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import com.antcolonies.port.ByteBufCodecs;
+import com.antcolonies.port.StreamCodec;
+import com.antcolonies.port.CustomPacketPayload;
+import com.antcolonies.port.RegisterPayloadHandlersEvent;
+import com.antcolonies.port.IPayloadContext;
 
 /** A player to the server: the new name of the companion whose screen they have open. */
 public record RenameCompanionPayload(String name) implements CustomPacketPayload {
@@ -21,7 +21,7 @@ public record RenameCompanionPayload(String name) implements CustomPacketPayload
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(TYPE, STREAM_CODEC, RenameCompanionPayload::handle);
+        event.registrar(AntColonies.NETWORK_VERSION).playToServer(TYPE, STREAM_CODEC, RenameCompanionPayload::handle);
     }
 
     private static void handle(RenameCompanionPayload payload, IPayloadContext context) {

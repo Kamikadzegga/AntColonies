@@ -1,14 +1,14 @@
 {
   "from": "antcolonies:wood",
   "to": "antcolonies:rubber",
-  "item": "#c:rubber",
+  "item": "#forge:rubber",
   "chance": 0.08,
   "guaranteed_after": 24,
   "min_stage": 1,
   "min_population": 100,
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "machinaopus"
     }
   ]

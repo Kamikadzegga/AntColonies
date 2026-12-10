@@ -24,7 +24,7 @@
       },
       {
         "item": "minecraft:netherrack",
-        "weight": 24
+        "weight": 8
       }
     ]
   },
@@ -48,9 +48,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "bigreactors"
     },
     {

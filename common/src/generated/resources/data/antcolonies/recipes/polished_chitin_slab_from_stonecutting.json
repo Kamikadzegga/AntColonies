@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "antcolonies:polished_chitin"
+  },
+  "result": "antcolonies:polished_chitin_slab",
+  "count": 2
+}

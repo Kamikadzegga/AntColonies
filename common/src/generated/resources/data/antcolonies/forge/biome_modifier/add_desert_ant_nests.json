@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#antcolonies:spawns/desert",
+  "features": "antcolonies:desert_ant_nest",
+  "step": "vegetal_decoration"
+}

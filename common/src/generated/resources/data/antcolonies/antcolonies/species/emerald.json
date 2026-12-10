@@ -11,6 +11,7 @@
     "size": 1.1
   },
   "climate": "temperate",
+  "soil": "stone",
   "diet": {
     "consumption": 1.7,
     "special_food": "crystal",
@@ -26,11 +27,11 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 20
+        "weight": 6.667
       },
       {
         "item": "minecraft:emerald",
-        "weight": 3,
+        "weight": 15,
         "min_stage": 3,
         "special": true
       }

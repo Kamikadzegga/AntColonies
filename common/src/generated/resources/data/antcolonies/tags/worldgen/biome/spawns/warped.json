@@ -2,7 +2,6 @@
   "values": [
     "minecraft:warped_forest",
     "minecraft:crimson_forest",
-    "#c:is_nether_forest",
     {
       "id": "regions_unexplored:glistering_meadow",
       "required": false

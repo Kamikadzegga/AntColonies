@@ -10,6 +10,7 @@
     "size": 0.95
   },
   "climate": "temperate",
+  "soil": "sand",
   "diet": {
     "consumption": 1.1
   },
@@ -90,8 +91,8 @@
         "min_stage": 2
       },
       {
-        "item": "minecraft:turtle_scute",
-        "weight": 0.02,
+        "item": "minecraft:scute",
+        "weight": 0.1,
         "min_stage": 4,
         "special": true
       }

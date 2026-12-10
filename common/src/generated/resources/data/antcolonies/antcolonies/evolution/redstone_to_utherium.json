@@ -1,15 +1,15 @@
 {
   "from": "antcolonies:redstone",
   "to": "antcolonies:utherium",
-  "item": "#c:gems/utherium",
+  "item": "#forge:ingots/utherium",
   "chance": 0.06,
   "guaranteed_after": 24,
   "min_stage": 2,
   "min_population": 400,
   "lab_amount": 8,
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "undergarden"
     }
   ]

@@ -30,7 +30,7 @@
       },
       {
         "item": "minecraft:diamond",
-        "weight": 3,
+        "weight": 15,
         "min_stage": 3,
         "special": true
       }

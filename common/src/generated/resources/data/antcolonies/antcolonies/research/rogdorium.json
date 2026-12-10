@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/rogdorium",
+  "material": "#forge:ingots/rogdorium",
   "species": "antcolonies:rogdorium",
   "tier": "advanced",
   "catalysts": [
@@ -11,10 +11,15 @@
   "requires": [
     "antcolonies:froststeel"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "undergarden"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "undergarden:rogdorium_nugget"
     }
   ]
 }

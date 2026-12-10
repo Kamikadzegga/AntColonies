@@ -1,5 +1,5 @@
 {
-  "material": "#c:ingots/steeleaf",
+  "material": "#forge:ingots/steeleaf",
   "species": "antcolonies:steeleaf",
   "tier": "advanced",
   "catalysts": [
@@ -11,9 +11,9 @@
   "requires": [
     "antcolonies:ironwood"
   ],
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "twilightforest"
     }
   ]

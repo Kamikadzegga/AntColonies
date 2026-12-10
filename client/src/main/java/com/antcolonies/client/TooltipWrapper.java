@@ -12,14 +12,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 /** Wraps the long description lines of this mod's item tooltips, keeping their colors. The item's name is left alone. */
-@EventBusSubscriber(modid = AntColonies.MODID, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = AntColonies.MODID, value = Dist.CLIENT)
 public final class TooltipWrapper {
     /** The widest a description line may be, in GUI pixels. */
     private static final int WIDTH = 200;

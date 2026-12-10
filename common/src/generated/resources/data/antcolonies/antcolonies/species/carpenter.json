@@ -30,7 +30,7 @@
       },
       {
         "item": "minecraft:stick",
-        "weight": 20
+        "weight": 6.667
       },
       {
         "item": "minecraft:ladder",
@@ -48,7 +48,7 @@
       },
       {
         "item": "minecraft:scaffolding",
-        "weight": 3,
+        "weight": 6,
         "min_stage": 3,
         "special": true
       }

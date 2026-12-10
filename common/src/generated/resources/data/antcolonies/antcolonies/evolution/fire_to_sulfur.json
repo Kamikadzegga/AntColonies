@@ -1,30 +1,30 @@
 {
   "from": "antcolonies:fire",
   "to": "antcolonies:sulfur",
-  "item": "#c:dusts/sulfur",
+  "item": "#forge:dusts/sulfur",
   "chance": 0.06,
   "guaranteed_after": 24,
   "min_stage": 2,
   "min_population": 400,
   "lab_amount": 8,
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "machinaopus"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "railcraft"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "neovitae"
         }
       ]

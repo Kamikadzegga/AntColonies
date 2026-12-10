@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "antcolonies:chitin_plate"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": ["CCC", " S ", " S "],
+  "result": {
+    "item": "antcolonies:chitin_pickaxe"
+  }
+}

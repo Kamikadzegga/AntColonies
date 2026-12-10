@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "hot",
+  "soil": "nether",
   "diet": {
     "consumption": 1.5,
     "special_food": "nether",
@@ -19,16 +20,16 @@
     "rate": 0.03,
     "outputs": [
       {
-        "tag": "c:raw_materials/blazegold",
+        "tag": "forge:raw_materials/blazegold",
         "weight": 20
       },
       {
         "item": "minecraft:netherrack",
-        "weight": 30
+        "weight": 10
       },
       {
-        "tag": "c:ingots/blazegold",
-        "weight": 1,
+        "tag": "forge:ingots/blazegold",
+        "weight": 5,
         "min_stage": 3,
         "special": true
       }
@@ -54,9 +55,9 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "justdirethings"
     }
   ]

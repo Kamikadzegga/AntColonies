@@ -4,7 +4,43 @@ All notable changes to Ant Colonies are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org).
 Jars are named `antcolonies-<minecraft version>.<mod version>.jar`.
 
-## [Unreleased]
+First release for Minecraft 1.20.1 (Forge 47). It holds everything of Ant Colonies 1.0.0 for 26.3 and 26.1.2, apart from the differences below. Earlier versions (0.1.0 to 0.8.0) were made for 26.x only; their notes are kept at the end.
+
+### Added
+
+- **Wooden frames.** Use vanilla planks on a Formicarium, a chamber or a decorative block to give its frame that wood.
+- **Dye Ant.** It brings all sixteen dyes and nothing else; feed a Blossom colony any dye.
+- **Range Upgrades.** A Colony Connector takes two: tiers I to III reach 50%, 100% and 200% further, tier IV any distance in its dimension.
+- **An equipment slot for Guard Ants.** The cart's slot takes one piece at a time: an Ant Cart, Ant Wings, an Ant Laser or Diamond Jaws.
+- **Ant Wings.** A Guard Ant with wings fights from the air, flies beside you while you fly, and walks the rest of the time.
+- **Ant Laser.** It fires a slow beam at any enemy and bites only one right beside it.
+- **Diamond Jaws.** They make a Guard Ant's bite half as strong again.
+- **Ten new hats for Guard Ants.** From a Wizard Hat to a Halo, all only for looks.
+- **Wild species are known from the start.** The book and the Genetic Laboratory name every species found in the wild.
+- **Where to find a species.** Its book page lists its biomes and its nest.
+- **Search in the book.** Species are listed A to Z under a search box.
+- **New book pages.** Species Tree, Liquid Ants and Home Nests.
+- **What the next stage needs.** Point at the stage bar to see it.
+- **Special food on the Overview.** It shows the items that give it and how much is stored.
+- **Laying limit.** The Overview says when more eggs, not more room, would grow the colony.
+- **Named Formicariums.** A Formicarium renamed in an anvil keeps its name.
+- **Evolution Upgrades in the Genetic Laboratory.** Each tier makes species mutations 15% cheaper and faster.
+- **Evolution Catalysts speed up species mutations.** One put in with the material halves the power and time.
+- **Colonies earn their next stage over time.** A colony that can't grow any bigger still gets there, sooner the closer it is. Basic species reach stage 4 this way too.
+- **Hunters of other mods' mobs.** New hunters bring those mobs' drops when their mods are installed.
+- **Decorative blocks for the Formicarium.** Four themed blocks join a colony, flat or upright, and its ants walk through them; they do nothing else.
+- **Dyed glass.** A dye colours the glass of a Formicarium, chamber or decorative block, and a Water Bucket washes it clear; a Water Bucket or dye never feeds by a click, only through the feed slot.
+
+### Differences on 1.20.1
+
+- **No Config button.** Forge 47 has no config screen in the Mods list; the options are in the config file.
+- **Dandelions for wildflowers.** 1.20.1 has no wildflowers; oxeye daisies stay on anthills.
+- **Copper Ants give raw copper.** 1.20.1 has no copper nuggets, so they find it at a lower rate.
+- **The Bindle form takes leather.** 1.20.1 has no bundle.
+- **No Pale Oak frame, no pale garden.** Pale garden anthills use dark oak, moss and hanging roots instead.
+- **Other missing items have stand-ins.** Resin is honeycomb, eyeblossoms are wither roses and armadillo scutes are scutes; blue and brown eggs and leaf litter are left out.
+- **The Chitin Shield takes a quarter of a second to raise.** 1.20.1's own shield delay, not 0.15 seconds.
+- **KubeJS 6 and no KubeGroovy.** Data files use Forge's names (`forge:conditions`, `forge:` tags, `recipes` folders); the [modpack guide](docs/modpack-guide.md) lists them.
 
 ## [0.8.0] - 2026-11-26
 

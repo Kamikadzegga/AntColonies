@@ -11,8 +11,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.placement.PlacementModifierType;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import com.antcolonies.port.DeferredHolder;
+import com.antcolonies.port.DeferredRegister;
 
 /**
  * The anthills' structure types and their piece, and the wild nests' placement. Where and how often they generate is data

@@ -1,17 +1,16 @@
 package com.antcolonies.content.menu;
 
-import java.util.List;
-
 import com.antcolonies.content.blockentity.StructureBlockEntity;
 import com.antcolonies.content.blockentity.TerrariumBlockEntity;
 import com.antcolonies.colony.model.Colony;
+import com.antcolonies.colony.model.ColonyAccess;
 import com.antcolonies.content.item.TweezersItem;
 import com.antcolonies.core.registry.ModBlocks;
 import com.antcolonies.core.registry.ModItems;
 import com.antcolonies.core.registry.ModMenus;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.antcolonies.port.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -20,8 +19,6 @@ import org.jspecify.annotations.Nullable;
 /** The colony overview: the Terrarium's slots and upgrades. What it shows comes from the client's synced copy of the Terrarium. */
 public class TerrariumMenu extends BaseMenu {
     public static final int BUTTON_TAKE_WORKERS = 3;
-    /** Assignment buttons: base + site index * 20 + action (see {@link StructureMenu#adjust}). */
-    public static final int BUTTON_ASSIGNMENT = 1000;
     public static final int INVENTORY_X = 66;
     public static final int INVENTORY_Y = 154;
 
@@ -66,30 +63,30 @@ public class TerrariumMenu extends BaseMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        switch (id) {
-            case BUTTON_TAKE_WORKERS -> {
-                return TweezersItem.takeFromColony(player, terrarium);
-            }
-            default -> {
-                if (id < BUTTON_ASSIGNMENT) {
-                    return false;
-                }
-                int index = (id - BUTTON_ASSIGNMENT) / 20;
-                int action = (id - BUTTON_ASSIGNMENT) % 20;
-                List<Colony.Assignment> assignments = terrarium.sentAssignments();
-                if (index >= assignments.size()) {
-                    return false;
-                }
-                BlockPos pos = assignments.get(index).pos();
-                if (!(player.level().getBlockEntity(pos) instanceof StructureBlockEntity site)) {
-                    return false;
-                }
-                StructureMenu.adjust(site, action);
-            }
+        return id == BUTTON_TAKE_WORKERS && TweezersItem.takeFromColony(player, terrarium);
+    }
+
+    /**
+     * A Jobs page button ({@link AdjustSitePayload}): the site is named by its place, so a list re-sorted meanwhile can't send
+     * the click to another site. Only this colony's loaded job sites, and only the ant, mode, on/off and priority actions.
+     */
+    public boolean adjustSite(Player player, BlockPos pos, int action) {
+        if (action < 0 || action > StructureMenu.CYCLE_PRIORITY || !player.level().isLoaded(pos)
+                || !(player.level().getBlockEntity(pos) instanceof StructureBlockEntity site) || !site.kind().job().any()
+                || !terrarium.getBlockPos().equals(site.terrarium())) {
+            return false;
         }
+        StructureMenu.adjust(site, action);
+        // The Jobs page reads the colony's list: the site's new settings go in now, and out with the next coalesced sync.
+        ColonyAccess.refreshAssignment(terrarium.colony(), pos, site.requested(), site.mode().ordinal(), site.priority(), site.enabled());
         terrarium.setChanged();
-        terrarium.syncNow();
+        terrarium.syncSoon();
         return true;
+    }
+
+    /** A Jobs page click as it comes from a screen: refused from a spectator and from a screen that is no longer valid. */
+    public boolean siteButton(Player player, BlockPos pos, int action) {
+        return !player.isSpectator() && stillValid(player) && adjustSite(player, pos, action);
     }
 
     @Override

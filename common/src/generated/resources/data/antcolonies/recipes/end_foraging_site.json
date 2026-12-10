@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": {
+      "item": "minecraft:end_stone_bricks"
+    },
+    "P": {
+      "item": "antcolonies:end_trail_pheromone"
+    },
+    "V": {
+      "item": "antcolonies:void_chitin"
+    },
+    "F": {
+      "item": "antcolonies:foraging_site"
+    },
+    "Y": {
+      "item": "minecraft:ender_eye"
+    }
+  },
+  "pattern": ["EPE", "VFV", "EYE"],
+  "result": {
+    "item": "antcolonies:end_foraging_site"
+  }
+}

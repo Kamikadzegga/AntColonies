@@ -10,6 +10,7 @@
     "size": 1.05
   },
   "climate": "any",
+  "soil": "stone",
   "diet": {
     "consumption": 1.65,
     "special_food": "mineral",
@@ -19,20 +20,20 @@
     "rate": 0.03,
     "outputs": [
       {
-        "tag": "c:nuggets/osmium",
+        "tag": "forge:nuggets/osmium",
         "weight": 40
       },
       {
-        "tag": "c:raw_materials/osmium",
+        "tag": "forge:raw_materials/osmium",
         "weight": 10
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
-        "tag": "c:ingots/osmium",
-        "weight": 2,
+        "tag": "forge:ingots/osmium",
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }
@@ -58,16 +59,16 @@
     "eggs": 0.9,
     "growth": 0.9
   },
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:or",
+      "type": "forge:or",
       "values": [
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "mekanism"
         },
         {
-          "type": "neoforge:mod_loaded",
+          "type": "forge:mod_loaded",
           "modid": "alltheores"
         }
       ]
