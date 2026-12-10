@@ -1,0 +1,120 @@
+{
+  "tier": 2,
+  "category": "hunter",
+  "look": {
+    "body": "#2A1612",
+    "gaster": "#B8381A",
+    "accent": "#7AC8F0",
+    "pattern": "striped",
+    "size": 1.1
+  },
+  "climate": "any",
+  "soil": "earth",
+  "diet": {
+    "consumption": 1.3
+  },
+  "production": {
+    "rate": 0.5,
+    "outputs": [
+      {
+        "item": "minecraft:bone",
+        "weight": 14
+      },
+      {
+        "item": "minecraft:rotten_flesh",
+        "weight": 12
+      },
+      {
+        "item": "minecraft:feather",
+        "weight": 8
+      },
+      {
+        "item": "minecraft:flint",
+        "weight": 6
+      },
+      {
+        "item": "minecraft:leather",
+        "weight": 4
+      }
+    ]
+  },
+  "combat": {
+    "strength": 0.8,
+    "targets": [
+      {
+        "entity": "iceandfire:stymphalian_bird",
+        "weight": 15
+      },
+      {
+        "entity": "iceandfire:ghost",
+        "weight": 15
+      },
+      {
+        "entity": "iceandfire:siren",
+        "weight": 10
+      },
+      {
+        "entity": "iceandfire:dread_ghoul",
+        "weight": 12
+      },
+      {
+        "entity": "iceandfire:dread_thrall",
+        "weight": 13
+      }
+    ]
+  },
+  "rearing": {
+    "cost": [
+      {
+        "ingredient": "antcolonies:royal_jelly",
+        "count": 2
+      },
+      {
+        "ingredient": "iceandfire:troll_tusk",
+        "count": 4
+      }
+    ],
+    "time": 4800
+  },
+  "breeding": {
+    "eggs": 1.0,
+    "growth": 1.0
+  },
+  "signature_item": "iceandfire:troll_tusk",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "iceandfire"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "iceandfire:troll_tusk"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "iceandfire:stymphalian_bird"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "iceandfire:ghost"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "iceandfire:siren"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "iceandfire:dread_ghoul"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "iceandfire:dread_thrall"
+    }
+  ]
+}

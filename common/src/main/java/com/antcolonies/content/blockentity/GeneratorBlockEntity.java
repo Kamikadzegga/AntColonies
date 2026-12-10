@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
@@ -128,7 +129,8 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
         output = 0;
         if (burn <= 0 && room) {
             ItemStack fuel = items.get(0);
-            int duration = fuel.isEmpty() ? 0 : burnDuration(level, fuel);
+            // No fuel component, no burn time: asking would build a loot context every tick for an empty bucket left there.
+            int duration = fuel.isEmpty() || !fuel.has(DataComponents.COOKING_FUEL) ? 0 : burnDuration(level, fuel);
             if (duration > 0) {
                 burn = duration;
                 burnTotal = duration;
@@ -233,6 +235,12 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
     @Override
     protected AbstractContainerMenu createMenu(int containerId, Inventory inventory) {
         return new GeneratorMenu(containerId, inventory, this);
+    }
+
+    /** Its place, for the client's screen: written on every opening (a spectator's and a machine's too). */
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        buffer.writeBlockPos(worldPosition);
     }
 
     @Override

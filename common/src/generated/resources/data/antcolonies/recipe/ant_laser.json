@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "#c:gems/amethyst",
+    "R": "#c:storage_blocks/redstone",
+    "S": "#c:nether_stars",
+    "V": "antcolonies:void_chitin",
+    "E": "minecraft:end_rod"
+  },
+  "pattern": [" A ", "RSR", "VEV"],
+  "result": {
+    "id": "antcolonies:ant_laser"
+  }
+}

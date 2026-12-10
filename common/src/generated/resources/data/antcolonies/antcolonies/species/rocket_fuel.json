@@ -9,6 +9,7 @@
     "crop": "#6E6E58"
   },
   "climate": "hot",
+  "soil": "dark",
   "diet": {
     "consumption": 1.8
   },

@@ -2,14 +2,18 @@ package com.antcolonies.content.blockentity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import com.antcolonies.colony.network.ConnectorNote;
 import com.antcolonies.core.config.AntConfig;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.util.StringUtil;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 
 /** A Colony Connector's saved settings, and what it moved lately (for its screen and the Network page). */
 public final class ConnectorSettings {
@@ -57,6 +61,15 @@ public final class ConnectorSettings {
     public final int[] stock = new int[FILTER_SLOTS];
     /** Saved before the filter became marks: its slots still hold real items, to be handed back. */
     public boolean heldItems;
+    /** Its owner: it trades only with their connectors and their team's. Null until a player places or claims it. */
+    public @Nullable UUID owner;
+    /** The owner's name when they took it, for the screen. */
+    public String ownerName = "";
+    /**
+     * With no owner, whether it trades with every connector as connectors did before owners: only one from a world saved
+     * before owners, until a player claims it. A new one is closed (trades with none) until a player places or claims it.
+     */
+    public boolean open;
 
     // --- What it moved (not saved): per minute, smoothed over the last passes ---
     public double foodIn;
@@ -128,6 +141,13 @@ public final class ConnectorSettings {
         }
         ValueOutput.TypedOutputList<BlockPos> list = child.list("targets", BlockPos.CODEC);
         targets.forEach(list::add);
+        if (owner != null) {
+            child.store("owner", UUIDUtil.CODEC, owner);
+            child.putString("owner_name", ownerName);
+        } else if (!open) {
+            // Saved without an owner but not from before owners: it stays closed when loaded.
+            child.putBoolean("unowned", true);
+        }
     }
 
     public void load(ValueInput input) {
@@ -152,12 +172,22 @@ public final class ConnectorSettings {
             List<BlockPos> list = new ArrayList<>();
             child.listOrEmpty("targets", BlockPos.CODEC).forEach(list::add);
             targets = List.copyOf(list);
+            owner = child.read("owner", UUIDUtil.CODEC).orElse(null);
+            ownerName = owner == null ? "" : child.getStringOr("owner_name", "");
+            open = owner == null && !child.getBooleanOr("unowned", false);
         });
     }
 
-    /** A typed name, trimmed to what the screens have room for. */
+    /** Makes a player its owner: it now trades only with their connectors and their team's (and ones from before owners). */
+    public void claim(UUID player, String name) {
+        owner = player;
+        ownerName = name;
+        open = false;
+    }
+
+    /** A typed name without formatting codes or control characters, trimmed to what the screens have room for. */
     public static String clean(String typed) {
-        String trimmed = typed.strip();
+        String trimmed = StringUtil.filterText(typed).strip();
         return trimmed.length() > MAX_NAME ? trimmed.substring(0, MAX_NAME) : trimmed;
     }
 }

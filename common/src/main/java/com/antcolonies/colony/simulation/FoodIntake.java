@@ -21,14 +21,16 @@ final class FoodIntake {
 
     static Result take(ColonySimulator.Step step, double capacity) {
         Colony colony = step.colony;
-        double specialRoom = capacity / 4;
+        double specialRoom = capacity * Colony.SPECIAL_FOOD_ROOM;
         // Food over the room (a Storage in an unloaded chunk shrank it) is kept: nothing more is eaten until it is back under.
         double food = ColonyAccess.food(colony);
         double special = ColonyAccess.specialFood(colony);
         double eaten = 0;
         double specialEaten = 0;
-        if (AntConfig.get(AntConfig.STORAGE_FEEDING)) {
-            String diet = step.species.diet().specialKind();
+        String diet = step.species.diet().specialKind();
+        // With no room for either food, nothing in the stores could be eaten: no need to look.
+        boolean room = food < capacity || !diet.isEmpty() && special < specialRoom;
+        if (AntConfig.get(AntConfig.STORAGE_FEEDING) && room) {
             List<StructureBlockEntity> stores = new ArrayList<>(step.of(StructureKind.STORAGE));
             for (StructureKind kind : StructureKind.SITE_STORES) {
                 stores.addAll(step.of(kind));

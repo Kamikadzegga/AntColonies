@@ -55,6 +55,11 @@ tasks.withType(Jar).configureEach {
     archiveVersion = "${minecraft_version}.${mod_version}"
 }
 
+// The release jar carries the license, as MIT asks.
+tasks.named('jar') {
+    from('LICENSE')
+}
+
 // Minecraft 26.3 ships Java 25.
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 

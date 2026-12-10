@@ -1,0 +1,31 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "antcolonies:block/glass_stain",
+    "stain": {
+      "force_translucent": true,
+      "sprite": "antcolonies:block/glass_stain"
+    },
+    "rim": {
+      "force_translucent": true,
+      "sprite": "antcolonies:block/glass_stain_rim"
+    }
+  },
+  "elements": [
+    {
+      "from": [0.0, 0.0, 0.3],
+      "to": [16.0, 16.0, 0.45],
+      "shade_direction_override": "up",
+      "faces": {
+        "north": {
+          "texture": "#stain",
+          "tintindex": 0
+        },
+        "south": {
+          "texture": "#stain",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

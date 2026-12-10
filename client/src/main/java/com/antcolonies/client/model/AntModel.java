@@ -4,6 +4,7 @@ import com.antcolonies.AntColonies;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -61,6 +62,8 @@ public final class AntModel {
     private final Map<String, ModelPart> wearHeads = new HashMap<>();
     private final Map<String, ModelPart> wearGasters = new HashMap<>();
     private final Set<String> gasterWears = new HashSet<>();
+    /** The propeller of the cap that has one. */
+    private final ModelPart propeller;
     public final ModelPart[] femurs = new ModelPart[6];
     public final ModelPart[] tibias = new ModelPart[6];
     public final ModelPart[] antennae = new ModelPart[2];
@@ -115,10 +118,26 @@ public final class AntModel {
                 gasterWears.add(name);
             }
         }
+        propeller = wearPart(CostumeParts.PROPELLER_CAP, CostumeParts.PROPELLER);
         bodyRest = body.storePose();
         gasterRest = gaster.storePose();
         cropRest = crop.storePose();
         headRest = head.storePose();
+    }
+
+    /** One box of a wear on the head, by the name CostumeParts gives it. */
+    private ModelPart wearPart(String wear, String name) {
+        List<CostumeParts.Part> parts = CostumeParts.parts(wear, dims(Shape.of(caste)));
+        for (int i = 0; i < parts.size(); i++) {
+            if (parts.get(i).name().equals(name)) {
+                return wearHeads.get(wear).getChild("part" + i);
+            }
+        }
+        throw new IllegalStateException("No part " + name + " in " + wear);
+    }
+
+    private static CostumeParts.Dims dims(Shape s) {
+        return new CostumeParts.Dims(s.thoraxW(), s.thoraxH(), s.thoraxL(), s.headW(), s.headH(), s.headL(), s.gasterW(), s.gasterH(), s.gasterL());
     }
 
     public static LayerDefinition create(Caste caste) {
@@ -173,18 +192,9 @@ public final class AntModel {
         }
         // The gaster hangs from the petiole; drawn on its own in the gaster color.
         PartPose gasterPose = PartPose.offsetAndRotation(0, -s.bodyHeight() - 0.6F, halfL + 2.2F, s.gasterTilt(), 0, 0);
-        root.addOrReplaceChild("gaster", CubeListBuilder.create().texOffs(0, 20)
-                        .addBox(-s.gasterW() / 2, -s.gasterH() / 2, 0, s.gasterW(), s.gasterH(), s.gasterL())
-                        // The tip, narrower.
-                        .texOffs(52, 20).addBox(-s.gasterW() / 2 + 1.2F, -s.gasterH() / 2 + 1.2F, s.gasterL(), s.gasterW() - 2.4F, s.gasterH() - 2.4F, 1.5F)
-                        // The front, narrower, where it joins the petiole.
-                        .texOffs(52, 28).addBox(-s.gasterW() / 2 + 1.2F, -s.gasterH() / 2 + 1.2F, -1.2F, s.gasterW() - 2.4F, s.gasterH() - 2.4F, 1.2F)
-                        // A second, crossed box rounds the gaster off (an octagon seen from the front).
-                        .texOffs(64, 36).addBox(-s.gasterW() / 2 + 0.8F, -s.gasterH() / 2 - 0.4F, 1, s.gasterW() - 1.6F, s.gasterH() + 0.8F, s.gasterL() - 2)
-                        .texOffs(64, 36).addBox(-s.gasterW() / 2 - 0.4F, -s.gasterH() / 2 + 0.8F, 1, s.gasterW() + 0.8F, s.gasterH() - 1.6F, s.gasterL() - 2),
-                gasterPose);
-        root.addOrReplaceChild("pattern", CubeListBuilder.create().texOffs(0, 20)
-                .addBox(-s.gasterW() / 2, -s.gasterH() / 2, 0, s.gasterW(), s.gasterH(), s.gasterL(), new CubeDeformation(0.12F)), gasterPose);
+        root.addOrReplaceChild("gaster", gasterBoxes(s, CubeDeformation.NONE), gasterPose);
+        // The pattern lies a little proud of every gaster box, so the rounding boxes do not hide it (TexGen.patterns).
+        root.addOrReplaceChild("pattern", gasterBoxes(s, new CubeDeformation(0.12F)), gasterPose);
         // Crystal growths of mineral species, on the thorax and along the gaster.
         PartDefinition crystalsBody = root.addOrReplaceChild("crystals_body", CubeListBuilder.create(), PartPose.offset(0, -s.bodyHeight(), 0));
         crystalsBody.addOrReplaceChild("c0", CubeListBuilder.create().texOffs(0, 48).addBox(-1, -3.5F, -1, 2, 3.5F, 2),
@@ -199,8 +209,7 @@ public final class AntModel {
         crystalsGaster.addOrReplaceChild("c2", CubeListBuilder.create().texOffs(0, 48).addBox(-0.8F, -2.8F, -0.8F, 1.6F, 2.8F, 1.6F),
                 PartPose.offsetAndRotation(1.5F, -s.gasterH() / 2 + 0.7F, s.gasterL() * 0.7F, -0.6F, -0.4F, 0.45F));
         // Costumes: every costume's parts are in the mesh, each set under roots of its own that follow the body and the gaster.
-        CostumeParts.Dims dims = new CostumeParts.Dims(s.thoraxW(), s.thoraxH(), s.thoraxL(), s.headW(), s.headH(), s.headL(), s.gasterW(),
-                s.gasterH(), s.gasterL());
+        CostumeParts.Dims dims = dims(s);
         for (String name : CostumeParts.NAMES) {
             addParts(root, "costume_" + name, name, dims, s, gasterPose);
         }
@@ -224,6 +233,17 @@ public final class AntModel {
         }
         root.addOrReplaceChild("crop_plates", plates, cropPose);
         return LayerDefinition.create(mesh, TEXTURE_WIDTH, TEXTURE_HEIGHT);
+    }
+
+    /** The gaster's boxes: the main box, the narrower tip and front, and two crossed boxes that round it off. */
+    private static CubeListBuilder gasterBoxes(Shape s, CubeDeformation grow) {
+        return CubeListBuilder.create().texOffs(0, 20)
+                .addBox(-s.gasterW() / 2, -s.gasterH() / 2, 0, s.gasterW(), s.gasterH(), s.gasterL(), grow)
+                .texOffs(52, 20).addBox(-s.gasterW() / 2 + 1.2F, -s.gasterH() / 2 + 1.2F, s.gasterL(), s.gasterW() - 2.4F, s.gasterH() - 2.4F, 1.5F, grow)
+                .texOffs(52, 28).addBox(-s.gasterW() / 2 + 1.2F, -s.gasterH() / 2 + 1.2F, -1.2F, s.gasterW() - 2.4F, s.gasterH() - 2.4F, 1.2F, grow)
+                // Crossed so the gaster is an octagon seen from the front.
+                .texOffs(64, 36).addBox(-s.gasterW() / 2 + 0.8F, -s.gasterH() / 2 - 0.4F, 1, s.gasterW() - 1.6F, s.gasterH() + 0.8F, s.gasterL() - 2, grow)
+                .texOffs(64, 36).addBox(-s.gasterW() / 2 - 0.4F, -s.gasterH() / 2 + 0.8F, 1, s.gasterW() + 0.8F, s.gasterH() - 1.6F, s.gasterL() - 2, grow);
     }
 
     /** One costume's or wear's boxes, under roots of its own that follow the body and the gaster. */
@@ -274,6 +294,15 @@ public final class AntModel {
         return Shape.of(caste).gasterL() * (caste == Caste.QUEEN ? 1.1F : 1.25F);
     }
 
+    /** How far the femurs sink when the ant flies, and how far the legs trail back (radians). */
+    private static final float FLY_HANG = 0.8F;
+    private static final float FLY_TRAIL = 0.2F;
+
+    /** How fast a cap's propeller turns (radians a tick), and how far and how fast a halo rises and sinks (units, radians a tick). */
+    private static final float PROPELLER_SPIN = 0.45F;
+    private static final float HALO_BOB = 0.3F;
+    private static final float HALO_BOB_SPEED = 0.09F;
+
     /** The pose the parts are in: the same one again changes nothing. */
     private AntPose posed;
 
@@ -310,6 +339,15 @@ public final class AntModel {
                 tibias[i].zRot += -side * 0.8F * pose.groom;
             }
         }
+        // In the air the legs hang down and trail a little.
+        if (pose.fly > 0) {
+            for (int i = 0; i < 6; i++) {
+                float side = i % 2 == 0 ? -1 : 1;
+                femurs[i].zRot += side * FLY_HANG * pose.fly;
+                femurs[i].yRot -= side * FLY_TRAIL * pose.fly;
+                tibias[i].zRot -= side * FLY_HANG * 0.4F * pose.fly;
+            }
+        }
         float bob = Mth.sin(phase * 2) * 0.25F * walk;
         body.y += bob + pose.bounce;
         gaster.y += bob + pose.bounce;
@@ -330,6 +368,7 @@ public final class AntModel {
             float side = i == 0 ? -1 : 1;
             antennae[i].loadPose(antennaRest[i]);
             mandibles[i].loadPose(mandibleRest[i]);
+            mandibles[i].visible = !pose.noMandibles;
             float wave = Mth.sin(pose.time * (0.21F + i * 0.04F) + i * 1.7F + pose.seed);
             antennae[i].xRot += wave * 0.18F * (1 + pose.alert) * (1 - pose.droop * 0.7F) + pose.droop * 0.85F;
             antennae[i].yRot += -side * Mth.cos(pose.time * 0.17F + i + pose.seed) * 0.15F;
@@ -357,6 +396,11 @@ public final class AntModel {
             onGaster.loadPose(gaster.storePose());
             onGaster.xScale = gaster.xScale;
             onGaster.yScale = gaster.yScale;
+            if (name.equals(CostumeParts.PROPELLER_CAP)) {
+                propeller.yRot = pose.time * PROPELLER_SPIN;
+            } else if (name.equals(CostumeParts.HALO) || name.equals(CostumeParts.HALO_GLOW)) {
+                wearHeads.get(name).y += Mth.sin(pose.time * HALO_BOB_SPEED + pose.seed) * HALO_BOB;
+            }
         }
         // The crop keeps its rest pose and size whatever the ant does: it only bobs and tilts with the body.
         crop.loadPose(cropRest);
@@ -400,6 +444,15 @@ public final class AntModel {
     public float[] mouth() {
         Shape s = Shape.of(caste);
         return new float[] {0, -s.bodyHeight() + 0.8F, -s.thoraxL() / 2 - s.headL() - 1.4F};
+    }
+
+    /** How tall the ant stands, in units: the highest of its head, thorax hump and gaster. */
+    public static float height(Caste caste) {
+        Shape s = Shape.of(caste);
+        float head = s.bodyHeight() + 0.8F + s.headH() / 2 + 0.5F;
+        float thorax = s.bodyHeight() + s.thoraxH() / 2 + 1;
+        float gaster = s.bodyHeight() + 0.6F + s.gasterH() / 2 + 0.4F;
+        return Math.max(head, Math.max(thorax, gaster));
     }
 
     /** How long the ant is, in units (for scaling it to a size). */

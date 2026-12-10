@@ -1,0 +1,310 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "antcolonies:block/terrarium_wood",
+    "frame": "antcolonies:block/terrarium_wood",
+    "soil": "antcolonies:block/anthill_soil",
+    "top": "antcolonies:block/tunnel_gallery_top",
+    "mound": "antcolonies:block/tunnel_gallery_mound"
+  },
+  "elements": [
+    {
+      "from": [0.0, 0.0, 0.0],
+      "to": [16.0, 2.0, 16.0],
+      "faces": {
+        "down": {
+          "texture": "#frame"
+        },
+        "up": {
+          "texture": "#frame"
+        },
+        "north": {
+          "texture": "#frame"
+        },
+        "south": {
+          "texture": "#frame"
+        },
+        "west": {
+          "texture": "#frame"
+        },
+        "east": {
+          "texture": "#frame"
+        }
+      }
+    },
+    {
+      "from": [1.0, 2.0, 1.0],
+      "to": [15.0, 5.0, 15.0],
+      "faces": {
+        "down": {
+          "texture": "#top"
+        },
+        "up": {
+          "texture": "#top"
+        },
+        "north": {
+          "texture": "#soil"
+        },
+        "south": {
+          "texture": "#soil"
+        },
+        "west": {
+          "texture": "#soil"
+        },
+        "east": {
+          "texture": "#soil"
+        }
+      }
+    },
+    {
+      "from": [0.0, 2.0, 0.0],
+      "to": [2.0, 16.0, 2.0],
+      "faces": {
+        "down": {
+          "texture": "#frame"
+        },
+        "up": {
+          "texture": "#frame"
+        },
+        "north": {
+          "texture": "#frame"
+        },
+        "south": {
+          "texture": "#frame"
+        },
+        "west": {
+          "texture": "#frame"
+        },
+        "east": {
+          "texture": "#frame"
+        }
+      }
+    },
+    {
+      "from": [0.0, 2.0, 14.0],
+      "to": [2.0, 16.0, 16.0],
+      "faces": {
+        "down": {
+          "texture": "#frame"
+        },
+        "up": {
+          "texture": "#frame"
+        },
+        "north": {
+          "texture": "#frame"
+        },
+        "south": {
+          "texture": "#frame"
+        },
+        "west": {
+          "texture": "#frame"
+        },
+        "east": {
+          "texture": "#frame"
+        }
+      }
+    },
+    {
+      "from": [14.0, 2.0, 14.0],
+      "to": [16.0, 16.0, 16.0],
+      "faces": {
+        "down": {
+          "texture": "#frame"
+        },
+        "up": {
+          "texture": "#frame"
+        },
+        "north": {
+          "texture": "#frame"
+        },
+        "south": {
+          "texture": "#frame"
+        },
+        "west": {
+          "texture": "#frame"
+        },
+        "east": {
+          "texture": "#frame"
+        }
+      }
+    },
+    {
+      "from": [0.0, 14.0, 2.0],
+      "to": [2.0, 16.0, 14.0],
+      "faces": {
+        "down": {
+          "texture": "#frame"
+        },
+        "up": {
+          "texture": "#frame"
+        },
+        "north": {
+          "texture": "#frame"
+        },
+        "south": {
+          "texture": "#frame"
+        },
+        "west": {
+          "texture": "#frame"
+        },
+        "east": {
+          "texture": "#frame"
+        }
+      }
+    },
+    {
+      "from": [2.0, 14.0, 14.0],
+      "to": [14.0, 16.0, 16.0],
+      "faces": {
+        "down": {
+          "texture": "#frame"
+        },
+        "up": {
+          "texture": "#frame"
+        },
+        "north": {
+          "texture": "#frame"
+        },
+        "south": {
+          "texture": "#frame"
+        },
+        "west": {
+          "texture": "#frame"
+        },
+        "east": {
+          "texture": "#frame"
+        }
+      }
+    },
+    {
+      "from": [2.0, 5.0, 4.0],
+      "to": [13.0, 8.5, 14.0],
+      "faces": {
+        "down": {
+          "texture": "#mound"
+        },
+        "up": {
+          "texture": "#mound"
+        },
+        "north": {
+          "texture": "#mound"
+        },
+        "south": {
+          "texture": "#mound"
+        },
+        "west": {
+          "texture": "#mound"
+        },
+        "east": {
+          "texture": "#mound"
+        }
+      }
+    },
+    {
+      "from": [3.5, 8.5, 6.0],
+      "to": [11.0, 11.5, 12.5],
+      "faces": {
+        "down": {
+          "texture": "#mound"
+        },
+        "up": {
+          "texture": "#mound"
+        },
+        "north": {
+          "texture": "#mound"
+        },
+        "south": {
+          "texture": "#mound"
+        },
+        "west": {
+          "texture": "#mound"
+        },
+        "east": {
+          "texture": "#mound"
+        }
+      }
+    },
+    {
+      "from": [5.5, 11.5, 7.5],
+      "to": [9.5, 13.0, 11.5],
+      "faces": {
+        "up": {
+          "uv": [0.0, 0.0, 4.0, 4.0],
+          "texture": "#mound"
+        },
+        "north": {
+          "texture": "#mound"
+        },
+        "south": {
+          "texture": "#mound"
+        },
+        "west": {
+          "texture": "#mound"
+        },
+        "east": {
+          "texture": "#mound"
+        }
+      }
+    },
+    {
+      "from": [3.0, 5.0, 3.98],
+      "to": [6.0, 8.0, 4.0],
+      "faces": {
+        "north": {
+          "uv": [4.0, 0.0, 7.0, 3.0],
+          "texture": "#mound"
+        }
+      }
+    },
+    {
+      "from": [8.5, 5.0, 3.98],
+      "to": [11.5, 8.0, 4.0],
+      "faces": {
+        "north": {
+          "uv": [4.0, 0.0, 7.0, 3.0],
+          "texture": "#mound"
+        }
+      }
+    },
+    {
+      "from": [13.0, 5.0, 6.0],
+      "to": [13.02, 8.0, 9.0],
+      "faces": {
+        "east": {
+          "uv": [4.0, 0.0, 7.0, 3.0],
+          "texture": "#mound"
+        }
+      }
+    },
+    {
+      "from": [13.0, 5.0, 10.5],
+      "to": [13.02, 7.0, 12.5],
+      "faces": {
+        "east": {
+          "uv": [4.0, 0.0, 6.0, 2.0],
+          "texture": "#mound"
+        }
+      }
+    },
+    {
+      "from": [6.0, 8.5, 5.98],
+      "to": [9.0, 10.5, 6.0],
+      "faces": {
+        "north": {
+          "uv": [4.0, 0.0, 7.0, 2.0],
+          "texture": "#mound"
+        }
+      }
+    },
+    {
+      "from": [11.0, 8.5, 8.0],
+      "to": [11.02, 10.5, 11.0],
+      "faces": {
+        "east": {
+          "uv": [4.0, 0.0, 7.0, 2.0],
+          "texture": "#mound"
+        }
+      }
+    }
+  ]
+}

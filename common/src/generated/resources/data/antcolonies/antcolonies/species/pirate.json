@@ -10,6 +10,7 @@
     "costume": "pirate"
   },
   "climate": "temperate",
+  "soil": "sand",
   "diet": {
     "consumption": 1.2
   },
@@ -18,7 +19,7 @@
     "outputs": [
       {
         "item": "minecraft:sand",
-        "weight": 20
+        "weight": 6.667
       },
       {
         "item": "minecraft:gold_nugget",
@@ -34,7 +35,7 @@
       },
       {
         "item": "minecraft:emerald",
-        "weight": 0.05,
+        "weight": 0.25,
         "min_stage": 3,
         "special": true
       },
@@ -45,13 +46,13 @@
       },
       {
         "item": "minecraft:nautilus_shell",
-        "weight": 0.3,
+        "weight": 1.5,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:heart_of_the_sea",
-        "weight": 0.01,
+        "weight": 0.05,
         "min_stage": 4,
         "special": true
       }

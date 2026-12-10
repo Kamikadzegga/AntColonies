@@ -22,7 +22,7 @@ public record RenameConnectorPayload(String name) implements CustomPacketPayload
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(TYPE, STREAM_CODEC, RenameConnectorPayload::handle);
+        event.registrar(AntColonies.NETWORK_VERSION).playToServer(TYPE, STREAM_CODEC, RenameConnectorPayload::handle);
     }
 
     private static void handle(RenameConnectorPayload payload, IPayloadContext context) {

@@ -9,6 +9,7 @@
   },
   "climate": "hot",
   "spawn_biomes": "antcolonies:spawns/desert",
+  "soil": "sand",
   "diet": {
     "consumption": 0.85
   },
@@ -17,7 +18,7 @@
     "outputs": [
       {
         "item": "minecraft:sand",
-        "weight": 34
+        "weight": 11.333
       },
       {
         "item": "minecraft:red_sand",
@@ -37,7 +38,7 @@
       },
       {
         "item": "minecraft:gold_nugget",
-        "weight": 2,
+        "weight": 4,
         "min_stage": 3,
         "special": true
       }

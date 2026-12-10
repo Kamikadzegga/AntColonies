@@ -46,6 +46,15 @@ public class AntCategory extends AbstractRecipeCategory<AntRecipe> {
         return IRecipeType.create(AntColonies.id(name), AntRecipe.class);
     }
 
+    /** The slot rows a category needs: its usual rows, or more when an entry has more inputs than they hold (a JEI category is one height). */
+    public static int rowsFor(List<AntRecipe> recipes, int rows) {
+        int needed = rows;
+        for (AntRecipe recipe : recipes) {
+            needed = Math.max(needed, (recipe.inputs().size() + INPUT_COLUMNS - 1) / INPUT_COLUMNS);
+        }
+        return needed;
+    }
+
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, AntRecipe recipe, IFocusGroup focuses) {
         for (int i = 0; i < recipe.inputs().size(); i++) {
@@ -93,8 +102,12 @@ public class AntCategory extends AbstractRecipeCategory<AntRecipe> {
             wrapped.addAll(font.getSplitter().splitLines(line, WIDTH, Style.EMPTY));
         }
         for (int i = 0; i < Math.min(textLines, wrapped.size()); i++) {
-            var text = builder.addText(wrapped.get(i), WIDTH, 10).setPosition(0, y + i * 10).setColor(TEXT_COLOR);
-            if (i == textLines - 1 && wrapped.size() > textLines) {
+            boolean more = i == textLines - 1 && wrapped.size() > textLines;
+            // The last line that fits ends in "..." when more follows.
+            FormattedText line = more ? FormattedText.composite(font.substrByWidth(wrapped.get(i), WIDTH - font.width("...")), FormattedText.of("..."))
+                    : wrapped.get(i);
+            var text = builder.addText(line, WIDTH, 10).setPosition(0, y + i * 10).setColor(TEXT_COLOR);
+            if (more) {
                 text.setTooltip(recipe.lines());
             }
         }

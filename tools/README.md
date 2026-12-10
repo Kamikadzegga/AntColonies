@@ -11,6 +11,23 @@ overwrites its output, so change the program, not the files it writes.
 
 All art is pixel art painted in code, so it can be changed, rescaled or recoloured and generated again at any time.
 
+## Balancing what colonies find
+
+A species' foraging table is written in `DataGen.java` with its own weights, and `rebalanced()` adjusts them when the
+species file is written. Change the constants beside it and run `DataGen` again; the per-species weights stay as they are.
+
+| Constant | Now | What it does |
+|---|---|---|
+| `RARE_FIND_BOOST` | 5 | Multiplies every rare (`asSpecial()`) find of species above `EARLY_TIER` |
+| `EARLY_RARE_FIND_BOOST` | 2 | The same for species of tier `EARLY_TIER` and below |
+| `EARLY_TIER` | 1 | Highest tier that counts as early (tier 0 biome ants, tier 1 basics and iron-like metals) |
+| `FILLER_SHARE` | 1/3 | Share of their weight the `FILLER` blocks keep (cobblestone, netherrack, end stone, dirt, sand and the like) |
+| `FILLER` | 14 items | Which items count as filler |
+
+Only a species' own Foraging Site table is changed: expeditions (`expedition/*.json`) and Harvesting Site harvests keep
+their written weights. The Wither Ant's Nether Star is written as 0.05 and comes out at 0.25. A maxed Wither colony
+(32 chambers, every upgrade, level 10 traits) finds about 2,500 Nether Stars an hour at these settings.
+
 ## Adding a fluid for Liquid Ants
 
 One row in each of two places, with the same name. Then run `DataGen` and `TexGen`.
@@ -36,6 +53,14 @@ A species is made in the Genetic Laboratory, and not by feeding, when it has a r
 
 A gene gets its research from its row in `mutations()`, and its tier and hint from `GENE_RESEARCH`. DataGen stops when
 a catalyst mutation has no row there.
+
+## Adding a hunter of another mod's mobs
+
+One `moddedHunter(...)` call in `moddedHunters()`: the species, its targets, the mod, and what it is made from (the
+hunter, the fed drop, the world or `null`). It writes the species, its evolution and research, and load conditions on
+the mod, the fed drop and every target. DataGen stops when a target is not of that mod, when a built-in species hunts
+another mod's mob, or, if `gametest/tools/runners/guard-fights/guard-mobs-atm11.tsv` is there, when a target is not a
+mob of that list or is a boss. Add the id and mod to `ModdedHunterGameTests` and `species_data_loads`.
 
 ## The nest behind the glass
 

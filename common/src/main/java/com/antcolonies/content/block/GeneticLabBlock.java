@@ -74,7 +74,7 @@ public class GeneticLabBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof GeneticLabBlockEntity lab) {
-            player.openMenu(lab, pos);
+            player.openMenu(lab);
         }
         return InteractionResult.SUCCESS;
     }

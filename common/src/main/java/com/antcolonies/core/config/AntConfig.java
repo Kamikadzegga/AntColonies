@@ -1,9 +1,22 @@
 package com.antcolonies.core.config;
 
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import com.antcolonies.colony.upgrade.UpgradeType;
+import com.electronwill.nightconfig.core.CommentedConfig;
+import com.electronwill.nightconfig.toml.TomlParser;
 
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.IConfigSpec.ILoadedConfig;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /** Every number the simulation uses. Getters fall back to the defaults before the files are loaded (game tests, early world loading). */
@@ -18,9 +31,11 @@ public final class AntConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> SIMULATION_UPGRADE_MINUTES;
     public static final ModConfigSpec.LongValue MAX_COLONY_POPULATION;
     public static final ModConfigSpec.IntValue MAX_CHAMBERS;
+    public static final ModConfigSpec.IntValue MAX_DECOR_BLOCKS;
 
     // --- Population ---
     public static final ModConfigSpec.IntValue TERRARIUM_CAPACITY;
+    public static final ModConfigSpec.IntValue TERRARIUM_CAPACITY_PER_UPGRADE;
     public static final ModConfigSpec.IntValue NEST_ADULT_CAPACITY;
     public static final ModConfigSpec.IntValue NEST_LARVAE_CAPACITY;
     public static final ModConfigSpec.DoubleValue NEST_GROWTH_BONUS;
@@ -32,6 +47,8 @@ public final class AntConfig {
     public static final ModConfigSpec.DoubleValue MAINTENANCE_FRACTION;
     public static final ModConfigSpec.DoubleValue ADULT_LIFESPAN_MINUTES;
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> STAGE_POPULATIONS;
+    public static final ModConfigSpec.DoubleValue STAGE_EARN_MINUTES;
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> BREEDING_GROWTH_PERCENT;
     public static final ModConfigSpec.IntValue CLUSTER_BROOD;
     public static final ModConfigSpec.IntValue TWEEZERS_ANTS;
 
@@ -62,6 +79,7 @@ public final class AntConfig {
     public static final ModConfigSpec.IntValue CONNECTOR_FOOD_PACKAGE;
     public static final ModConfigSpec.IntValue CONNECTOR_ITEM_PACKAGE;
     public static final ModConfigSpec.IntValue CONNECTOR_RANGE;
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> RANGE_UPGRADE_PERCENT;
 
     // --- Production ---
     public static final ModConfigSpec.DoubleValue POPULATION_EXPONENT;
@@ -133,6 +151,10 @@ public final class AntConfig {
     public static final ModConfigSpec.IntValue GUARD_COST;
     public static final ModConfigSpec.IntValue COMPANION_MAX;
     public static final ModConfigSpec.DoubleValue COMPANION_REGEN;
+    public static final ModConfigSpec.DoubleValue COMPANION_BLAST;
+    public static final ModConfigSpec.DoubleValue LASER_SECONDS;
+    public static final ModConfigSpec.DoubleValue LASER_DAMAGE;
+    public static final ModConfigSpec.DoubleValue JAWS_DAMAGE;
     public static final ModConfigSpec.IntValue COMPANION_MAX_LEVEL;
     public static final ModConfigSpec.DoubleValue COMPANION_XP;
     public static final ModConfigSpec.DoubleValue COMPANION_XP_BASE;
@@ -179,10 +201,15 @@ public final class AntConfig {
                 .defineInRange("maxColonyPopulation", 1_000_000L, 100L, 100_000_000L);
         MAX_CHAMBERS = s.comment("Most chambers one colony takes. Touching chambers beyond it (the furthest from the Formicarium) don't join.")
                 .defineInRange("maxChambers", 32, 1, 512);
+        MAX_DECOR_BLOCKS = s.comment("Most decorative blocks (Tunnel Gallery and the like) one colony takes, apart from its chambers.",
+                        "Those beyond it (the furthest from the Formicarium) don't join, and nothing joins through them.")
+                .defineInRange("maxDecorBlocks", 64, 0, 512);
         s.pop();
 
         s.push("population");
         TERRARIUM_CAPACITY = s.comment("Adults a Formicarium houses on its own.").defineInRange("terrariumCapacity", 60, 1, 100000);
+        TERRARIUM_CAPACITY_PER_UPGRADE = s.comment("Adults each Population Upgrade tier in the Formicarium adds.")
+                .defineInRange("terrariumCapacityPerUpgrade", 1000, 0, 1000000);
         NEST_ADULT_CAPACITY = s.comment("Adults each Nest Chamber adds (plus half as many again per Population Upgrade tier).")
                 .defineInRange("nestChamberAdults", 3000, 1, 1000000);
         NEST_LARVAE_CAPACITY = s.comment("Larvae each Nest Chamber holds on top of the Formicarium's own room.")
@@ -201,9 +228,17 @@ public final class AntConfig {
                 .defineInRange("maintenanceFraction", 0.05, 0, 0.9);
         ADULT_LIFESPAN_MINUTES = s.comment("Average minutes an adult ant lives. A colony without a Queen dwindles; with one, eggs replace the dead.")
                 .defineInRange("adultLifespanMinutes", 240.0, 1, 1000000);
-        STAGE_POPULATIONS = s.comment("Adults a colony needs for stages 2, 3 and 4 (stage 4 also needs a mineral or better species,",
-                        "or average genetics of 5 or more).")
+        STAGE_POPULATIONS = s.comment("Adults a colony needs for stages 2, 3 and 4 at once (stage 4 also needs a mineral or better species,",
+                        "or average genetics of 5 or more). A colony that can't grow that big earns the stage over time: see stageEarnMinutes.")
                 .defineList("stagePopulations", List.of(100, 1000, 5000), () -> 100, o -> o instanceof Integer i && i >= 0);
+        STAGE_EARN_MINUTES = s.comment("Minutes a colony at its limit (room or laying) 5% short of its next stage takes to earn it anyway;",
+                        "10% short takes four times as long, 20% short sixteen times. A basic species' Queen counts short of stage 4 by her genetics",
+                        "(average 3 of the 5 needed: 40% short). 0 = stages only by adults.")
+                .defineInRange("stageEarnMinutes", 10.0, 0, 100000);
+        BREEDING_GROWTH_PERCENT = s.comment("How much faster a Formicarium with a Breeding Upgrade of tier 1, 2, 3 and 4 grows its Queen into a bigger",
+                        "stage (queenGrowthMinutes) and earns a stage (stageEarnMinutes), in percent. A shorter list repeats its last entry;",
+                        "an empty one turns this off. Breeding Upgrades in Nest Chambers don't count.")
+                .defineList("breedingGrowthPercent", List.of(25, 50, 75, 100), () -> 25, o -> o instanceof Integer i && i >= 0);
         CLUSTER_BROOD = s.comment("Eggs (Ant Egg Cluster) or larvae (Larva Cluster) one brood cluster from an anthill gives a colony of its species.")
                 .defineInRange("clusterBrood", 3, 1, 10000);
         TWEEZERS_ANTS = s.comment("Workers Tweezers take from a colony into a Test Tube in one use (a tube holds up to 1000).")
@@ -214,7 +249,9 @@ public final class AntConfig {
         QUEEN_FOOD = s.comment("Food a Queen eats per minute.").defineInRange("queen", 2.0, 0, 10000);
         WORKER_FOOD = s.comment("Food a working worker eats per minute.").defineInRange("worker", 0.02, 0, 100);
         HUNTER_FOOD = s.comment("Food an ant hunting at a Hunting Ground eats per minute.").defineInRange("hunter", 0.05, 0, 100);
-        HUNT_FOOD = s.comment("Food a colony gets from each mob its hunters catch (they feed on it).").defineInRange("huntFood", 40.0, 0, 100000);
+        HUNT_FOOD = s.comment("Food a colony gets from each mob its hunters catch (they feed on it). Farming stays the main food job;",
+                        "hunting mostly brings loot.")
+                .defineInRange("huntFoodPerCatch", 10.0, 0, 100000);
         LARVA_FOOD = s.comment("Food a larva eats per minute.").defineInRange("larva", 0.015, 0, 100);
         IDLE_ACTIVITY = s.comment("How much an ant without a job eats, compared to a busy one.").defineInRange("idleActivity", 0.5, 0, 1);
         TERRARIUM_FOOD_CAPACITY = s.comment("Food a Formicarium stores on its own.").defineInRange("terrariumFoodCapacity", 2000, 1, Integer.MAX_VALUE);
@@ -253,9 +290,9 @@ public final class AntConfig {
                         "1 = no softening; 0.6 turns x20 into x6.")
                 .defineInRange("bonusExponent", 0.6, 0.1, 1.0);
         SITE_BASE_CAPACITY = s.comment("Ants one Foraging Site, Harvesting Site or Hunting Ground takes before Population Upgrades.")
-                .defineInRange("chamberBaseCapacity", 256, 1, 1000000);
+                .defineInRange("siteBaseCapacity", 256, 1, 1000000);
         SITE_CAPACITY_PER_UPGRADE = s.comment("Ants each Population Upgrade tier adds to one of those sites.")
-                .defineInRange("chamberCapacityPerUpgrade", 400, 0, 1000000);
+                .defineInRange("siteCapacityPerUpgrade", 400, 0, 1000000);
         SCAVENGE_ROLLS = s.comment("Foraging finds per minute per effective worker, before the species' own rate.")
                 .defineInRange("scavengeRolls", 0.6, 0, 10000);
         FARMER_FOOD = s.comment("Food per minute per effective farmer, before the species' own food production.")
@@ -284,9 +321,10 @@ public final class AntConfig {
         EXPEDITION_ROLLS = s.comment("Nether and End Foraging Sites: expedition finds per minute per effective worker, before the expedition's own rate",
                         "(data/<namespace>/antcolonies/expedition/*.json).")
                 .defineInRange("expeditionRolls", 0.6, 0, 10000);
-        CHITIN_FIND_CHANCE = s.comment("Chance per Foraging Site find that the ants also bring back chitin (shed and left by ants): Chitin Plates,",
-                        "Hardened Chitin from colony stage 2 (more at stage 3), Infernal Chitin in the Nether, Void Chitin in the End. 0 turns it off.")
-                .defineInRange("chitinFindChance", 0.04, 0, 1);
+        CHITIN_FIND_CHANCE = s.comment("Chance per Foraging Site find that the ants also bring back chitin (shed and left by ants), about one find",
+                        "in 125: Chitin Plates, Hardened Chitin from colony stage 2 (more at stage 3), Infernal Chitin in the Nether, Void Chitin in",
+                        "the End. 0 turns it off.")
+                .defineInRange("chitinChance", 0.008, 0, 1);
         DROPLET_ROLLS = s.comment("Liquid Chambers: droplets per minute per effective Liquid Ant, before the species' own rate",
                         "(the \"liquid\" part of data/<namespace>/antcolonies/species/*.json).")
                 .defineInRange("dropletRolls", 0.3, 0, 10000);
@@ -311,6 +349,9 @@ public final class AntConfig {
         CONNECTOR_RANGE = s.comment("How far apart two Colony Connectors may be and still link: at most this many blocks apart on x and on z",
                         "(height doesn't count). Connectors further apart on the same channel don't trade.")
                 .defineInRange("connectorRange", 30, 1, 100_000);
+        RANGE_UPGRADE_PERCENT = s.comment("How much further a Colony Connector reaches with a Range Upgrade of tier 1, 2 and 3, in percent of connectorRange",
+                        "(upgrades add up). Tier 4 reaches any distance in the same dimension.")
+                .defineList("rangeUpgradePercent", List.of(50, 100, 200), () -> 50, o -> o instanceof Integer i && i >= 0);
         s.pop();
 
         s.push("genetics");
@@ -374,7 +415,7 @@ public final class AntConfig {
                 .defineInRange("anthillAlarmSeconds", 300, 10, 86400);
         BROOD_CLUSTER_MINUTES = s.comment("Minutes, on average, an anthill's Ant Egg Cluster takes to become a Larva Cluster, and a Larva Cluster to become",
                         "1 to 3 ants (only clusters an anthill was built with, and only while a player is near enough for the chunk to tick).")
-                .defineInRange("broodClusterMinutes", 10.0, 0.1, 10000);
+                .defineInRange("broodHatchMinutes", 60.0, 0.1, 10000);
         ANTHILL_MAX_ANTS = s.comment("A Larva Cluster waits to hatch while this many wild ants or more are within anthillCrowdRange blocks of it.")
                 .defineInRange("anthillMaxAnts", 60, 0, 1000);
         ANTHILL_CROWD_RANGE = s.comment("Blocks around a Larva Cluster in which wild ants count towards anthillMaxAnts.")
@@ -392,13 +433,15 @@ public final class AntConfig {
         GUARD_COST = s.comment("Ants a colony gives up for one Guard Ant (a Rally Pheromone used on its Formicarium).")
                 .defineInRange("antCost", 50, 1, 1000000);
         COMPANION_MAX = s.comment("Guard Ants one player may have out in the world at once (those in tubes do not count). 0: any number.")
-                .defineInRange("maxPerPlayer", 16, 0, 10000);
+                .defineInRange("maxGuardAntsOut", 8, 0, 10000);
         COMPANION_REGEN = s.comment("Seconds a resting Guard Ant takes to get one health point back. 0: only food heals it.")
                 .defineInRange("restSeconds", 4.0, 0, 3600);
+        COMPANION_BLAST = s.comment("Share of an explosion's damage a Guard Ant takes. 1: all of it, 0: none.")
+                .defineInRange("explosionDamage", 0.25, 0, 1);
         COMPANION_MAX_LEVEL = s.comment("The highest level a Guard Ant reaches.").defineInRange("maxLevel", 50, 1, 1000);
         COMPANION_XP = s.comment("Experience from kills, compared to the normal amount.").defineInRange("experience", 1.0, 0, 1000);
-        COMPANION_XP_BASE = s.comment("Experience from level 1 to 2.").defineInRange("experienceBase", 20.0, 1, 1000000);
-        COMPANION_XP_GROWTH = s.comment("How fast the experience a level takes grows: level to this power, times experienceBase.")
+        COMPANION_XP_BASE = s.comment("Experience from level 1 to 2.").defineInRange("levelExperience", 40.0, 1, 1000000);
+        COMPANION_XP_GROWTH = s.comment("How fast the experience a level takes grows: level to this power, times levelExperience.")
                 .defineInRange("experienceGrowth", 1.2, 0, 10);
         COMPANION_HEALTH = s.comment("Health a level adds.").defineInRange("healthPerLevel", 0.4, 0, 100);
         COMPANION_DAMAGE = s.comment("Attack damage a level adds.").defineInRange("damagePerLevel", 0.04, 0, 100);
@@ -407,6 +450,10 @@ public final class AntConfig {
                 .defineInRange("catchUpDistance", 14.0, 8, 64);
         COMPANION_DIMENSIONS = s.comment("Whether a following Guard Ant near its owner goes through portals with them.")
                 .define("followsThroughDimensions", true);
+        LASER_SECONDS = s.comment("Seconds between two beams of a Guard Ant with an Ant Laser.").defineInRange("laserSeconds", 2.0, 0.25, 60);
+        LASER_DAMAGE = s.comment("A beam's damage, as a share of the ant's bite. 1: as much as a bite.").defineInRange("laserDamage", 1.0, 0, 100);
+        JAWS_DAMAGE = s.comment("How much Diamond Jaws add to a Guard Ant's bite, as a share of it. 0.5: half as much again.")
+                .defineInRange("jawsDamage", 0.5, 0, 100);
         s.pop();
 
         s.push("power");
@@ -452,6 +499,81 @@ public final class AntConfig {
         container.registerConfig(ModConfig.Type.CLIENT, CLIENT_SPEC, FOLDER + "/client.toml");
     }
 
+    // --- Renamed keys ---
+
+    public static void onConfigLoading(ModConfigEvent.Loading event) {
+        migrate(event.getConfig(), true);
+    }
+
+    public static void onConfigReloading(ModConfigEvent.Reloading event) {
+        migrate(event.getConfig(), false);
+    }
+
+    private static void migrate(ModConfig config, boolean loading) {
+        ILoadedConfig loaded = config.getLoadedConfig();
+        if (config.getSpec() != SERVER_SPEC || loaded == null) {
+            return;
+        }
+        if (loading) {
+            restoreFromBackup(config.getFullPath(), loaded.config());
+        }
+        if (migrateRenamedKeys(loaded.config())) {
+            loaded.save();
+        }
+    }
+
+    /**
+     * The loader corrects a file before the load event and drops the keys the spec does not know; the backup it makes of a
+     * file it had to correct (name-1.toml.bak, seconds old) still holds them, so the old values are read from there.
+     */
+    static void restoreFromBackup(Path file, CommentedConfig loaded) {
+        if (file == null || file.getParent() == null) {
+            return;
+        }
+        String base = file.getFileName().toString().replaceFirst("\\.toml$", "");
+        try (Stream<Path> files = Files.list(file.getParent())) {
+            Path newest = files.filter(p -> p.getFileName().toString().matches(Pattern.quote(base) + "-\\d+\\.toml\\.bak"))
+                    .max(Comparator.comparingLong(p -> p.toFile().lastModified())).orElse(null);
+            if (newest == null || System.currentTimeMillis() - newest.toFile().lastModified() > 60_000) {
+                return;
+            }
+            CommentedConfig old;
+            try (Reader reader = Files.newBufferedReader(newest)) {
+                old = new TomlParser().parse(reader);
+            }
+            for (String path : RENAMED_KEYS) {
+                if (old.contains(path) && !loaded.contains(path)) {
+                    loaded.set(path, old.get(path));
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            // No backup, or one that does not read: the new keys keep their defaults.
+        }
+    }
+
+    /** Moves the values of keys renamed before 1.0 to their new keys; true if the file changed. */
+    private static final List<String> RENAMED_KEYS = List.of("production.chamberBaseCapacity", "production.chamberCapacityPerUpgrade");
+
+    public static boolean migrateRenamedKeys(CommentedConfig config) {
+        boolean changed = moveKey(config, "production.chamberBaseCapacity", "production.siteBaseCapacity", SITE_BASE_CAPACITY.getDefault());
+        changed |= moveKey(config, "production.chamberCapacityPerUpgrade", "production.siteCapacityPerUpgrade", SITE_CAPACITY_PER_UPGRADE.getDefault());
+        return changed;
+    }
+
+    /** The old value goes to the new key unless the player already changed that; the old key is dropped. */
+    private static boolean moveKey(CommentedConfig config, String oldPath, String newPath, Number newDefault) {
+        if (!config.contains(oldPath)) {
+            return false;
+        }
+        Object old = config.get(oldPath);
+        Object current = config.get(newPath);
+        if (old instanceof Number && (current == null || current instanceof Number number && number.longValue() == newDefault.longValue())) {
+            config.set(newPath, old);
+        }
+        config.remove(oldPath);
+        return true;
+    }
+
     public static double get(ModConfigSpec.DoubleValue value) {
         return SERVER_SPEC.isLoaded() ? value.getAsDouble() : value.getDefault();
     }
@@ -491,6 +613,23 @@ public final class AntConfig {
     public static int simulationUpgradeMinutes(int tier) {
         List<? extends Integer> list = get(SIMULATION_UPGRADE_MINUTES);
         return tier <= 0 || list.isEmpty() ? 0 : list.get(Math.min(tier, list.size()) - 1);
+    }
+
+    /** The extra reach in percent of one Range Upgrade of tier 1 to 3 (tier 4 has no percentage: it reaches any distance). */
+    public static int rangeUpgradePercent(int tier) {
+        List<? extends Integer> list = get(RANGE_UPGRADE_PERCENT);
+        return tier <= 0 || tier >= UpgradeType.MAX_TIER || list.isEmpty() ? 0 : list.get(Math.min(tier, list.size()) - 1);
+    }
+
+    /** How much faster, in percent, a Formicarium's Breeding Upgrades of this many tiers grow its Queen and earn stages. */
+    public static int breedingGrowthPercent(int tier) {
+        List<? extends Integer> list = get(BREEDING_GROWTH_PERCENT);
+        return tier <= 0 || list.isEmpty() ? 0 : list.get(Math.min(tier, list.size()) - 1);
+    }
+
+    /** The same as a speed: 1 is normal, 2 twice as fast. */
+    public static double breedingGrowthSpeed(int tier) {
+        return 1 + breedingGrowthPercent(tier) / 100.0;
     }
 
     private AntConfig() {}

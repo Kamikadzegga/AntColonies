@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "hot",
+  "soil": "nether",
   "diet": {
     "consumption": 1.5,
     "special_food": "nether",
@@ -24,11 +25,11 @@
       },
       {
         "item": "minecraft:netherrack",
-        "weight": 30
+        "weight": 10
       },
       {
         "tag": "c:ingots/blazegold",
-        "weight": 1,
+        "weight": 5,
         "min_stage": 3,
         "special": true
       }

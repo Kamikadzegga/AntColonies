@@ -45,6 +45,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BrushableBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -260,16 +262,16 @@ public class AnthillPiece extends StructurePiece {
                     }
                     int ry = y - center.getY();
                     boolean carved = layout.carved(rx, ry, rz);
+                    BlockState here = level.getBlockState(pos);
+                    if (kept(here)) {
+                        continue;
+                    }
                     if (ry > 0) {
                         if (ry <= mound) {
                             level.setBlock(pos, carved ? Blocks.AIR.defaultBlockState() : soil.mound(hash(hashSeed, x, y, z)), Block.UPDATE_CLIENTS);
-                        } else if (mound > 0 && ry <= mound + 2 && !level.getBlockState(pos).isAir() && level.getBlockState(pos).canBeReplaced()) {
+                        } else if (mound > 0 && ry <= mound + 2 && !here.isAir() && (here.canBeReplaced() || orphanTop(level, pos, here))) {
                             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS); // grass left floating
                         }
-                        continue;
-                    }
-                    BlockState here = level.getBlockState(pos);
-                    if (here.is(Blocks.BEDROCK)) {
                         continue;
                     }
                     if (carved) {
@@ -310,11 +312,14 @@ public class AnthillPiece extends StructurePiece {
                     int ry = y - center.getY();
                     boolean carved = layout.carved(rx, ry, rz) || entrance(rx, ry, rz);
                     double roll = hash(hashSeed, x, y, z);
+                    BlockState here = level.getBlockState(pos);
+                    if (kept(here)) {
+                        continue;
+                    }
                     if (ry > 0) {
-                        BlockState here = level.getBlockState(pos);
                         if (ry <= mound) {
                             level.setBlock(pos, carved ? Blocks.AIR.defaultBlockState() : local(theme.mound(roll, mound - ry, y), land), Block.UPDATE_CLIENTS);
-                        } else if (mound > 0 && ry <= mound + 2 && (here.isAir() || here.canBeReplaced())) {
+                        } else if (mound > 0 && ry <= mound + 2 && (here.isAir() || here.canBeReplaced() || orphanTop(level, pos, here))) {
                             // Grass and flowers left floating are cleared; the mound's own topping (snow, petals) goes on its top.
                             BlockState topping = ry == mound + 1 && !carved && !layout.carved(rx, ry - 1, rz) ? theme.topping(roll, true) : null;
                             if (topping != null && topping.canSurvive(level, pos)) {
@@ -323,10 +328,6 @@ public class AnthillPiece extends StructurePiece {
                                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                             }
                         }
-                        continue;
-                    }
-                    BlockState here = level.getBlockState(pos);
-                    if (here.is(Blocks.BEDROCK)) {
                         continue;
                     }
                     if (carved) {
@@ -428,6 +429,10 @@ public class AnthillPiece extends StructurePiece {
                 level.setBlock(ground, trail, Block.UPDATE_CLIENTS);
                 if (!over.isAir()) {
                     level.setBlock(above, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    BlockPos plantTop = above.above();
+                    if (chunkBB.isInside(plantTop) && orphanTop(level, plantTop, level.getBlockState(plantTop))) {
+                        level.setBlock(plantTop, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    }
                 }
             }
             return;
@@ -507,7 +512,7 @@ public class AnthillPiece extends StructurePiece {
                     container(level, chunkBB, floor(room, grand ? -4 : -2, grand ? 2 : 1), Blocks.BARREL.defaultBlockState(), loot, roomRandom);
                     var nestBlock = AntColonies.MODID.equals(species.getNamespace()) ? ModBlocks.NESTS.get(species.getPath()) : null;
                     BlockPos nest = floor(room, grand ? 5 : 3, 0);
-                    if (nestBlock != null && chunkBB.isInside(nest)) {
+                    if (nestBlock != null && chunkBB.isInside(nest) && !kept(level.getBlockState(nest))) {
                         level.setBlock(nest, nestBlock.get().defaultBlockState().setValue(WildNestBlock.RECOVERING, false), Block.UPDATE_CLIENTS);
                     }
                     BlockState lamp = kind == Kind.OVERWORLD ? ModDecor.PHEROMONE_LAMP.get().defaultBlockState()
@@ -560,7 +565,7 @@ public class AnthillPiece extends StructurePiece {
                     // A fungus garden: fungal beds on the floor, mushrooms on them, glowing fungus in the walls' light.
                     for (int i = 0; i < 6; i++) {
                         BlockPos bed = floor(room, roomRandom.nextInt(5) - 2, roomRandom.nextInt(5) - 2).below();
-                        if (chunkBB.isInside(bed) && !level.getBlockState(bed).isAir()) {
+                        if (chunkBB.isInside(bed) && !level.getBlockState(bed).isAir() && !kept(level.getBlockState(bed))) {
                             level.setBlock(bed, (i == 0 ? ModDecor.GLOWING_FUNGAL_BLOCK : ModDecor.FUNGAL_BLOCK).get().defaultBlockState(), Block.UPDATE_CLIENTS);
                             BlockState plant = kind == Kind.NETHER ? (i % 2 == 0 ? Blocks.CRIMSON_FUNGUS : Blocks.WARPED_FUNGUS).defaultBlockState()
                                     : (i % 2 == 0 ? Blocks.BROWN_MUSHROOM : Blocks.RED_MUSHROOM).defaultBlockState();
@@ -591,7 +596,7 @@ public class AnthillPiece extends StructurePiece {
                         BlockPos spot = floor(room, roomRandom.nextInt(5) - 2, roomRandom.nextInt(5) - 2).below();
                         // Drawn whichever chunk the spot is in: every chunk of the room draws alike.
                         long find = roomRandom.nextLong();
-                        if (chunkBB.isInside(spot) && !level.getBlockState(spot).isAir()) {
+                        if (chunkBB.isInside(spot) && !level.getBlockState(spot).isAir() && !kept(level.getBlockState(spot))) {
                             level.setBlock(spot, spoil, Block.UPDATE_CLIENTS);
                             if (level.getBlockEntity(spot) instanceof BrushableBlockEntity brushable) {
                                 brushable.setLootTable(MIDDEN, find);
@@ -647,7 +652,7 @@ public class AnthillPiece extends StructurePiece {
                         BlockPos spot = floor(room, roomRandom.nextInt(3) - 1, roomRandom.nextInt(3) - 1).below();
                         // Drawn whichever chunk the spot is in: every chunk of the room draws alike.
                         BlockState find = finds[roomRandom.nextInt(finds.length)];
-                        if (chunkBB.isInside(spot)) {
+                        if (chunkBB.isInside(spot) && !kept(level.getBlockState(spot))) {
                             level.setBlock(spot, find, Block.UPDATE_CLIENTS);
                         }
                     }
@@ -721,6 +726,17 @@ public class AnthillPiece extends StructurePiece {
     private AABB chamber(AnthillLayout.Room room) {
         return new AABB(center.getX() + room.x() - room.rx(), center.getY() + room.y() - room.ry() - 0.5, center.getZ() + room.z() - room.rz(),
                 center.getX() + room.x() + room.rx() + 1, center.getY() + room.y() + room.ry() + 1, center.getZ() + room.z() + room.rz() + 1);
+    }
+
+    /** What an anthill digs and builds around, as world generation is told to: bedrock, protected blocks, block entities. */
+    static boolean kept(BlockState state) {
+        return state.is(Blocks.BEDROCK) || state.is(BlockTags.FEATURES_CANNOT_REPLACE) || state.hasBlockEntity();
+    }
+
+    /** The top half of a two-block plant (or door) whose lower half is gone: worldgen does no shape updates, so it would float. */
+    private static boolean orphanTop(WorldGenLevel level, BlockPos pos, BlockState state) {
+        return state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER
+                && !level.getBlockState(pos.below()).is(state.getBlock());
     }
 
     static boolean free(BlockState state) {

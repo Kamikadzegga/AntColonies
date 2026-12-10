@@ -362,6 +362,16 @@ public final class AntRecipes {
         return list;
     }
 
+    /** Where a trail pheromone is found: a Foraging Site. */
+    private static List<ItemStack> foragingSites() {
+        return sites(StructureKind.FORAGING_SITE);
+    }
+
+    /** A kind of site as an entry's slot. */
+    private static List<ItemStack> sites(StructureKind kind) {
+        return List.of(new ItemStack(ModBlocks.STRUCTURES.get(kind).get()));
+    }
+
     public List<AntRecipe> expeditions() {
         List<AntRecipe> list = new ArrayList<>();
         double base = AntConfig.get(AntConfig.EXPEDITION_ROLLS);
@@ -375,7 +385,7 @@ public final class AntRecipes {
                 // Where its trail pheromone comes from: any colony living in the dimension, at an ordinary Foraging Site.
                 Expedition.Trail trail = expedition.trail().get();
                 list.add(new AntRecipe(id("expedition", AntColonies.id(expedition.site().getSerializedName() + "_trail")),
-                        List.of(anyWorkers, List.of(new ItemStack(ModBlocks.STRUCTURES.get(StructureKind.FORAGING_SITE).get()))),
+                        List.of(anyWorkers, foragingSites()),
                         List.of(AntRecipe.Output.of(new ItemStack(trail.item()),
                                 line("trail_chance", percent(trail.chance())).withStyle(ChatFormatting.GRAY),
                                 line("trail_use", site.getHoverName()).withStyle(ChatFormatting.GRAY))),
@@ -384,7 +394,7 @@ public final class AntRecipes {
                 if (trail.awayChance() > 0 && !adapted.isEmpty()) {
                     // The ants that go on this expedition find the pheromone at home too, far more rarely.
                     list.add(new AntRecipe(id("expedition", AntColonies.id(expedition.site().getSerializedName() + "_away_trail")),
-                            List.of(adapted, List.of(new ItemStack(ModBlocks.STRUCTURES.get(StructureKind.FORAGING_SITE).get()))),
+                            List.of(adapted, foragingSites()),
                             List.of(AntRecipe.Output.of(new ItemStack(trail.item()),
                                     line("trail_chance", percent(trail.awayChance())).withStyle(ChatFormatting.GRAY),
                                     line("trail_use", site.getHoverName()).withStyle(ChatFormatting.GRAY))),
@@ -398,7 +408,7 @@ public final class AntRecipes {
                 }
                 list.add(new AntRecipe(id("expedition",
                         AntColonies.id(expedition.site().getSerializedName() + "_" + id.getNamespace() + "_" + id.getPath())),
-                        List.of(List.of(ants(id, Caste.WORKER)), List.of(site)), outputs(finds),
+                        List.of(List.of(ants(id, Caste.WORKER)), sites(expedition.site())), outputs(finds),
                         List.of(line("rate", String.format(Locale.ROOT, "%.3f", base * expedition.rate())),
                                 line("expedition_dimension", Component.translatable("dimension." + expedition.home().identifier().getNamespace() + "."
                                         + expedition.home().identifier().getPath())).withStyle(ChatFormatting.DARK_PURPLE))));

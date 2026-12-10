@@ -7,7 +7,6 @@
     "frame": "minecraft:block/obsidian",
     "lump": "minecraft:block/netherrack",
     "lump2": "minecraft:block/soul_soil",
-    "cap": "minecraft:block/crying_obsidian",
     "soil": "minecraft:block/dirt"
   },
   "elements": [
@@ -154,30 +153,6 @@
         },
         "east": {
           "texture": "#frame"
-        }
-      }
-    },
-    {
-      "from": [7.0, 13.0, 3.5],
-      "to": [9.0, 14.0, 4.5],
-      "faces": {
-        "down": {
-          "texture": "#cap"
-        },
-        "up": {
-          "texture": "#cap"
-        },
-        "north": {
-          "texture": "#cap"
-        },
-        "south": {
-          "texture": "#cap"
-        },
-        "west": {
-          "texture": "#cap"
-        },
-        "east": {
-          "texture": "#cap"
         }
       }
     },

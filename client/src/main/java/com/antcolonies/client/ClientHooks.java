@@ -1,6 +1,7 @@
 package com.antcolonies.client;
 
 import com.antcolonies.content.block.ColonyEntityBlock;
+import com.antcolonies.content.blockentity.DecorBlockEntity;
 import com.antcolonies.content.blockentity.GeneticLabBlockEntity;
 import com.antcolonies.content.blockentity.ConnectorSettings;
 import com.antcolonies.content.blockentity.StructureBlockEntity;
@@ -10,12 +11,14 @@ import com.antcolonies.client.screen.IdentificationBookScreen;
 import com.antcolonies.companion.menu.RosterPayload;
 import com.antcolonies.client.nest.NestLayout;
 import com.antcolonies.client.nest.NestVisuals;
+import com.antcolonies.client.renderer.StructureRenderer;
 import com.antcolonies.client.terrarium.SiteVisuals;
 import com.antcolonies.client.terrarium.TerrariumVisuals;
 import com.antcolonies.colony.species.AntSpecies;
 import com.antcolonies.content.block.ColonyPartBlock;
 import com.antcolonies.colony.model.Colony;
 import com.antcolonies.colony.research.KnowledgePayload;
+import com.antcolonies.colony.model.DecorKind;
 import com.antcolonies.colony.model.StructureKind;
 import com.antcolonies.core.config.AntConfig;
 import com.antcolonies.core.registry.ModParticles;
@@ -30,6 +33,7 @@ import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
@@ -38,6 +42,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /** The client-only calls common code makes. Only this class touches client classes; a dedicated server never calls it. */
@@ -67,6 +72,9 @@ public final class ClientHooks {
         }
     }
 
+    /** North, east, south and west: a Formicarium's sides in TerrariumVisuals' order. Never changed. */
+    private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+
     public static TerrariumVisuals visuals(TerrariumBlockEntity terrarium) {
         BlockState state = terrarium.getBlockState();
         int front = switch (state.hasProperty(ColonyEntityBlock.FACING) ? state.getValue(ColonyEntityBlock.FACING) : Direction.NORTH) {
@@ -76,7 +84,7 @@ public final class ClientHooks {
             default -> 0;
         };
         // The Queen's chamber goes on the side the Formicarium faces, or on the next open side if a chamber stands there.
-        Direction[] sides = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+        Direction[] sides = SIDES;
         if (state.getBlock() instanceof ColonyPartBlock && state.getValue(ColonyPartBlock.CONNECTED.get(sides[front]))) {
             for (int k = 1; k < 4; k++) {
                 int side = (front + k) % 4;
@@ -96,7 +104,22 @@ public final class ClientHooks {
 
     // --- The upright nest (colony blocks in a stack) ---
 
+    /**
+     * A stacked block too far to be drawn looks round (its neighbours, its colony) only on the ticks its visuals follow the
+     * colony; on the others only their clocks run. Whether it was left at that.
+     */
+    private static boolean idleFar(@Nullable Object clientVisuals, BlockPos pos) {
+        if (clientVisuals instanceof NestVisuals nest && !nest.followsNext() && !near(pos, StructureRenderer.viewDistance() + 8)) {
+            nest.idle();
+            return true;
+        }
+        return false;
+    }
+
     private static void nestTick(TerrariumBlockEntity terrarium, Level level) {
+        if (idleFar(terrarium.clientVisuals, terrarium.getBlockPos())) {
+            return;
+        }
         BlockPos pos = terrarium.getBlockPos();
         Direction facing = facing(terrarium.getBlockState());
         Colony colony = terrarium.colony();
@@ -129,6 +152,9 @@ public final class ClientHooks {
             flatSiteTick(structure);
             return;
         }
+        if (idleFar(structure.clientVisuals, structure.getBlockPos())) {
+            return;
+        }
         BlockPos pos = structure.getBlockPos();
         Direction facing = facing(structure.getBlockState());
         BlockPos home = structure.terrarium();
@@ -157,27 +183,84 @@ public final class ClientHooks {
         visuals.tick(brief, host(level, pos, facing, home), near(pos, AntConfig.client(AntConfig.VISUAL_DISTANCE) + 8));
     }
 
+    /** Blocks between two sparks a link adds in one tick; each tick they start a quarter block further (one cycle: every quarter block). */
+    private static final double LINK_SPACING = 3;
+    /** Most link sparks added in a tick, so the live ones stay within a quarter of the particle limit every particle shares. */
+    private static final int LINK_SPARKS_PER_TICK = 4096 / AntParticle.LINK_CYCLE;
+    /** The game adds no particle further than this from the camera (ClientLevel), blocks. */
+    private static final double PARTICLE_REACH = 32;
+    /** The tick the link sparks below count, whether the player minds connectors in it, and the sparks wanted in it and in the last. */
+    private static long linkTick = Long.MIN_VALUE;
+    private static boolean mindsLinks;
+    private static int linkSparksNow;
+    private static int linkSparksLast;
+
     /** Sparks running from a sending Colony Connector to each connector it sends to, for a player holding or looking at one. */
     private static void connectorLinks(StructureBlockEntity connector, Level level) {
         ConnectorSettings settings = connector.connector();
-        if (settings == null || settings.targets.isEmpty() || !AntConfig.client(AntConfig.PARTICLES) || !mindsConnectors(level)) {
+        if (settings == null || settings.targets.isEmpty() || !AntConfig.client(AntConfig.PARTICLES)) {
             return;
         }
-        int color = ARGB.opaque(DyeColor.byId(settings.channel).getTextureDiffuseColor());
+        long time = level.getGameTime();
+        if (time != linkTick) {
+            linkTick = time;
+            mindsLinks = mindsConnectors(level);
+            linkSparksLast = linkSparksNow;
+            linkSparksNow = 0;
+        }
+        if (!mindsLinks) {
+            return;
+        }
+        Vec3 camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
+        // Past the budget (by the last tick's count) only every k-th spot of each link is lit, so every link still shows.
+        int stride = Math.max(1, Mth.ceil(linkSparksLast / (float) LINK_SPARKS_PER_TICK));
+        int phase = (int) (time % AntParticle.LINK_CYCLE);
+        ColorParticleOption spark = null;
         BlockPos from = connector.getBlockPos();
         for (BlockPos to : settings.targets) {
             double dx = to.getX() - from.getX();
             double dy = to.getY() - from.getY();
             double dz = to.getZ() - from.getZ();
             double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            double arc = Math.min(2.5, length * 0.12);
+            // Every spark is within the arc's height of the straight line: a line that far from the camera has none the game would add.
+            if (fromLine(camera, from, dx, dy, dz) > PARTICLE_REACH + arc) {
+                continue;
+            }
             // A spark every three blocks, each a quarter block further every tick, on an arc over what stands between.
-            for (double at = (level.getGameTime() % 12) * 0.25; at < length; at += 3) {
+            int spot = phase;
+            for (double at = phase * 0.25; at < length; at += LINK_SPACING, spot += AntParticle.LINK_CYCLE) {
                 double along = at / length;
-                double lift = Math.sin(Math.PI * along) * Math.min(2.5, length * 0.12);
-                level.addParticle(ColorParticleOption.create(ModParticles.SPARKLE.get(), color), from.getX() + 0.5 + dx * along,
-                        from.getY() + 1.1 + dy * along + lift, from.getZ() + 0.5 + dz * along, 0, 0, 0);
+                double lift = Math.sin(Math.PI * along) * arc;
+                double x = from.getX() + 0.5 + dx * along;
+                double y = from.getY() + 1.1 + dy * along + lift;
+                double z = from.getZ() + 0.5 + dz * along;
+                if (camera.distanceToSqr(x, y, z) > PARTICLE_REACH * PARTICLE_REACH) {
+                    continue;
+                }
+                linkSparksNow++;
+                if (spot % stride != 0) {
+                    continue;
+                }
+                if (spark == null) {
+                    spark = ColorParticleOption.create(ModParticles.SPARKLE.get(), ARGB.opaque(DyeColor.byId(settings.channel).getTextureDiffuseColor()));
+                }
+                AntParticle.addLinkSpark(level, spark, x, y, z);
             }
         }
+    }
+
+    /** How far the camera is from the straight line between a link's ends (its sparks start 1.1 above the block's middle), blocks. */
+    private static double fromLine(Vec3 camera, BlockPos from, double dx, double dy, double dz) {
+        double ox = camera.x - (from.getX() + 0.5);
+        double oy = camera.y - (from.getY() + 1.1);
+        double oz = camera.z - (from.getZ() + 0.5);
+        double lengthSq = dx * dx + dy * dy + dz * dz;
+        double t = lengthSq <= 0 ? 0 : Mth.clamp((ox * dx + oy * dy + oz * dz) / lengthSq, 0, 1);
+        double ex = ox - dx * t;
+        double ey = oy - dy * t;
+        double ez = oz - dz * t;
+        return Math.sqrt(ex * ex + ey * ey + ez * ez);
     }
 
     /** Whether the player holds a Colony Connector or looks at one. */
@@ -209,8 +292,61 @@ public final class ClientHooks {
             visuals = new SiteVisuals(structure.getBlockPos().asLong());
             structure.clientVisuals = visuals;
         }
-        // More ants at the site, more of them shown: one for a handful, six for hundreds.
-        visuals.tick(kind, (int) Math.min(6, 1 + Math.floor(Math.log(structure.assigned()) / Math.log(2.5))));
+        visuals.tick(kind, SiteVisuals.shown(structure.assigned()));
+    }
+
+    // --- Colony decorations ---
+
+    /** Ants walking about a decorative block's glass case (its upright nest's own are in NestVisuals). */
+    private static final int DECOR_ANTS = 2;
+
+    /** A decorative block's client tick: whenever its colony has ants, some walk its nest or its case. */
+    public static void decorTick(DecorBlockEntity decor) {
+        Level level = decor.getLevel();
+        if (level == null) {
+            return;
+        }
+        BlockPos pos = decor.getBlockPos();
+        if (ColonyPartBlock.upright(decor.getBlockState()) && idleFar(decor.clientVisuals, pos)) {
+            return;
+        }
+        BlockPos home = decor.terrarium();
+        Colony colony = colonyOf(decor);
+        AntSpecies species = colony == null ? null : ClientSpecies.get(colony.species());
+        boolean ants = colony != null && colony.adults() > 0 && AntConfig.client(AntConfig.STRUCTURE_ANTS);
+        if (!ColonyPartBlock.upright(decor.getBlockState())) {
+            boolean shown = ants && AntConfig.client(AntConfig.ANT_3D_MODELS) && near(pos, AntConfig.client(AntConfig.ANT_DETAIL_DISTANCE) + 4);
+            if (!shown) {
+                decor.clientVisuals = null;
+                return;
+            }
+            SiteVisuals visuals = decor.clientVisuals instanceof SiteVisuals site ? site : new SiteVisuals(pos.asLong());
+            decor.clientVisuals = visuals;
+            visuals.tick(decor.kind(), DECOR_ANTS);
+            return;
+        }
+        Direction facing = facing(decor.getBlockState());
+        NestVisuals.Brief brief = new NestVisuals.Brief(NestLayout.Kind.valueOf(decor.kind().name()), pos.asLong(),
+                gates(level, pos, facing, home), colony, 0, ants, species != null && species.canHunt(), decorCarry(decor.kind()), 8);
+        NestVisuals visuals = decor.clientVisuals instanceof NestVisuals nest ? nest : new NestVisuals(pos.asLong());
+        decor.clientVisuals = visuals;
+        visuals.tick(brief, host(level, pos, facing, home), near(pos, AntConfig.client(AntConfig.VISUAL_DISTANCE) + 8));
+    }
+
+    /** What ants carry about a decorative block (0: nothing): soil, a leaf bit, a seed. */
+    public static int decorCarry(DecorKind kind) {
+        return switch (kind) {
+            case FUNGUS_GARDEN -> 0xFF5DAA3C;
+            case SEED_LARDER -> 0xFFD8C27A;
+            case CRYSTAL_GROTTO -> 0;
+            default -> 0xFF6B4A2E;
+        };
+    }
+
+    public static @Nullable Colony colonyOf(DecorBlockEntity decor) {
+        BlockPos home = decor.terrarium();
+        return home != null && decor.getLevel() != null && decor.getLevel().getBlockEntity(home) instanceof TerrariumBlockEntity terrarium
+                ? terrarium.colony() : null;
     }
 
     private static Direction facing(BlockState state) {
@@ -226,7 +362,8 @@ public final class ClientHooks {
     /** The Formicarium of the colony a block is part of: its own position for a Formicarium, null for a chamber joined to none. */
     private static @Nullable BlockPos home(@Nullable BlockEntity blockEntity) {
         return blockEntity instanceof TerrariumBlockEntity ? blockEntity.getBlockPos()
-                : blockEntity instanceof StructureBlockEntity structure ? structure.terrarium() : null;
+                : blockEntity instanceof StructureBlockEntity structure ? structure.terrarium()
+                : blockEntity instanceof DecorBlockEntity decor ? decor.terrarium() : null;
     }
 
     /** The direction of a side of a block's face (NestLayout.LEFT..DOWN), as seen from in front of it. */
@@ -278,7 +415,8 @@ public final class ClientHooks {
                     return null;
                 }
                 Object visuals = other instanceof TerrariumBlockEntity terrarium ? terrarium.clientVisuals
-                        : other instanceof StructureBlockEntity structure ? structure.clientVisuals : null;
+                        : other instanceof StructureBlockEntity structure ? structure.clientVisuals
+                        : other instanceof DecorBlockEntity decor ? decor.clientVisuals : null;
                 return visuals instanceof NestVisuals nest ? nest : null;
             }
 
@@ -484,9 +622,11 @@ public final class ClientHooks {
     /** The server's list of this player's Guard Ants: shown, or put into the screen that is open. */
     public static void roster(RosterPayload payload) {
         Minecraft minecraft = Minecraft.getInstance();
+        boolean answer = CompanionRosterScreen.answersCall();
         if (minecraft.gui.screen() instanceof CompanionRosterScreen screen) {
             screen.update(payload);
-        } else {
+        } else if (!answer) {
+            // An answer to a call does not open the roster again once its player has closed it.
             minecraft.gui.setScreen(new CompanionRosterScreen(payload));
         }
     }

@@ -24,11 +24,11 @@
       },
       {
         "item": "minecraft:cobbled_deepslate",
-        "weight": 22
+        "weight": 7.333
       },
       {
         "tag": "c:ingots/rogdorium",
-        "weight": 0.5,
+        "weight": 2.5,
         "min_stage": 3,
         "special": true
       }

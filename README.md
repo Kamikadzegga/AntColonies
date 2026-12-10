@@ -4,7 +4,7 @@
 
 **Build a civilization, one ant at a time.**
 
-A NeoForge mod for Minecraft 26.3 and 26.1.2: catch wild ants, raise Queens in living Formicariums, and grow colonies
+A mod for Minecraft 26.3 and 26.1.2 (NeoForge) and 1.20.1 (Forge): catch wild ants, raise Queens in living Formicariums, and grow colonies
 that mine, farm, hunt and evolve.
 
 [![CurseForge](https://img.shields.io/badge/CurseForge-Ant%20Colonies-F16436?style=flat-square&logo=curseforge&logoColor=white)](https://www.curseforge.com/minecraft/mc-mods/ant-colonies)
@@ -24,8 +24,9 @@ that mine, farm, hunt and evolve.
 
 - **Living colonies.** A Formicarium holds a Queen, her brood and thousands of workers you can watch behind the glass.
   Chambers placed against it join the colony.
-- **59 species.** Catch 17 wild ones, mutate them into iron, diamond and netherite ants, breed hybrids, and reach the
-  endgame Wither and Dragon Ants. Thirteen are just for fun: a Cow Ant that gives milk, a Baker, a Pirate, a Fisher.
+- **60 species.** Catch 17 wild ones, mutate them into iron, diamond and netherite ants, breed hybrids, and reach the
+  endgame Wither and Dragon Ants. Fourteen are just for fun: a Cow Ant that gives milk, a Baker, a Pirate, a Fisher.
+- **Make it yours.** Dye the glass of a colony block and give its frame any vanilla wood; the earth inside suits the species.
 - **Genetic research.** Scan materials in the Genetic Laboratory to discover species mutations and genes for good.
 - **Genetics.** Every Queen has ten traits and can carry any of 31 mutations. Edit, cross and stabilize her genes in
   the laboratory.
@@ -35,7 +36,7 @@ that mine, farm, hunt and evolve.
 - **Giant anthills.** Structures in all three dimensions, built and furnished to suit their biome, with loot, soldiers
   and a great Queen to catch.
 - **Chitin gear.** Four tiers of armor and tools.
-- **Guard Ants.** Any ant of any species can join you: it fights, levels up, wears armor and hats, and pulls a cart.
+- **Guard Ants.** Any ant of any species can join you: it fights, levels up, wears armor and hats, and carries a cart, wings, a laser or jaws.
 - **Made for modpacks.** Species, evolutions, mutations, food and loot are data packs, and a server config sets the
   numbers. JEI, EMI and Jade are supported, and any mod's pipes and cables work.
 
@@ -50,7 +51,7 @@ that mine, farm, hunt and evolve.
 | ![The Genetic Laboratory's scanner](docs/images/screenshots/laboratory-research.png) | ![Species Mutation](docs/images/screenshots/laboratory-mutation.png) |
 | Genetic research: scan a material, keep the discovery | Species Mutation: a Stone Ant Queen becomes an Iron Ant |
 | ![Ants for fun](docs/images/screenshots/ants-for-fun.jpg) | ![Hunters at a Hunting Ground](docs/images/screenshots/hunting-ground.jpg) |
-| The ten ants for fun, each in its costume | Hunters fighting at their Hunting Ground |
+| Some of the ants for fun, each in its costume | Hunters fighting at their Hunting Ground |
 | ![Anthills of the Overworld](docs/images/screenshots/anthills-overworld.jpg) | ![Chitin armor tiers](docs/images/screenshots/chitin-tiers.jpg) |
 | Giant anthills in different biomes| Chitin, Hardened, Infernal and Void armor |
 
@@ -58,14 +59,15 @@ More in the [gallery](docs/gallery.md).
 
 ## Installation
 
-1. Install [NeoForge](https://neoforged.net) for your Minecraft version (26.3 needs **26.3.0.101** or newer, Java 25).
+1. Install [NeoForge](https://neoforged.net) for your Minecraft version (1.20.1 uses [Forge](https://files.minecraftforge.net) 47 or newer and Java 17; 26.3 needs **26.3.0.101** or newer, Java 25).
 2. Download the jar for that version from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/ant-colonies) or
    from the releases below, and put it into your `mods` folder. The mod is needed on both the server and the client.
 
 | Minecraft | Branch | Latest release |
 |---|---|---|
-| 26.3 | [`main`](https://github.com/Kamikadzegga/AntColonies/tree/main) | [0.6.0](https://github.com/Kamikadzegga/AntColonies/releases/tag/v0.6.0) |
-| 26.1.2 | [`26.1.2`](https://github.com/Kamikadzegga/AntColonies/tree/26.1.2) | [0.5.0](https://github.com/Kamikadzegga/AntColonies/releases/tag/v0.5.0-26.1.2) (the same content as 0.6.0) |
+| 26.3 | [`main`](https://github.com/Kamikadzegga/AntColonies/tree/main) | [1.0.0](https://github.com/Kamikadzegga/AntColonies/blob/main/CHANGELOG.md#100---2026-12-10) |
+| 26.1.2 | [`26.1.2`](https://github.com/Kamikadzegga/AntColonies/tree/26.1.2) | [1.0.0](https://github.com/Kamikadzegga/AntColonies/blob/26.1.2/CHANGELOG.md#100---2026-12-10) |
+| 1.20.1 (Forge) | [`1.20.1`](https://github.com/Kamikadzegga/AntColonies/tree/1.20.1) | [1.0.0](https://github.com/Kamikadzegga/AntColonies/blob/1.20.1/CHANGELOG.md#100---2026-12-10) |
 
 Optional companions: [JEI](https://www.curseforge.com/minecraft/mc-mods/jei) or
 [EMI](https://modrinth.com/mod/pf-emi) for recipes, and [Jade](https://www.curseforge.com/minecraft/mc-mods/jade) to

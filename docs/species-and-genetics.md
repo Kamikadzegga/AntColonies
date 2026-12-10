@@ -21,14 +21,14 @@ Back to the [gameplay guide](gameplay.md).
 
 ## Species
 
-There are 59 species, and other mods add more (see [Compatibility](compatibility.md)). JEI, EMI and the Ant
+There are 60 species, and other mods add more (see [Compatibility](compatibility.md)). JEI, EMI and the Ant
 Identification Book show what each one finds.
 
 | Kind | Species | How you get them |
 |---|---|---|
 | Wild | Common, Wood, Stone, Snow, Desert, Farmer, Jungle, Swamp, Savanna, Shore, Blossom, Pale, Badlands, Army; Warped and Crimson in the Nether, Chorus in the End | Catch them with Tweezers in their biomes |
 | Evolved | Farmer, Fire, the hunters, the Liquid Ants | [Feed](#evolving-by-feeding) the Formicarium |
-| For fun | Cow, Chicken, Sheep, Pig, Rabbit, Baker, Bookworm, Party, Pirate, Fisher, Carpenter, Leafcutter, Weaver | [Feed](#ants-for-fun) the Formicarium |
+| For fun | Cow, Chicken, Sheep, Pig, Rabbit, Baker, Bookworm, Party, Pirate, Fisher, Carpenter, Leafcutter, Weaver, Dye | [Feed](#ants-for-fun) the Formicarium |
 | Mineral | Iron, Copper, Coal, Deepslate, Lapis, Amethyst, Redstone, Gold, Diamond, Emerald, Netherite, Soul, Ender | [Research](#genetic-research) them, then [mutate](#species-mutation) a Queen |
 | Endgame | Wither, Dragon | [Research](#genetic-research) them, then [mutate](#species-mutation) a Queen |
 | Hybrid | Nine crosses | Raise them in a [Queen Chamber](#hybrids) |
@@ -83,10 +83,10 @@ takes.
 
 ### Ants for fun
 
-Thirteen species that are not to be taken seriously. All are fed into being, and none is fed ant food, so feeding a colony
+Fourteen species that are not to be taken seriously. All are fed into being, and none is fed ant food, so feeding a colony
 never changes it by accident. Each wears a costume of its own, on every ant of the colony: horns, patches and a bell;
 a comb and tail feathers; a fleece; a snout, flop ears and a curly tail; long ears and a white tail; a chef's hat;
-glasses and a pile of books; a party hat; a pirate hat and a striped shirt; a yellow rain hat, a coat and a fishing rod.
+glasses and a pile of books; a party hat; a pirate hat and a striped shirt; a yellow rain hat, a coat and a fishing rod; a carpenter's cap, a leaf, a weaver's spool and a coat splashed with dyes.
 
 | Ant | Made from, fed | What it does |
 |---|---|---|
@@ -102,6 +102,7 @@ glasses and a pile of books; a party hat; a pirate hat and a striped shirt; a ye
 | Weaver | Jungle, string | Brings string, leaves and vines, at stage 3 the odd cobweb. |
 | Party | Common, firework rockets | Brings rockets, note blocks and cake, and at stage 3 the odd music disc. |
 | Pirate | Shore, gold ingots | Brings sand and gold nuggets, at stage 3 nautilus shells and a rare emerald and, very rarely at stage 4, a Heart of the Sea. |
+| Dye | Blossom, any dye | Brings all sixteen dyes at the same rate, and nothing else. |
 | Fisher | Shore, fishing rods | Brings cod and salmon, from stage 2 tropical fish and pufferfish, and now and then an old boot. |
 
 The Cow Ant is the one species with three kinds of work. It is a hunter, so it does not farm.
@@ -145,6 +146,9 @@ What one species mutation takes depends on its research tier:
 
 The material is a handful: eight ingots, six gems, four blocks or one Nether Star.
 
+Evolution Upgrades in the laboratory take 15% a tier off a species mutation's FE and time (at most 60%). An Evolution
+Catalyst put with the material of a mutation that needs none halves its FE and time, and is used up.
+
 ## The Genetic Laboratory
 
 One block with six pages, named on the tabs across its top. The Queen sits in her Test Tube in the slot on the left on
@@ -165,9 +169,9 @@ Editing has five operations:
 | Operation | What it does | FE |
 |---|---|---|
 | Upgrade | Raises one trait by one level, for good. Level 8 takes Infernal Chitin, level 9 Void Chitin, level 10 a Nether Star. | 10,000 to 400,000 |
-| Reroll | Rolls her traits again. Never lowers a trait and never takes one above level 6. | 40,000 |
+| Reroll | Rolls her traits again. Never lowers a trait and never takes one above level 6. Uses a Genetic Reroll Serum. | 40,000 |
 | Mutate | Gives the mutation of the catalyst you put in | 80,000 |
-| Purge | Removes a flaw | 60,000 |
+| Purge | Removes a flaw. Uses a Genetic Reroll Serum. | 60,000 |
 | Copy genes | Makes a Genetic Sample | 10,000 |
 
 FE is used only when the work finishes. Cancelling costs nothing.
@@ -185,8 +189,8 @@ mutations, name and lineage unchanged. It needs:
 - the materials and the power.
 
 **Taking a colony through it.** An empty Test Tube in the Formicarium's Queen slot takes the Queen out; her ants stay.
-Mutate her and put her back. The colony keeps its ants, food, upgrades and history and becomes the new species at
-once.
+Mutate her and put her back. The colony keeps its ants, food, upgrades and history and becomes the new species as its
+ants are replaced: the older adults stay what they were, and work as that species, until they die.
 
 ## Hybrids
 

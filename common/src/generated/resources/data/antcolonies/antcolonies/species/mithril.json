@@ -19,15 +19,15 @@
     "outputs": [
       {
         "item": "minecraft:cobbled_deepslate",
-        "weight": 50
+        "weight": 16.667
       },
       {
         "item": "minecraft:tuff",
-        "weight": 30
+        "weight": 10
       },
       {
         "tag": "c:raw_materials/mithril",
-        "weight": 22,
+        "weight": 110,
         "min_stage": 3,
         "special": true
       }

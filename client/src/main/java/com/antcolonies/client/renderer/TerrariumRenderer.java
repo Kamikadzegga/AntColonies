@@ -1,13 +1,10 @@
 package com.antcolonies.client.renderer;
 
-import java.util.ArrayList;
-import java.util.List;
-
-
 import com.antcolonies.AntColonies;
 import com.antcolonies.client.ClientHooks;
 import com.antcolonies.content.block.ColonyEntityBlock;
 import com.antcolonies.content.block.ColonyPartBlock;
+import com.antcolonies.content.block.ColonySoil;
 import com.antcolonies.content.blockentity.TerrariumBlockEntity;
 import com.antcolonies.client.nest.NestVisuals;
 import com.antcolonies.client.ClientSpecies;
@@ -21,7 +18,6 @@ import com.antcolonies.core.config.AntConfig;
 import com.antcolonies.colony.species.AntLook;
 import com.antcolonies.colony.species.AntSpecies;
 import com.antcolonies.colony.species.Caste;
-import com.antcolonies.colony.species.Climate;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
@@ -85,12 +81,28 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
         @Nullable AntSpecies former;
         /** Which glass sides (north, east, south, west) face the camera; the others are behind the soil. */
         final boolean[] facing = new boolean[4];
-        /** Its place in the build: the sides joined to chambers have no glass and no wall, the soil runs on there. */
-        final FlatGround.Shape shape = new FlatGround.Shape();
         /** In a stack: drawn as an upright nest, from {@link #nest}. */
         boolean upright;
-        final NestRenderer.State nest = new NestRenderer.State();
+        private NestRenderer.@Nullable State nest;
+        /**
+         * The block's soil, tunnels, trails and surface and its place in the build (the sides joined to chambers have no
+         * glass and no wall), made once and kept until they change.
+         */
+        @Nullable FlatGroundCache ground;
+        /** Far from the player: its trails are drawn with fewer bends. */
+        boolean trailsFar;
+
+        // A state is made new every frame: the upright nest's half is made only for a stacked block.
+        NestRenderer.State nest() {
+            if (nest == null) {
+                nest = new NestRenderer.State();
+            }
+            return nest;
+        }
     }
+
+    /** Each Formicarium's kept ground, for as long as its block entity is around. */
+    private final KeptPerBlock<FlatGroundCache> grounds = new KeptPerBlock<>();
 
     public TerrariumRenderer(BlockEntityRendererProvider.Context context) {
         this.drawer = new AntDrawer(context.entityModelSet());
@@ -107,14 +119,14 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
         BlockEntityRenderer.super.extractRenderState(terrarium, state, partialTicks, camera, breakProgress);
         state.upright = ColonyPartBlock.upright(terrarium.getBlockState());
         if (state.upright) {
-            NestRenderer.State nest = state.nest;
+            NestRenderer.State nest = state.nest();
             NestRenderer.extract(nest, terrarium.getBlockPos(), terrarium.getLevel(), terrarium.getBlockState().getValue(ColonyEntityBlock.FACING),
                     camera, partialTicks, AntConfig.client(AntConfig.VISUAL_DISTANCE));
             nest.visuals = terrarium.clientVisuals instanceof NestVisuals visuals ? visuals : null;
             nest.layout = nest.visuals == null ? null : nest.visuals.layout;
             AntSpecies species = ClientSpecies.get(terrarium.colony().species());
             AntSpecies former = ClientSpecies.get(terrarium.colony().formerSpecies());
-            nest.climate = species == null ? Climate.TEMPERATE : species.climate();
+            nest.soil = ColonySoil.of(species);
             nest.look = species == null ? AntLook.UNKNOWN : species.look();
             nest.former = former == null ? nest.look : former.look();
             nest.queen = terrarium.colony().queen() != null;
@@ -141,74 +153,55 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
         double cx = (camera.x - terrarium.getBlockPos().getX()) * 16;
         double cz = (camera.z - terrarium.getBlockPos().getZ()) * 16;
         FlatGround.facing(state.facing, cx, cz);
-        if (terrarium.getLevel() != null) {
-            FlatGround.extract(state.shape, terrarium.getLevel(), terrarium.getBlockPos(), terrarium.getBlockState());
+        state.ground = null;
+        TerrariumVisuals visuals = state.visuals;
+        if (visuals != null && visuals.faces[0] != null && terrarium.getLevel() != null) {
+            ColonySoil colonySoil = ColonySoil.of(state.species);
+            int soil = FlatGround.soilColor(colonySoil);
+            FlatGroundCache ground = grounds.get(terrarium, FlatGroundCache::new);
+            ground.terrarium(terrarium.getLevel(), terrarium.getBlockPos(), terrarium.getBlockState(), soil, FlatGround.topColor(colonySoil), visuals.faces);
+            // The surface: mounds, a garden's mushrooms, a crystal species' crystals and their glow (from stage 4).
+            AntLook look = state.species == null ? AntLook.UNKNOWN : state.species.look();
+            int crystal = visuals.stage >= 4 && look.crystal().isPresent() ? 0xFF000000 | look.crystal().get() : 0;
+            boolean glow = crystal != 0 && look.glow();
+            if (ground.surfaceChanged(visuals.surfaceVersion, crystal, glow, soil)) {
+                drawSurface(new Geometry(ground.surface(), TEX), visuals, soil, crystal);
+                if (glow) {
+                    drawCrystals(new Geometry(ground.glow(), TEX), visuals, Geometry.shade(crystal, 0.6F));
+                }
+            }
+            state.ground = ground;
+            state.trailsFar = ground.far(terrarium.getBlockPos(), StructureRenderer.playerCamera());
         }
     }
 
     @Override
     public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
         if (state.upright) {
-            NestRenderer.submit(state.nest, poseStack, collector);
+            NestRenderer.submit(state.nest(), poseStack, collector);
             return;
         }
         TerrariumVisuals visuals = state.visuals;
-        if (visuals == null || visuals.faces[0] == null || state.colony == null) {
+        FlatGroundCache ground = state.ground;
+        if (visuals == null || visuals.faces[0] == null || state.colony == null || ground == null) {
             return;
         }
-        Climate climate = state.species == null ? Climate.TEMPERATE : state.species.climate();
-        int soil = soilColor(climate);
-        int top = topColor(climate);
         int light = state.lightCoords;
-        FlatGround.Shape shape = state.shape;
-        // Where the Formicarium's tunnels leave it: on into the next block's wall, or round a corner.
-        @SuppressWarnings("unchecked")
-        List<float[][]>[] exits = new List[4];
-        for (int face = 0; face < 4; face++) {
-            exits[face] = shape.outer(face) && state.facing[face] ? FlatGround.exits(shape, face, visuals.faces[face]) : List.of();
-        }
+        FlatGround.Shape shape = ground.shape();
         collector.submitCustomGeometry(poseStack, SOLID, (pose, buffer) -> {
-            Geometry g = new Geometry(pose, buffer, TEX, light);
-            FlatGround.soil(g, shape, soil, top, state.facing);
-            int dark = Geometry.shade(soil, 0.42F);
-            for (int face = 0; face < 4; face++) {
-                // A side joined to a chamber has no glass: the soil runs on, nothing of the tunnels shows there.
-                if (!state.facing[face] || !shape.outer(face)) {
-                    continue;
-                }
-                // The colony's own tunnels and chambers on this side, and its ways out, cut on the pixel grid together.
-                TunnelLayout layout = visuals.faces[face];
-                List<float[][]> paths = new ArrayList<>(exits[face]);
-                float[] p = new float[2];
-                for (TunnelLayout.Edge edge : layout.edges) {
-                    float[][] points = new float[9][];
-                    for (int i = 0; i <= 8; i++) {
-                        points[i] = layout.point(edge, edge.a(), i / 8F, p).clone();
-                    }
-                    paths.add(points);
-                }
-                List<float[]> hollows = new ArrayList<>();
-                for (TunnelLayout.Node node : layout.nodes) {
-                    hollows.add(new float[] {node.u(), node.v(), node.radiusU(), node.radiusV(),
-                            node.type() == TunnelLayout.ChamberType.CRYSTAL ? 1 : 0});
-                }
-                FlatGround.tunnels(g, face, shape, paths, hollows, dark);
-            }
-            drawItems(g, visuals, state);
-            if (shape.anyJoined()) {
-                FlatGround.trails(g, shape, FlatGround.trailColor(soil, top));
-                // The main entrance, where the trails from the chambers meet.
-                float[] c = FlatGround.trailCentre(shape);
-                g.box(c[0] - 1.3F, TOP, c[1] - 1.3F, c[0] + 1.3F, TOP + 0.45F, c[1] + 1.3F, Geometry.shade(soil, 0.7F), 17, 1, 23, 7);
-                g.box(c[0] - 0.55F, TOP + 0.01F, c[1] - 0.55F, c[0] + 0.55F, TOP + 0.47F, c[1] + 0.55F, 0xFF1E140C, 17, 1, 19, 3);
-            }
-            drawSurface(g, visuals, state);
+            Geometry g = Geometry.drawing(pose, buffer, TEX, light);
+            // The soil, and the colony's tunnels and chambers behind the outer glasses facing the camera (FlatGroundCache keeps them).
+            ground.drawSoil(g, state.facing);
+            ground.drawTunnels(g, state.facing);
+            drawItems(g, visuals, state, shape);
+            // The trails to the chambers and the main entrance where they meet, then what stands on the surface.
+            ground.drawTrails(g, state.trailsFar);
+            g.replay(ground.surface());
         });
         AntLook look = state.species == null ? AntLook.UNKNOWN : state.species.look();
-        if (look.glow() && visuals.stage >= 4 && look.crystal().isPresent()) {
-            int crystal = 0xFF000000 | look.crystal().get();
+        if (ground.glow().size() > 0) {
             collector.submitCustomGeometry(poseStack, GLOW, (pose, buffer) ->
-                    drawCrystals(new Geometry(pose, buffer, TEX, LightCoordsUtil.FULL_BRIGHT), visuals, Geometry.shade(crystal, 0.6F)));
+                    Geometry.drawing(pose, buffer, TEX, LightCoordsUtil.FULL_BRIGHT).replay(ground.glow()));
         }
         if (!state.near) {
             return;
@@ -216,7 +209,7 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
         AntLook former = state.former == null ? look : state.former.look();
         // The ants in the tunnels and the Queen are flat side-view sprites, seen through the glass like a real ant farm.
         collector.submitCustomGeometry(poseStack, SIDE, (pose, buffer) -> {
-            Geometry g = new Geometry(pose, buffer, TEX, light);
+            Geometry g = Geometry.drawing(pose, buffer, TEX, light);
             if (shape.outer(visuals.frontFace)) {
                 drawQueenSprite(g, visuals, state, look);
             }
@@ -231,8 +224,9 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
                 }
             }
             if (state.colony.adults() > 0) {
+                // Ants on the Formicarium's ways out: on into the next block's wall, or round a corner.
                 for (int face = 0; face < 4; face++) {
-                    FlatGround.walkers(g, face, exits[face], look, state.time, shape.seed, visuals.carryColor);
+                    FlatGround.walkers(g, face, ground.paths(face, state.facing), look, state.time, shape.seed, visuals.carryColor);
                 }
             }
         });
@@ -245,54 +239,46 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
         }
     }
 
-    // --- Colors by climate (shared with the chambers: FlatGround) ---
-
-    private static int soilColor(Climate climate) {
-        return FlatGround.soilColor(climate);
-    }
-
-    private static int topColor(Climate climate) {
-        return FlatGround.topColor(climate);
-    }
-
     // --- Tunnels ---
-
-    /** Where a point of a side's 2D layout is in the block, px; {@code out} is how far in front of the soil. */
-    static float[] onFace(int face, float u, float v, float out, float[] into) {
-        float w = MIN + (u - 1) * (MAX - MIN) / 14;
-        switch (face) {
-            case 0 -> {
-                into[0] = 16 - w;
-                into[2] = MIN - out;
-            }
-            case 1 -> {
-                into[0] = MAX + out;
-                into[2] = 16 - w;
-            }
-            case 2 -> {
-                into[0] = w;
-                into[2] = MAX + out;
-            }
-            default -> {
-                into[0] = MIN - out;
-                into[2] = w;
-            }
-        }
-        into[1] = v;
-        return into;
-    }
 
     private static final float[][] NORMALS = {{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}};
 
+    /** Scratch for one quad at a time while drawing (render thread only; Geometry reads it at once and keeps nothing). */
+    private static final float[][] CORNERS = new float[4][3];
+    private static final float[][] LOCAL = new float[4][2];
+    private static final float[][] UV = new float[4][2];
+    private static final float[] SURFACE_NORMAL = new float[3];
+    /** The carried load's texels in the sprite sheet. */
+    private static final float[][] CARRY_UV = {{88 / 96F, 112F / SIDE_TEX_H}, {92 / 96F, 112F / SIDE_TEX_H}, {92 / 96F, 108F / SIDE_TEX_H},
+            {88 / 96F, 108F / SIDE_TEX_H}};
+
+    private static void setPair(float[] into, float a, float b) {
+        into[0] = a;
+        into[1] = b;
+    }
+
+    /** The sprite sheet's cell of a frame and row, into {@link #UV} in quad order. */
+    private static float[][] spriteUv(int frame, int row) {
+        float u0 = frame * SIDE_CELL_W / (float) SIDE_TEX_W;
+        float u1 = (frame + 1) * SIDE_CELL_W / (float) SIDE_TEX_W;
+        float v0 = row * SIDE_CELL_H / (float) SIDE_TEX_H;
+        float v1 = (row + 1) * SIDE_CELL_H / (float) SIDE_TEX_H;
+        setPair(UV[0], u0, v1);
+        setPair(UV[1], u1, v1);
+        setPair(UV[2], u1, v0);
+        setPair(UV[3], u0, v0);
+        return UV;
+    }
+
     // --- Brood, food, surface ---
 
-    private static void drawItems(Geometry g, TerrariumVisuals visuals, State state) {
-        float[] at = new float[3];
+    private static void drawItems(Geometry g, TerrariumVisuals visuals, State state, FlatGround.Shape shape) {
+        float[] at = CORNERS[0];
         for (TerrariumVisuals.Item item : visuals.items) {
-            if (item.face() >= 0 && item.face() < 4 && (!state.facing[item.face()] || !state.shape.outer(item.face()))) {
+            if (item.face() >= 0 && item.face() < 4 && (!state.facing[item.face()] || !shape.outer(item.face()))) {
                 continue;
             }
-            onFace(item.face(), item.u(), item.v(), 0.3F, at);
+            FlatGround.onFace(item.face(), item.u(), item.v(), 0.3F, at);
             float s = item.size() / 2;
             int color = switch (item.kind()) {
                 case TerrariumVisuals.EGG -> 0xFFF6F2E6;
@@ -310,14 +296,14 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
         }
     }
 
-    private static void drawSurface(Geometry g, TerrariumVisuals visuals, State state) {
-        AntSpecies species = state.species;
+    /** What stands on the surface, kept by FlatGroundCache: {@code crystal} is the crystals' color, or 0 for none. */
+    private static void drawSurface(Geometry g, TerrariumVisuals visuals, int soil, int crystal) {
         // Entrance mounds, where TerrariumVisuals has them: its ants come and go by them.
         for (float[] mound : visuals.mounds) {
             float x = mound[0];
             float z = mound[1];
             g.box(x - 0.9F, TOP, z - 0.9F, x + 0.9F, TOP + 0.35F, z + 0.9F,
-                    Geometry.shade(soilColor(species == null ? Climate.TEMPERATE : species.climate()), 0.7F), 17, 1, 23, 7);
+                    Geometry.shade(soil, 0.7F), 17, 1, 23, 7);
             g.box(x - 0.35F, TOP + 0.01F, z - 0.35F, x + 0.35F, TOP + 0.37F, z + 0.35F, 0xFF1E140C, 17, 1, 19, 3);
         }
         // The fungus garden of Farmer Ants.
@@ -328,8 +314,8 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
             g.box(x - 0.2F, TOP, z - 0.2F, x + 0.2F, TOP + h, z + 0.2F, 0xFFE8DDC8, 49, 1, 55, 7);
             g.box(x - 0.7F, TOP + h, z - 0.7F, x + 0.7F, TOP + h + 0.5F, z + 0.7F, i % 2 == 0 ? 0xFFB5462E : 0xFFC9A57A, 57, 1, 63, 7);
         }
-        if (visuals.stage >= 4 && species != null && species.look().crystal().isPresent()) {
-            drawCrystals(g, visuals, 0xFF000000 | species.look().crystal().get());
+        if (crystal != 0) {
+            drawCrystals(g, visuals, crystal);
         }
     }
 
@@ -426,14 +412,15 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
             float cu = u + fu * len * 0.5F + upU * height * 0.35F;
             float cv = v + fv * len * 0.5F + upV * height * 0.35F;
             float s = len * 0.14F;
-            float[][] uv = {{88 / 96F, 112F / SIDE_TEX_H}, {92 / 96F, 112F / SIDE_TEX_H}, {92 / 96F, 108F / SIDE_TEX_H},
-                    {88 / 96F, 108F / SIDE_TEX_H}};
-            float[][] local = {{-s, -s}, {s, -s}, {s, s}, {-s, s}};
-            float[][] corners = new float[4][];
+            float[][] local = LOCAL;
+            setPair(local[0], -s, -s);
+            setPair(local[1], s, -s);
+            setPair(local[2], s, s);
+            setPair(local[3], -s, s);
             for (int i = 0; i < 4; i++) {
-                corners[i] = onFace(face, cu + local[i][0], cv + local[i][1], 0.11F, new float[3]);
+                FlatGround.onFace(face, cu + local[i][0], cv + local[i][1], 0.11F, CORNERS[i]);
             }
-            g.quadUv(corners, uv, carry, NORMALS[face]);
+            g.quadUv(CORNERS, CARRY_UV, carry, NORMALS[face]);
         }
         g.light = saved;
     }
@@ -441,17 +428,15 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
     private static void spriteLayer(Geometry g, int face, float u, float v, float fu, float fv, float upU, float upV, float len, float height,
                                     int frame, int row, int color, float out) {
         float half = len / 2;
-        float[][] local = {{-half, 0}, {half, 0}, {half, height}, {-half, height}};
-        float[][] corners = new float[4][];
+        float[][] local = LOCAL;
+        setPair(local[0], -half, 0);
+        setPair(local[1], half, 0);
+        setPair(local[2], half, height);
+        setPair(local[3], -half, height);
         for (int i = 0; i < 4; i++) {
-            corners[i] = onFace(face, u + fu * local[i][0] + upU * local[i][1], v + fv * local[i][0] + upV * local[i][1], out, new float[3]);
+            FlatGround.onFace(face, u + fu * local[i][0] + upU * local[i][1], v + fv * local[i][0] + upV * local[i][1], out, CORNERS[i]);
         }
-        float u0 = frame * SIDE_CELL_W / (float) SIDE_TEX_W;
-        float u1 = (frame + 1) * SIDE_CELL_W / (float) SIDE_TEX_W;
-        float v0 = row * SIDE_CELL_H / (float) SIDE_TEX_H;
-        float v1 = (row + 1) * SIDE_CELL_H / (float) SIDE_TEX_H;
-        float[][] uv = {{u0, v1}, {u1, v1}, {u1, v0}, {u0, v0}};
-        g.quadUv(corners, uv, color, NORMALS[face]);
+        g.quadUv(CORNERS, spriteUv(frame, row), color, NORMALS[face]);
     }
 
     /** A surface ant as a side-view sprite standing on the soil, drawn from both sides: the cheap stand-in for the 3D model. */
@@ -472,8 +457,11 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
         float nz = -fx;
         int row = actor.caste.ordinal() * 3;
         int light = g.light;
+        float[] n = SURFACE_NORMAL;
         for (int side = -1; side <= 1; side += 2) {
-            float[] n = {nx * side, 0, nz * side};
+            n[0] = nx * side;
+            n[1] = 0;
+            n[2] = nz * side;
             if (look.crop().isPresent()) {
                 g.light = look.glow() ? LightCoordsUtil.FULL_BRIGHT : light;
                 surfaceLayer(g, x, z, fx, fz, n, len, height, frame, SIDE_CROP_ROW + actor.caste.ordinal(), 0xFF000000 | look.crop().get(), 0.005F);
@@ -501,14 +489,18 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
         float half = len / 2;
         float ox = x + n[0] * out;
         float oz = z + n[2] * out;
-        float[][] corners = {{ox - fx * half, TOP, oz - fz * half}, {ox + fx * half, TOP, oz + fz * half},
-                {ox + fx * half, TOP + height, oz + fz * half}, {ox - fx * half, TOP + height, oz - fz * half}};
-        float u0 = frame * SIDE_CELL_W / (float) SIDE_TEX_W;
-        float u1 = (frame + 1) * SIDE_CELL_W / (float) SIDE_TEX_W;
-        float v0 = row * SIDE_CELL_H / (float) SIDE_TEX_H;
-        float v1 = (row + 1) * SIDE_CELL_H / (float) SIDE_TEX_H;
-        float[][] uv = {{u0, v1}, {u1, v1}, {u1, v0}, {u0, v0}};
-        g.quadUv(corners, uv, color, n);
+        float[][] corners = CORNERS;
+        setPoint(corners[0], ox - fx * half, TOP, oz - fz * half);
+        setPoint(corners[1], ox + fx * half, TOP, oz + fz * half);
+        setPoint(corners[2], ox + fx * half, TOP + height, oz + fz * half);
+        setPoint(corners[3], ox - fx * half, TOP + height, oz - fz * half);
+        g.quadUv(corners, spriteUv(frame, row), color, n);
+    }
+
+    private static void setPoint(float[] into, float x, float y, float z) {
+        into[0] = x;
+        into[1] = y;
+        into[2] = z;
     }
 
     private void drawActor(PoseStack poseStack, SubmitNodeCollector collector, TerrariumVisuals.Actor actor, State state, AntLook look) {
@@ -517,7 +509,7 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
         pose.time = state.time;
         pose.seed = actor.seed;
         pose.walkPhase = Mth.lerp(pt, actor.prevPhase, actor.phase);
-        pose.walkAmount = actor.moving ? 1 : 0;
+        pose.walkAmount = Mth.lerp(pt, actor.prevWalk, actor.walk);
         switch (actor.action) {
             case GROOM -> pose.groom = 0.8F + Mth.sin(state.time * 0.4F + actor.seed) * 0.2F;
             case FEED -> {
@@ -546,6 +538,6 @@ public class TerrariumRenderer implements BlockEntityRenderer<TerrariumBlockEnti
 
     @Override
     public int getViewDistance() {
-        return 64;
+        return StructureRenderer.viewDistance();
     }
 }

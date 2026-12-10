@@ -7,8 +7,10 @@ Ant Colonies needs nothing but NeoForge. Everything on this page is optional, an
 - [Recipe viewers and Jade](#recipe-viewers-and-jade)
 - [Pipes, cables and tanks](#pipes-cables-and-tanks)
 - [FTB Teams](#ftb-teams)
+- [Mob catchers](#mob-catchers)
 - [All the Mods 11](#all-the-mods-11)
 - [Ants for other mods' materials](#ants-for-other-mods-materials)
+- [Hunters of other mods' mobs](#hunters-of-other-mods-mobs)
 - [Liquid Ants](#liquid-ants)
 - [What was tested](#what-was-tested)
 
@@ -46,6 +48,11 @@ With FTB Teams installed, the players of a **party** share their
 
 The mod also gives FTB Library an ant head as the face icon of Wild Ants and Guard Ants.
 
+## Mob catchers
+
+Ender IO's Soul Vial can't catch the mod's ants, by hand or from a dispenser, and Just Dire Things' Paradox Machine
+can't copy them.
+
 ## All the Mods 11
 
 The pack runs on Minecraft 26.1.2, so it takes the
@@ -59,6 +66,8 @@ version carries the same support, for the day its mods come to 26.3:
 - **Ants for the pack's materials.** Every ore of All The Ores and Allthemodium, every gem of Silent's Gems, and the
   ores, gems and metals of the mods in the [table below](#ants-for-other-mods-materials), and All The Ores' nine
   alloys and silicon: 90 species in the pack.
+- **Hunters of the pack's mobs:** five species for the Twilight Forest, Aether II, the Undergarden, Ice and Fire and
+  Living Things. See [Hunters of other mods' mobs](#hunters-of-other-mods-mobs).
 - **The pack's own items.** Where several mods add the same material, ants bring All The Ores' item, and otherwise
   that of the mod the game loaded first. The [server config](modpack-guide.md#outputs) changes both.
 - **Liquid Ants:** 37 in the pack. Water and Lava; Oil, Honey, Sap, Creosote, Experience and Acid; Ender IO's seven;
@@ -173,7 +182,7 @@ go through the common `c:` tags, so they work with whichever mod provides the ma
 | Deepsilver | Iron, deepsilver ingots | Eternal Starlight |
 | Starcore, Starlit Diamond, Malarite, Thioquartz | Redstone, Diamond, Amethyst, Amethyst; the gem | Eternal Starlight |
 
-The Mechanical Miner Ant also turns up raw tin, osmium, zinc, lead and molybdenum at stage 3 when a mod adds them.
+The Mechanical Miner Ant also turns up raw tin, zinc, lead and molybdenum at stage 3 when a mod adds them.
 
 Some of these bring more than their own material:
 
@@ -200,9 +209,9 @@ sites and a better Queen all raise it.
 | As hard as | An hour, about | Ants |
 |---|---|---|
 | Iron or gold | 400 ingots' worth and more | Tin, Zinc, Aluminum, Lead, Silver, Nickel, Uranium, Titanium, Crimson Iron, Cloggrum, Antimony, Deepsilver, Ferricore, Ironwood; the gems Ruby, Sapphire, Peridot, Fluorite, Certus, Topaz, Aquamarine, Garnet, Bort, Dark Gem, Fluxite, Force, Chimerite, Amber, Zanite, Black Quartz, Malarite, Xychorium; Salt, Sulfur, Saltpeter, Sal Ammoniac, Inferium, Uraninite, Dimensional, Ambrosium, Soulium, Infinity, Chaos, Bauxite, Lignite, Benitoite |
-| A diamond pickaxe, a rare vein, a first rocket | 50 | Osmium (30), Froststeel (25), Utherium, Regalium (30), Cinnabar, Arcane, Desh, Arkenium, Gravitite (30), Opal, Alexandrite, Iolite, Heliodor, Turquoise, Carnelian, Citrine, Moldavite, Tanzanite, Black Diamond (25), Blazegold, Steeleaf, Tungsten, Monazite, Anglesite, Starmetal, Starcore, Thioquartz, Ice Shard (100) |
-| Diamond | 4 | Platinum, Iridium, Azure Silver, Iesnium (each about 5 ingots' worth, nearly all as nuggets); Pearl, Ammolite, Kyanite, Rose Quartz, Novite, Corrobonite, Draconium, Starlit Diamond; White Diamond and Celestigem (2); Knightmetal (28 shards, about 3 ingots); Rogdorium (17 nuggets, about 2 crystals); Ostrum |
-| Netherite | 1 in two hours | Eclipse Alloy, Demonite; Mithril (raw, a quarter ingot each); Calorite (a few nuggets) |
+| A diamond pickaxe, a rare vein, a first rocket | 50 | Osmium (30), Froststeel (25), Utherium (80), Regalium (60), Cinnabar, Arcane, Desh, Arkenium (85), Gravitite (60), Opal, Alexandrite, Iolite, Heliodor, Turquoise, Carnelian, Citrine, Moldavite, Tanzanite, Black Diamond (25), Blazegold, Steeleaf, Tungsten, Monazite, Anglesite, Starmetal, Starcore, Thioquartz, Ice Shard (100) |
+| Diamond | 4 | Platinum, Iridium, Azure Silver, Iesnium (each about 5 ingots' worth, nearly all as nuggets); Pearl, Ammolite, Kyanite, Rose Quartz, Novite, Corrobonite (10), Draconium, Starlit Diamond; White Diamond (4) and Celestigem (6); Knightmetal (28 shards, about 3 ingots); Rogdorium (17 nuggets, about 2 crystals); Ostrum |
+| Netherite | 3 to 4 raw | Eclipse Alloy, Demonite; Mithril (raw, a quarter ingot each); Calorite (a few nuggets) |
 | Found by luck | | Firestone (1 or 2 raw), Neptunium (3 nuggets) |
 
 **Alloys come a little slower than their metals.** An alloy ant saves the work of mixing, so it works at seven tenths
@@ -210,8 +219,8 @@ of the pace of the ant of the hardest metal in its alloy: Bronze, Brass and Stee
 Invar, Constantan, Electrum, Signalum and Lumium about 330, Enderium about 3.5. The Silicon Ant follows the same rule
 against the Certus Ant: about 540 silicon an hour.
 
-For scale, measured the same way: an Iron Ant colony brings about 490 ingots' worth an hour, a Diamond Ant colony 3 or
-4 diamonds, a Netherite Ant colony a scrap in three hours.
+For scale, measured the same way: an Iron Ant colony brings about 640 ingots' worth an hour, a Diamond Ant colony 7 or
+8 diamonds, a Netherite Ant colony about 1.4 scrap, at home or on a Nether expedition.
 
 ### All The Ores
 
@@ -233,9 +242,9 @@ Three species follow the Netherite Ant, each made from the one before. They are 
 - **Made anywhere.** Unlike the Netherite, Ender and Dragon Ants, the laboratory makes them in any dimension.
 - **Slow and long-lived.** Their Queens lay half as many eggs as a Netherite Queen, and an adult lives three times as
   long.
-- **The metal comes slowly.** One full site with no upgrades brings about 6 allthemodium nuggets an hour and a raw ore
-  every ten hours, about 6 vibranium nuggets from a Nether Foraging Site, or about 4 unobtainium nuggets from an End
-  Foraging Site. More sites add less each: with three, each brings about a fifth less.
+- **The metal comes slowly.** One full site with no upgrades brings about 9 allthemodium nuggets an hour and a raw ore
+  every four or five hours, 7 vibranium nuggets from a Nether Foraging Site, or 5.5 unobtainium nuggets from an End
+  Foraging Site. More sites add less each: with three, each brings about 15% less.
 - **Wild in The Other.** The nests there hold Allthemodium or Vibranium Ants.
 - Left out: Allthemodium's alloys, molten metals and Piglich Hearts.
 
@@ -251,6 +260,32 @@ Three species follow the Netherite Ant, each made from the one before. They are 
 
 Its pipes and cables work with the mod's blocks: an item pipe set to pull empties a Storage or feeds a Formicarium, and
 an energy cable carries a Generator's FE into a Genetic Laboratory.
+
+## Hunters of other mods' mobs
+
+Five hunter species, each loaded only with its mod, hunt that mod's mobs at a Hunting Ground and bring those mobs' own
+drops. The mob they fight is drawn in the middle of a flat Hunting Ground. No other ant hunts these mobs, and these
+ants hunt nothing else. Each is researched and made in the Genetic Laboratory from the drop it is fed, in the mod's
+own world where it has one.
+
+| Ant | Made from | Hunts | Loads with |
+|---|---|---|---|
+| Twilight | Army, raven feathers, in the Twilight Forest | Deer, boars, ravens, bighorn sheep, kobolds, skeleton druids, redcaps, fire beetles | The Twilight Forest |
+| Aether | Army, cockatrice feathers, in the Aether | Kirrid, sheepuffs, taegore, phygs, flying cows, prismallards, burrukai, swets, cockatrices, zephyrs | Aether II |
+| Undergarden | Army, brute tusks, in the Undergarden | Dwellers, gloompers, mogs, scintlings, brutes, undergars, munchers, rotwalkers | The Undergarden |
+| Bestiary | Bullet, troll tusks | Stymphalian birds, ghosts, sirens, dread ghouls and thralls | Ice and Fire |
+| Safari | Army, shark teeth | Ostriches, crabs, giraffes, elephants, flamingos, peacocks, lions, sharks, snails, koalas | Living Things |
+
+One Hunting Ground of the [standard colony](#how-fast-they-work) catches about 350 mobs an hour;
+Aether and Undergarden Ants about 320 and Bestiary Ants about 285, since their mobs are harder to reach or fight. The
+dangerous mobs are a small share of the catch. So an hour brings, for example, about 170 venison and 50 raven feathers;
+50 burrukai plates and one blue aercloud; 60 cloggrum and 20 froststeel nuggets from munchers; 90 dread shards
+and 80 iron ingots from stymphalian birds; 35 shark teeth and 25 crab shells. Rotwalkers drop utheric
+shards only for a player: a grown colony (stage 3) brings one from every fourth, about 6 an hour.
+
+Left out: bosses and mini-bosses, dragons, pets, familiars and summoned mobs (so Occultism's and Witchery's spirits and
+demons), mobs whose drops come only for a player (Neo Vitae's demons), and the seahorse, whose drop is a Heart of the
+Sea.
 
 ## Liquid Ants
 

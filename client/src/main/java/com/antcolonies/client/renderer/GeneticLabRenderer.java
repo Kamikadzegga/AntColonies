@@ -17,9 +17,11 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -30,10 +32,15 @@ import org.jspecify.annotations.Nullable;
 public class GeneticLabRenderer implements BlockEntityRenderer<GeneticLabBlockEntity, GeneticLabRenderer.State> {
     private static final Identifier TEXTURE = AntColonies.id("textures/entity/terrarium_inside.png");
     private static final RenderType GLOW = RenderTypes.eyes(TEXTURE);
+    /** The helix's speed, degrees a tick, idle and while an operation runs; it eases between them over a second. */
+    private static final float IDLE_SPEED = 1.5F;
+    private static final float WORKING_SPEED = 6;
+    private static final Spinner HELIX = new Spinner((WORKING_SPEED - IDLE_SPEED) / 20);
 
     public static class State extends BlockEntityRenderState {
         boolean working;
         float time;
+        float spin;
         int colorA = 0xFF4FE3FF;
         int colorB = 0xFFE04FFF;
     }
@@ -52,6 +59,7 @@ public class GeneticLabRenderer implements BlockEntityRenderer<GeneticLabBlockEn
         BlockEntityRenderer.super.extractRenderState(lab, state, partialTicks, camera, breakProgress);
         state.working = lab.operation() != GeneticLabBlockEntity.Operation.NONE;
         state.time = lab.getLevel() == null ? 0 : ClientHooks.animationTime(lab.getLevel().getGameTime(), partialTicks);
+        state.spin = HELIX.angle(lab, state.time, state.working ? WORKING_SPEED : IDLE_SPEED, 0);
         QueenData queen = lab.queen();
         if (queen != null) {
             AntLook look = ClientSpecies.look(queen.species());
@@ -63,9 +71,16 @@ public class GeneticLabRenderer implements BlockEntityRenderer<GeneticLabBlockEn
         }
     }
 
+    /** The block and the block's height above it, where the helix turns: it is culled only when neither is in view. */
+    @Override
+    public AABB getRenderBoundingBox(GeneticLabBlockEntity lab) {
+        BlockPos pos = lab.getBlockPos();
+        return new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 2, pos.getZ() + 1);
+    }
+
     @Override
     public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
-        float spin = state.time * (state.working ? 6 : 1.5F);
+        float spin = state.spin;
         poseStack.pushPose();
         poseStack.translate(0.5, 1.05, 0.5);
         poseStack.rotate(Axis.YP.rotationDegrees(spin));

@@ -9,6 +9,7 @@
   },
   "climate": "temperate",
   "spawn_biomes": "antcolonies:spawns/pale",
+  "soil": "pale",
   "diet": {
     "consumption": 1.0
   },
@@ -29,7 +30,7 @@
       },
       {
         "item": "minecraft:stick",
-        "weight": 10
+        "weight": 3.333
       },
       {
         "item": "minecraft:pale_oak_sapling",
@@ -37,13 +38,13 @@
       },
       {
         "item": "minecraft:resin_clump",
-        "weight": 6,
+        "weight": 12,
         "min_stage": 2,
         "special": true
       },
       {
         "item": "minecraft:open_eyeblossom",
-        "weight": 3,
+        "weight": 6,
         "min_stage": 3,
         "special": true
       }

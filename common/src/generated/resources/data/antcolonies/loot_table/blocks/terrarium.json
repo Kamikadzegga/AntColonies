@@ -8,7 +8,9 @@
           "modifier": {
             "type": "minecraft:copy_components",
             "include": [
-              "minecraft:custom_name"
+              "minecraft:custom_name",
+              "antcolonies:glass_dye",
+              "antcolonies:frame_wood"
             ],
             "source": "block_entity"
           },

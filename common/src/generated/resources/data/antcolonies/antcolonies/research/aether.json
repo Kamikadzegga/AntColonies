@@ -1,0 +1,77 @@
+{
+  "material": "aether_ii:cockatrice_feather",
+  "species": "antcolonies:aether",
+  "tier": "advanced",
+  "catalysts": [
+    {
+      "ingredient": "antcolonies:evolution_catalyst",
+      "count": 1
+    }
+  ],
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "aether_ii"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "aether_ii:cockatrice_feather"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "aether_ii:highfields_kirrid"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "aether_ii:sheepuff"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "aether_ii:highfields_taegore"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "aether_ii:phyg"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "aether_ii:flying_cow"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "aether_ii:prismallard"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "aether_ii:highfields_burrukai"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "aether_ii:blue_swet"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "aether_ii:golden_swet"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "aether_ii:cockatrice"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "aether_ii:zephyr"
+    }
+  ]
+}

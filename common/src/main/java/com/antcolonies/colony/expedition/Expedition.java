@@ -63,6 +63,14 @@ public record Expedition(StructureKind site, TagKey<AntSpecies> adapted, double 
         }
     }
 
+    /** Expedition pace by species tier, 0 to 4: weak ants bring back less of the dimension's loot. */
+    private static final double[] PACE = {0.3, 0.3, 0.6, 0.8, 1.0};
+
+    /** The share of an expedition's finds ants of this species bring home, by their tier. */
+    public static double pace(AntSpecies species) {
+        return PACE[Math.clamp(species.tier(), 0, PACE.length - 1)];
+    }
+
     public List<SpeciesOutput> outputsFor(Identifier speciesId) {
         return outputs.stream().filter(find -> find.foundBy(speciesId)).map(Find::output).toList();
     }

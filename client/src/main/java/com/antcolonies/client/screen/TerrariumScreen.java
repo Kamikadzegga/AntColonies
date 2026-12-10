@@ -2,11 +2,13 @@ package com.antcolonies.client.screen;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 
 import com.antcolonies.AntColonies;
+import com.antcolonies.client.ClientResearch;
 import com.antcolonies.client.ClientSpecies;
 import com.antcolonies.client.model.SideSprites;
 import com.antcolonies.colony.expedition.Expedition;
@@ -35,6 +37,7 @@ import com.antcolonies.content.blockentity.TerrariumBlockEntity;
 import com.antcolonies.content.item.AntSample;
 import com.antcolonies.content.item.Tooltips;
 import com.antcolonies.content.item.TweezersItem;
+import com.antcolonies.content.menu.AdjustSitePayload;
 import com.antcolonies.content.menu.StructureMenu;
 import com.antcolonies.content.menu.TerrariumMenu;
 import com.antcolonies.core.config.AntConfig;
@@ -43,10 +46,12 @@ import com.antcolonies.core.registry.ModDataComponents;
 import com.antcolonies.core.registry.ModItems;
 import com.antcolonies.core.registry.ModRegistries;
 import com.antcolonies.colony.upgrade.UpgradeEffects;
+import com.antcolonies.colony.upgrade.UpgradeType;
 
 import java.util.Map;
 import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -63,6 +68,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.jspecify.annotations.Nullable;
 
 /** The Terrarium's screen: eight tabbed pages over its slots, in a Visual or a Detailed mode. Everything shown is the server's. */
@@ -74,15 +80,28 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
     private static final int CONTENT_H = 116;
     /** The Queen's card on the Overview: wide enough for "Colony stage 4". */
     private static final int QUEEN_CARD_W = 80;
-    private static final int JOB_ROWS = 3;
-    private static final int JOB_ROW_H = 33;
+    /** The Detailed Jobs list: two sites in view, four lines each (name, place, ants, priority and mode in whole words). */
+    private static final int JOB_ROWS = 2;
+    private static final int JOB_ROW_H = 46;
     /** Pixels the Genetics page moves per notch of the mouse wheel: a line of text. */
     private static final int GENETICS_STEP = 9;
     private static final int BUTTON_MODE = -50;
     private static final int BUTTON_CARD = -60;
     private static final int BUTTON_SERIES = -80;
-    /** The Working Sites grid's tiles (Visual mode): one id per site, down from here. */
-    private static final int BUTTON_TILE = -300;
+    private static final int BUTTON_NET_FIT = -90;
+    /** The Network picture's zoom: how far out and in the mouse wheel goes, and its step. */
+    private static final double NET_MIN_ZOOM = 0.25;
+    private static final double NET_MAX_ZOOM = 2.5;
+    private static final double NET_ZOOM_STEP = 1.25;
+    /** Room for a colony's name in the Network picture, and how near the middle's level a node has its name beside it. */
+    private static final int NET_NAME = 56;
+    private static final int NET_LEVEL = 14;
+    /** A colony's two lines in the Detailed network list. */
+    private static final int NET_ROW_H = 19;
+    /** The Working Sites grid's tiles (Visual mode): one id per site, down from here, below every other button's id. */
+    private static final int BUTTON_TILE = -2000;
+    /** The Detailed Jobs list's buttons: down from here, 20 ids per shown row (row * 20 + the action). */
+    private static final int BUTTON_SITE = -1000;
     private static final Identifier SIDE = AntColonies.id("textures/entity/ant_side.png");
     /** Card colours: a lighter slate than the glass, so pages read as bright panels, and an accent per page. */
     private static final int CARD = 0xFF1F3647;
@@ -114,8 +133,19 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
     private final InfoPanel info = new InfoPanel();
     /** What the Species page's rows were last made from. */
     private @Nullable List<Object> infoKey;
-    /** Network nodes drawn this frame, for their tooltips: x, y, radius, index into the colony's network list. */
+    /** The Network page: the Detailed table's scroll (rows), and the picture's zoom and how far it is moved (screen pixels). */
+    private int networkScroll;
+    private final ScrollBar networkBar = new ScrollBar();
+    private double netZoom = 1;
+    private double netPanX;
+    private double netPanY;
+    private boolean netDragging;
+    /** How many other colonies the picture was last fitted to: a new network is shown whole again. */
+    private int netFitFor = -1;
+    /** Network nodes drawn this frame, for their tooltips: x, y, width and height as shown in the panel, index into the network list. */
     private final List<int[]> nodes = new ArrayList<>();
+    /** The site of each Jobs row shown this frame: a row's buttons name it, not its place in a list that may be re-sorted. */
+    private final List<BlockPos> rowSites = new ArrayList<>();
 
     public TerrariumScreen(TerrariumMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 252, 238);
@@ -123,13 +153,25 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         inventoryLabelY = TerrariumMenu.INVENTORY_Y - 11;
     }
 
-    private static boolean detailed() {
-        return AntConfig.client(AntConfig.DETAILED_COLONY_VIEW);
+    /** A Jobs tile clicked in Visual Mode shows this screen in Detailed Mode, without changing the mode it remembers. */
+    private boolean detailedHere;
+
+    private boolean detailed() {
+        return detailedHere || AntConfig.client(AntConfig.DETAILED_COLONY_VIEW);
     }
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
         graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, LABEL, false);
+        // A renamed Formicarium's name, on the inventory's line at the right (the tabs fill the top).
+        Component name = menu.terrarium().getCustomName();
+        if (name != null) {
+            int left = inventoryLabelX + font.width(playerInventoryTitle) + 8;
+            String shown = fit(name.getString(), imageWidth - 8 - left);
+            int nameX = imageWidth - 8 - font.width(shown);
+            graphics.text(font, shown, nameX, inventoryLabelY, INFO, false);
+            noteDrawn(shown, leftPos + nameX, topPos + inventoryLabelY);
+        }
     }
 
     /** Which chart the Statistics page shows (the showcase's screenshots). */
@@ -164,20 +206,25 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         nodes.clear();
         // The mode switch, top left over the slots.
         String modeText = Component.translatable(detailed() ? "gui.antcolonies.view.detailed" : "gui.antcolonies.view.visual").getString();
-        toggle(4, 4, 40, 13, modeText, BUTTON_MODE, List.of(Component.translatable("gui.antcolonies.view"),
-                Component.translatable(detailed() ? "gui.antcolonies.view.detailed.hint"
+        boolean detailed = detailed();
+        lazyToggle(4, 4, 40, 13, modeText, BUTTON_MODE, () -> List.of(Component.translatable("gui.antcolonies.view"),
+                Component.translatable(detailed ? "gui.antcolonies.view.detailed.hint"
                         : "gui.antcolonies.view.visual.hint").withStyle(ChatFormatting.GRAY),
-                Component.translatable("gui.antcolonies.view.click").withStyle(ChatFormatting.DARK_GRAY)), detailed());
+                Component.translatable("gui.antcolonies.view.click").withStyle(ChatFormatting.DARK_GRAY)), detailed);
         // Tabs: an item icon each, the page's accent under the open one.
         ItemStack[] icons = tabIcons();
         for (int i = 0; i < PAGES.length; i++) {
             int tx = CONTENT_X + i * 24 + 1;
-            toggle(tx, 2, 22, 17, "", -100 - i, List.of(Component.translatable("gui.antcolonies.page." + PAGES[i]),
-                    Component.translatable("gui.antcolonies.page." + PAGES[i] + ".hint").withStyle(ChatFormatting.GRAY)), page == i);
+            String name = PAGES[i];
+            lazyToggle(tx, 2, 22, 17, "", -100 - i, () -> List.of(Component.translatable("gui.antcolonies.page." + name),
+                    Component.translatable("gui.antcolonies.page." + name + ".hint").withStyle(ChatFormatting.GRAY)), page == i);
         }
         drawWell(graphics, leftPos + CONTENT_X, topPos + CONTENT_Y, CONTENT_W, CONTENT_H);
         graphics.fill(leftPos + CONTENT_X + 1, topPos + CONTENT_Y + 1, leftPos + CONTENT_X + CONTENT_W - 1, topPos + CONTENT_Y + 2, ACCENTS[page]);
         Colony colony = menu.colony();
+        if (minecraft.level != null) {
+            rates.observe(minecraft.level.getGameTime(), colony.stats(), colony.history(), colony.detailSyncs());
+        }
         // Whatever a page draws stays inside its panel, however long a name or number gets.
         graphics.enableScissor(leftPos + CONTENT_X + 1, topPos + CONTENT_Y + 1,
                 leftPos + CONTENT_X + CONTENT_W - 1, topPos + CONTENT_Y + CONTENT_H - 1);
@@ -197,22 +244,31 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
     }
 
     private ItemStack[] tabIconsThisFrame = new ItemStack[0];
+    /** The tab icons, kept until the colony's Queen changes (her tube shows her), and the Queen they were made for. */
+    private ItemStack @Nullable [] tabIcons;
+    private @Nullable QueenData tabIconsQueen;
 
     private ItemStack[] tabIcons() {
         Colony colony = menu.colony();
+        QueenData queenData = colony.queen();
+        if (tabIcons != null && queenData == tabIconsQueen) {
+            return tabIcons;
+        }
         ItemStack queen = new ItemStack(ModItems.QUEEN_TEST_TUBE.get());
-        if (colony.queen() != null) {
-            queen.set(ModDataComponents.QUEEN.get(), colony.queen());
+        if (queenData != null) {
+            queen.set(ModDataComponents.QUEEN.get(), queenData);
         }
         // Icons that look different at a glance (the chambers all look alike as items: glass cases).
-        return new ItemStack[] {new ItemStack(ModItems.TERRARIUM.get()), queen, new ItemStack(ModItems.CHITIN_PICKAXE.get()),
+        tabIconsQueen = queenData;
+        tabIcons = new ItemStack[] {new ItemStack(ModItems.TERRARIUM.get()), queen, new ItemStack(ModItems.CHITIN_PICKAXE.get()),
                 new ItemStack(Items.CHEST), new ItemStack(ModItems.GENETIC_CIRCUIT.get()), new ItemStack(ModItems.RALLY_PHEROMONE.get()),
                 new ItemStack(ModItems.COLONY_SCANNER.get()), new ItemStack(ModItems.ANT_IDENTIFICATION_BOOK.get())};
+        return tabIcons;
     }
 
     @Override
     protected void drawButton(GuiGraphicsExtractor graphics, Button button, boolean hovered) {
-        if (button.id() <= BUTTON_TILE && button.id() > BUTTON_TILE - 64) {
+        if (button.id() <= BUTTON_TILE) {
             drawTile(graphics, button, hovered);
             return;
         }
@@ -239,10 +295,17 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
 
     @Override
     protected void onButton(int id) {
-        if (id <= BUTTON_TILE && id > BUTTON_TILE - 64) {
-            // A site's tile: open it in the Detailed list, where its controls are.
-            AntConfig.DETAILED_COLONY_VIEW.set(true);
-            AntConfig.CLIENT_SPEC.save();
+        if (id <= BUTTON_SITE && id > BUTTON_SITE - JOB_ROWS * 20) {
+            int row = (BUTTON_SITE - id) / 20;
+            if (row < rowSites.size()) {
+                ClientPacketDistributor.sendToServer(new AdjustSitePayload(rowSites.get(row), (BUTTON_SITE - id) % 20));
+                clickSound();
+            }
+            return;
+        }
+        if (id <= BUTTON_TILE) {
+            // A site's tile: open it in the Detailed list, where its controls are (for this screen only).
+            detailedHere = true;
             jobScroll = BUTTON_TILE - id;
             clickSound();
             return;
@@ -252,9 +315,15 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
             clickSound();
             return;
         }
+        if (id == BUTTON_NET_FIT) {
+            netFitFor = -1;
+            clickSound();
+            return;
+        }
         if (id == BUTTON_MODE) {
             AntConfig.DETAILED_COLONY_VIEW.set(!detailed());
             AntConfig.CLIENT_SPEC.save();
+            detailedHere = false;
             clickSound();
             return;
         }
@@ -378,64 +447,193 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         Component stage = Component.translatable("gui.antcolonies.stage.colony", colony.stage());
         label(graphics, fit(stage.getString(), QUEEN_CARD_W - 4), x + 3, y + 33, INFO);
         drawBar(graphics, leftPos + x + 3, topPos + y + 43, QUEEN_CARD_W - 6, 3, stageProgress(colony), INFO);
-        if (queen != null && queen.grown() > 0) {
-            label(graphics, fit(Component.translatable("gui.antcolonies.stage.queen", queen.grown()).getString(), QUEEN_CARD_W - 4), x + 3, y + 48,
-                    queen.grown() < colony.stage() ? WARN : DIM);
+        if (queen != null) {
+            // A Queen from an old save has no stage of her own: she counts as grown into her colony's.
+            int grown = queen.grown() > 0 ? queen.grown() : colony.stage();
+            label(graphics, fit(Component.translatable("gui.antcolonies.stage.queen", grown).getString(), QUEEN_CARD_W - 4), x + 3, y + 48,
+                    grown < colony.stage() ? WARN : DIM);
         }
         // Name and Queen, to the right.
         int rx = x + QUEEN_CARD_W + 6;
         int room = CONTENT_X + CONTENT_W - 4 - rx;
         label(graphics, fit(Tooltips.species(colony.species()).getString(), room), rx, y, speciesColor(colony));
         if (queen != null) {
-            label(graphics, fit(Component.translatable("gui.antcolonies.queen", queen.genome().lineage().name()).getString() + " "
-                    + Tooltips.rarity(queen.genome().rarity()).getString(), room), rx, y + 10, LABEL);
+            label(graphics, fit(Component.translatable("scanner.antcolonies.queen", queen.genome().lineage().name(),
+                    Tooltips.rarity(queen.genome().rarity())).getString(), room), rx, y + 10, LABEL); // as the Colony Scanner says it
         } else {
-            label(graphics, Component.translatable("status.antcolonies.no_queen"), rx, y + 10, BAD);
+            label(graphics, fit(Component.translatable("status.antcolonies.no_queen").getString(), room), rx, y + 10, BAD);
         }
         // Health and food bars, with an icon each and the value at the end (a percentage, or the food itself in Detailed Mode).
         int barW = room - 17 - 28;
-        double capacity = Math.max(1, colony.stats().foodCapacity());
+        double capacity = foodRoom(colony);
         graphics.item(new ItemStack(Items.GLISTERING_MELON_SLICE), leftPos + rx - 1, topPos + y + 20);
         drawBar(graphics, leftPos + rx + 17, topPos + y + 24, barW, 7, colony.health(), colony.health() < 0.5 ? BAD : GOOD);
         value(graphics, percent(colony.health()), rx + 20 + barW, y + 24, LABEL);
+        hoverText(rx - 1, y + 20, room + 1, 16, healthHover(colony));
         graphics.item(new ItemStack(ModItems.ANT_FOOD.get()), leftPos + rx - 1, topPos + y + 37);
         drawBar(graphics, leftPos + rx + 17, topPos + y + 41, barW, 7, colony.food() / capacity, colony.food() <= 0 ? BAD
                 : colony.foodFactor() < 0.999 ? WARN : 0xFFE0B040);
-        value(graphics, fit(detailed() ? number(colony.food()) : percent(colony.food() / capacity), 27), rx + 20 + barW, y + 41, LABEL);
-        y += 62;
-        if (colony.founding().active()) {
-            // Queen-only founding takes the population's place until her first workers are grown.
-            founding(graphics, colony, x, y);
-            y += 34;
-        } else if (detailed()) {
-            Colony.Stats stats = colony.stats();
-            String perMinute = Component.translatable("gui.antcolonies.per_minute").getString();
-            // Two columns; the right one is the wider, for "Adults: 12.3k/15.0k".
-            int right = 88;
-            int rightW = CONTENT_W - 8 - right;
-            label(graphics, fit(Component.translatable("gui.antcolonies.workers", number(colony.workers())).getString(), right - 4), x, y, LABEL);
-            label(graphics, fit(Component.translatable("gui.antcolonies.housing", number(colony.adults()), number(stats.adultCapacity())).getString(),
-                    rightW), x + right, y, DIM);
-            y += 10;
-            label(graphics, fit(Component.translatable("gui.antcolonies.larvae", number(colony.larvae())).getString(), right - 4), x, y, LABEL);
-            label(graphics, fit(Component.translatable("gui.antcolonies.eggs", number(colony.eggs())).getString(), rightW), x + right, y, LABEL);
-            y += 10;
-            label(graphics, fit(Component.translatable("gui.antcolonies.food_balance",
-                    rate(stats.foodIn()) + perMinute, rate(stats.foodOut()) + perMinute)
-                    .getString() + "  " + Component.translatable("gui.antcolonies.efficiency", percent(colony.foodFactor())).getString(),
-                    CONTENT_W - 8), x, y, stats.foodOut() > stats.foodIn() || colony.foodFactor() < 0.999 ? WARN : GOOD);
-            y += 12;
+        value(graphics, fit(detailed() ? ShortNumbers.compact(colony.food()) : percent(colony.food() / capacity), 27), rx + 20 + barW, y + 41, LABEL);
+        hoverText(rx - 1, y + 37, room + 1, 12, foodHover(colony, capacity, rates.average(MinuteRates.FOOD_IN), rates.average(MinuteRates.FOOD_OUT)));
+        specialFood(graphics, colony, rx, y + 50, barW);
+        y += 61;
+        growthChip = null;
+        if (detailed()) {
+            // Detailed Mode: a list that scrolls, every number written out and every problem in full.
+            detailedList(graphics, colony, x, y + 2); // a little room under the Queen's card
         } else {
-            populationIcons(graphics, colony, x, y);
-            y += 22;
+            if (colony.founding().active()) {
+                // Queen-only founding takes the population's place until her first workers are grown.
+                founding(graphics, colony, x, y + 1);
+                y += 35;
+            } else {
+                // Visual Mode: the brood on its way to adults as tiles, then the food coming and going.
+                populationTiles(graphics, colony, x, y + 1); // a little room under the Queen's card
+                foodRow(graphics, colony, x, y + TILE_H + 4);
+                y += TILE_H + 16;
+            }
+            statusChips(graphics, colony, x, y);
         }
-        statusChips(graphics, colony, x, y);
         // Workers into a tube, to move them (a broken Terrarium keeps none): in the slot column, under the upgrades.
         String workersText = Component.translatable("gui.antcolonies.take.workers").getString();
         button(4, 134, 40, 13, workersText, TerrariumMenu.BUTTON_TAKE_WORKERS,
                 List.of(Component.translatable("gui.antcolonies.take.hint", AntSample.MAX),
                         Component.translatable("gui.antcolonies.take.move").withStyle(ChatFormatting.GRAY),
                         Component.translatable("gui.antcolonies.take.whole").withStyle(ChatFormatting.GRAY)), colony.workers() > 0);
+    }
+
+    /** The health bar's hover: the value, and what is lowering it now. */
+    private static String healthHover(Colony colony) {
+        List<String> lines = new ArrayList<>();
+        lines.add(Component.translatable("gui.antcolonies.health").getString() + " " + percent(colony.health()));
+        for (ColonyStatus status : ColonyStatus.of(colony.status())) {
+            if (status == ColonyStatus.LOW_HEALTH || status == ColonyStatus.CLIMATE || status == ColonyStatus.STARVING) {
+                lines.add(Component.translatable(status.translationKey()).getString());
+            }
+        }
+        return String.join("\n", lines);
+    }
+
+    /** The food bar's hover: what is stored of the room, what comes in and goes out, and a shortage. */
+    private static String foodHover(Colony colony, double capacity, double in, double out) {
+        String perMinute = Component.translatable("gui.antcolonies.per_minute").getString();
+        List<String> lines = new ArrayList<>();
+        lines.add(Component.translatable("gui.antcolonies.food").getString() + " " + number(colony.food()) + " / " + number(capacity));
+        lines.add(Component.translatable("gui.antcolonies.food_balance", rate(in) + perMinute, rate(out) + perMinute).getString());
+        for (ColonyStatus status : ColonyStatus.of(colony.status())) {
+            if (status == ColonyStatus.NO_FOOD || status == ColonyStatus.LOW_FOOD || status == ColonyStatus.STARVING) {
+                lines.add(Component.translatable(status.translationKey()).getString());
+            }
+        }
+        return String.join("\n", lines);
+    }
+
+    // --- Special food: what mineral, crystal and nether ants' eggs need ---
+
+    /** The food the colony has room for: its last step's figure, or the Formicarium's own room while it has none (a species gone). */
+    private static double foodRoom(Colony colony) {
+        return colony.stats().foodCapacity() > 0 ? colony.stats().foodCapacity() : AntConfig.get(AntConfig.TERRARIUM_FOOD_CAPACITY);
+    }
+
+    /** How much special food is stored: the units the Formicarium keeps for it, a quarter of its food room. */
+    private static double specialRoom(Colony colony) {
+        return foodRoom(colony) / 4;
+    }
+
+    /** A small row under the food bar for species whose eggs need a special food: its items in turn, a bar and the amount. */
+    private void specialFood(GuiGraphicsExtractor graphics, Colony colony, int rx, int y, int barW) {
+        specialFoodTip = null;
+        AntSpecies species = ClientSpecies.get(colony.species());
+        if (species == null || !species.needsSpecialFood()) {
+            return;
+        }
+        String kind = species.diet().specialKind();
+        List<ItemStack> items = info.specialFoodItems(kind);
+        if (!items.isEmpty()) {
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(leftPos + rx + 17, topPos + y);
+            graphics.pose().scale(0.5F, 0.5F);
+            graphics.item(items.get((int) (Util.getMillis() / 1000 % items.size())), 0, 0);
+            graphics.pose().popMatrix();
+        }
+        double room = specialRoom(colony);
+        double stored = colony.specialFood();
+        boolean lacking = ColonyStatus.NO_SPECIAL_FOOD.in(colony.status());
+        drawBar(graphics, leftPos + rx + 27, topPos + y + 3, barW - 10, 3, stored / Math.max(1, room), lacking ? BAD : ACCENT);
+        String amount = detailed() ? number(stored) : percent(stored / Math.max(1, room));
+        label(graphics, fit(amount, 27), rx + 20 + barW, y, lacking ? BAD : DIM);
+        // The hover: what it is, how much is kept, why it matters and the items that give it.
+        List<Component> tip = new ArrayList<>();
+        tip.add(Component.translatable("book.antcolonies.diet_special", kind));
+        tip.add(Component.translatable("gui.antcolonies.special_food.stored", number(stored), number(room)).withStyle(ChatFormatting.AQUA));
+        tip.add(Component.translatable("gui.antcolonies.special_food.hint").withStyle(ChatFormatting.GRAY));
+        if (lacking) {
+            tip.add(Component.translatable("status.antcolonies.no_special_food").withStyle(ChatFormatting.RED));
+        }
+        if (items.isEmpty()) {
+            tip.add(Component.translatable("gui.antcolonies.special_food.none").withStyle(ChatFormatting.DARK_GRAY));
+        } else {
+            tip.add(Component.translatable("gui.antcolonies.special_food.items").withStyle(ChatFormatting.GRAY));
+            for (int i = 0; i < Math.min(8, items.size()); i++) {
+                tip.add(Component.literal(" ").append(items.get(i).getHoverName()).withStyle(ChatFormatting.YELLOW));
+            }
+            if (items.size() > 8) {
+                tip.add(Component.translatable("tooltip.antcolonies.species.more", items.size() - 8).withStyle(ChatFormatting.DARK_GRAY));
+            }
+        }
+        specialFoodTip = tip;
+        specialFoodArea = new int[] {rx + 16, y - 1, CONTENT_X + CONTENT_W - 4 - (rx + 16), 10};
+    }
+
+    /** The special food row's tooltip and area as last drawn (panel coordinates); null without one. */
+    private @Nullable List<Component> specialFoodTip;
+    private int[] specialFoodArea = new int[4];
+
+    // --- The colony stage ---
+
+    /** Adults the colony needs for a stage (2 to 4), from the config. */
+    private static int stageAdults(int stage) {
+        List<? extends Integer> thresholds = AntConfig.get(AntConfig.STAGE_POPULATIONS);
+        int[] defaults = {100, 1000, 5000};
+        int i = Math.clamp(stage - 2, 0, 2);
+        return thresholds.size() > i ? thresholds.get(i) : defaults[i];
+    }
+
+    /** What the next stage needs and what the colony has: the stage bar's tooltip. */
+    private List<Component> stageTooltip(Colony colony) {
+        List<Component> lines = new ArrayList<>();
+        int stage = colony.stage();
+        lines.add(Component.translatable("gui.antcolonies.stage.colony", stage));
+        if (colony.earnedStage() > 0) {
+            // A stage earned over time short of the adults it needs: kept while the colony keeps its size.
+            lines.add(Component.translatable("gui.antcolonies.stage.earned", colony.earnedStage()).withStyle(ChatFormatting.AQUA));
+        }
+        if (stage >= 4) {
+            lines.add(Component.translatable("gui.antcolonies.stage.top").withStyle(ChatFormatting.GREEN));
+            return lines;
+        }
+        int next = stage + 1;
+        lines.add(Component.translatable("gui.antcolonies.stage.next", next).withStyle(ChatFormatting.GRAY));
+        long need = stageAdults(next);
+        boolean enough = colony.adults() >= need;
+        lines.add(Component.translatable("gui.antcolonies.stage.next.adults", number(colony.adults()), number(need))
+                .withStyle(enough ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+        if (next == 4) {
+            AntSpecies species = ClientSpecies.get(colony.species());
+            if (species != null && species.tier() >= 1) {
+                lines.add(Component.translatable("gui.antcolonies.stage.next.species").withStyle(ChatFormatting.GREEN));
+            } else {
+                double average = colony.queen() == null ? 0 : colony.queen().genome().averageLevel();
+                lines.add(Component.translatable("gui.antcolonies.stage.next.queen", oneDecimal(average), oneDecimal(ColonySimulator.STAGE_FOUR_QUEEN_LEVEL))
+                        .withStyle(average >= ColonySimulator.STAGE_FOUR_QUEEN_LEVEL ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+            }
+        }
+        if (colony.earnMinutesLeft() >= 0) {
+            // At its limit, it earns the next stage over time: about how long that still takes, in whole minutes.
+            String time = Component.translatable("gui.antcolonies.stats.minutes", Math.max(1, (long) Math.ceil(colony.earnMinutesLeft()))).getString();
+            lines.add(Component.translatable("gui.antcolonies.stage.earning", next, time).withStyle(ChatFormatting.AQUA));
+        }
+        return lines;
     }
 
     /** Progress to the next colony stage (adults against its threshold); full at stage 4. */
@@ -450,61 +648,407 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         return Math.clamp((colony.exactAdults() - from) / Math.max(1, to - from), 0, 1);
     }
 
-    private void populationIcons(GuiGraphicsExtractor graphics, Colony colony, int x, int y) {
+    // --- The Overview's Detailed list ---
+
+    /** The Detailed Overview's list under the Queen's card: it scrolls when it runs past the page. */
+    private final InfoPanel overviewList = new InfoPanel();
+    /** Whether the showcase's start scroll has been given to the list yet. */
+    private boolean overviewScrollSet;
+
+    /** The top of the Detailed list (panel coordinates). */
+    private static final int LIST_TOP = CONTENT_Y + 66;
+    /** What the Detailed list was last made from: the synced stats (a new object each sync), the statuses and the second. */
+    private Colony.@Nullable Stats listStats;
+    private int listStatus = -1;
+    private long listSecond = -1;
+
+    /** The Detailed list, made again when a sync brought new numbers or the statuses changed, and once a second. */
+    private void detailedList(GuiGraphicsExtractor graphics, Colony colony, int x, int y) {
+        int status = colony.status() | menu.terrarium().feedStatus();
+        long second = Util.getMillis() / 1000;
+        if (colony.stats() != listStats || status != listStatus || second != listSecond) {
+            listStats = colony.stats();
+            listStatus = status;
+            listSecond = second;
+            buildDetailedList(colony);
+        }
+        overviewList.draw(graphics, font, leftPos + x, topPos + y, CONTENT_Y + CONTENT_H - 1 - y);
+    }
+
+    /**
+     * Everything a player may want, in readable lines with labels and units: the adults first, then every problem and note in
+     * full, then the ants, the brood, the food and the colony's growth. Nothing is cut; what does not fit scrolls.
+     */
+    private void buildDetailedList(Colony colony) {
+        Colony.Stats stats = colony.stats();
+        String perMinute = Component.translatable("gui.antcolonies.per_minute").getString();
+        overviewList.startList("overview", CONTENT_W - 8);
+        if (!overviewScrollSet) {
+            overviewScrollSet = true;
+            overviewList.scrollTo(startScroll);
+        }
+        // Founding: her step and its progress come first while it lasts.
+        if (colony.founding().active()) {
+            boolean feeding = colony.founding() == Founding.FEEDING;
+            double needed = ColonySimulator.foundingFood();
+            int target = AntConfig.get(AntConfig.FOUNDING_WORKERS);
+            overviewList.line(font, Component.translatable("gui.antcolonies.founding").append(": ")
+                    .append(Component.translatable(feeding ? "gui.antcolonies.founding.feed" : "gui.antcolonies.founding.brood")), 0xFFE0B040);
+            overviewList.line(font, Component.literal(feeding ? count(Math.round(colony.food())) + " / " + count(Math.round(needed))
+                    : count(Math.round(colony.foundingRaised())) + " / " + count(target)), LABEL);
+            overviewList.bar(feeding ? colony.food() / Math.max(1, needed) : colony.foundingRaised() / target, 0xFFE0B040);
+        }
+        // The adults, plainly, with their housing as a bar.
+        long housing = Math.max(1, stats.adultCapacity());
+        double housed = colony.adults() / (double) housing;
+        overviewList.line(font, Component.translatable("gui.antcolonies.housing", count(colony.adults()), count(stats.adultCapacity())), LABEL);
+        overviewList.bar(housed, housed >= 0.999 ? BAD : housed >= 0.9 ? WARN : GOOD);
+        // Every problem and note in full, the worst first, each marked in its colour; how the colony and its Queen grow after them.
+        List<ColonyStatus> statuses = new ArrayList<>(ColonyStatus.of(colony.status() | menu.terrarium().feedStatus()));
+        statuses.sort((a, b) -> Boolean.compare(b.problem(), a.problem()));
+        for (ColonyStatus status : statuses) {
+            overviewList.marked(font, Component.literal(statusText(colony, status, true)),
+                    status == ColonyStatus.WORKING ? GOOD : status.problem() ? BAD : WARN);
+        }
+        QueenData queen = colony.queen();
+        if (queen != null && queen.grown() > 0 && queen.grown() < colony.stage()) {
+            overviewList.marked(font, Component.translatable("gui.antcolonies.queen_growing", queen.grown() + 1,
+                    WildNestBlock.timer((int) Math.ceil(queen.minutesToNext() * 60 / AntConfig.breedingGrowthSpeed(menu.terrarium().upgradeTier(UpgradeType.BREEDING))))), INFO);
+        }
+        if (colony.earnMinutesLeft() >= 0 && colony.stage() < 4) {
+            String time = Component.translatable("gui.antcolonies.stats.minutes", Math.max(1, (long) Math.ceil(colony.earnMinutesLeft()))).getString();
+            overviewList.marked(font, Component.translatable("gui.antcolonies.stage.earning", colony.stage() + 1, time), INFO);
+        }
+        if (statuses.isEmpty()) {
+            overviewList.marked(font, Component.translatable("gui.antcolonies.overview.no_problems"), GOOD);
+        }
+        // The ants: where they are, and how many die.
+        overviewList.heading(font, Component.translatable("gui.antcolonies.overview.ants"));
+        long assigned = colony.assignments().stream().mapToLong(Colony.Assignment::assigned).sum();
+        long idle = Math.max(0, colony.workers() - assigned - colony.maintenanceWorkers());
+        overviewList.line(font, Component.translatable("gui.antcolonies.card.workers.split", count(assigned), count(colony.maintenanceWorkers()),
+                count(idle)), LABEL);
+        double died = rates.average(MinuteRates.DIED);
+        overviewList.line(font, Component.translatable("gui.antcolonies.card.workers.deaths", rate(died) + perMinute), died > 0.005 ? WARN : LABEL);
+        // The brood: eggs laid and hatching, larvae growing up, and their room.
+        overviewList.heading(font, Component.translatable("gui.antcolonies.overview.brood"));
+        overviewList.line(font, Component.translatable("gui.antcolonies.eggs", count(colony.eggs())), LABEL);
+        overviewList.line(font, Component.translatable("gui.antcolonies.card.eggs.laid", rate(rates.average(MinuteRates.EGGS)) + perMinute), LABEL);
+        overviewList.line(font, Component.translatable("gui.antcolonies.card.eggs.hatch", rate(AntConfig.get(AntConfig.EGG_HATCH_MINUTES))), DIM);
+        overviewList.line(font, Component.translatable("gui.antcolonies.larvae", count(colony.larvae())), LABEL);
+        overviewList.line(font, Component.translatable("gui.antcolonies.card.larvae.raised", rate(rates.average(MinuteRates.RAISED)) + perMinute), LABEL);
+        long larvaeRoom = Math.max(1, stats.larvaeCapacity());
+        double larvaeFull = colony.larvae() / (double) larvaeRoom;
+        overviewList.line(font, Component.translatable("gui.antcolonies.stat.larvae_room", count(stats.larvaeCapacity())), DIM);
+        overviewList.bar(larvaeFull, larvaeFull >= 0.999 ? BAD : larvaeFull >= 0.9 ? WARN : GOOD);
+        // The food: what is stored, what comes and goes a minute, how long it lasts, and what it lets the colony do.
+        overviewList.heading(font, Component.translatable("gui.antcolonies.food"));
+        double capacity = foodRoom(colony);
+        double in = rates.average(MinuteRates.FOOD_IN);
+        double out = rates.average(MinuteRates.FOOD_OUT);
+        overviewList.line(font, Component.translatable("gui.antcolonies.special_food.stored", count(Math.round(colony.food())),
+                count(Math.round(capacity))), LABEL);
+        overviewList.line(font, Component.translatable("gui.antcolonies.network.flow", rate(in), rate(out)), out > in + 0.005 ? WARN : GOOD);
+        double net = in - out;
+        if (net < -0.005 && colony.food() > 0) {
+            double minutes = colony.food() / -net;
+            overviewList.line(font, Component.translatable("gui.antcolonies.overview.lasts", duration(minutes)),
+                    minutes < 5 ? BAD : minutes < 30 ? WARN : LABEL);
+        } else {
+            overviewList.line(font, Component.translatable(net < -0.005 ? "gui.antcolonies.overview.empty"
+                    : colony.food() >= capacity * 0.999 ? "gui.antcolonies.overview.full" : "gui.antcolonies.overview.filling"), net < -0.005 ? BAD : GOOD);
+        }
+        overviewList.line(font, Component.translatable("gui.antcolonies.efficiency", percent(colony.foodFactor())),
+                colony.foodFactor() < 0.999 ? WARN : LABEL);
+        AntSpecies species = ClientSpecies.get(colony.species());
+        if (species != null && species.needsSpecialFood()) {
+            double room = specialRoom(colony);
+            overviewList.line(font, Component.translatable("book.antcolonies.diet_special", species.diet().specialKind()), LABEL);
+            overviewList.line(font, Component.translatable("gui.antcolonies.special_food.stored", count(Math.round(colony.specialFood())),
+                    count(Math.round(room))), ColonyStatus.NO_SPECIAL_FOOD.in(colony.status()) ? BAD : LABEL);
+        }
+        // Growth: the colony's stage, what the next one needs, and a stage earned over time.
+        overviewList.heading(font, Component.translatable("gui.antcolonies.overview.growth"));
+        for (Component line : stageTooltip(colony)) {
+            overviewList.line(font, line, line.getStyle().getColor() == null ? LABEL : 0xFF000000 | line.getStyle().getColor().getValue());
+        }
+        if (queen != null) {
+            int grown = queen.grown() > 0 ? queen.grown() : colony.stage();
+            overviewList.line(font, Component.translatable("gui.antcolonies.stage.queen", grown), grown < colony.stage() ? WARN : LABEL);
+        }
+        overviewList.line(font, Component.translatable("gui.antcolonies.overview.average"), FAINT);
+    }
+
+    // --- The Overview's lower half: the brood pipeline and the food coming and going ---
+
+    /** The pipeline's tiles: three across the page with room for an arrow between them. */
+    private static final int TILE_W = 56;
+    private static final int TILE_H = 22;
+    /** Room between the tiles for the arrows: seven free columns between the frames, the arrow in the middle five. */
+    private static final int TILE_GAP = 9;
+
+    /** Eggs, larvae and adults as tiles, each with its count and what flows on a minute; a red frame where that part has a problem. */
+    private void populationTiles(GuiGraphicsExtractor graphics, Colony colony, int x, int y) {
+        Colony.Stats stats = colony.stats();
+        String perMinute = Component.translatable("gui.antcolonies.per_minute").getString();
         ItemStack egg = new ItemStack(ModItems.ANT_EGG.get());
         egg.set(ModDataComponents.SPECIES.get(), colony.species());
         ItemStack larva = new ItemStack(ModItems.ANT_LARVA.get());
         larva.set(ModDataComponents.SPECIES.get(), colony.species());
-        ItemStack workers = TweezersItem.antTube(new AntSample(colony.species(), Caste.WORKER, 1));
-        Object[][] row = {{egg, colony.eggs(), "eggs"}, {larva, colony.larvae(), "larvae"}, {workers, colony.workers(), "workers"}};
-        int cx = x;
-        for (Object[] r : row) {
-            card(graphics, cx, y, 58, 18, ACCENTS[1], false);
-            graphics.item((ItemStack) r[0], leftPos + cx + 1, topPos + y + 1);
-            value(graphics, number((Long) r[1]), cx + 20, y + 5, LABEL);
-            cx += 63;
+        ItemStack adult = TweezersItem.antTube(new AntSample(colony.species(), Caste.WORKER, 1));
+        double laid = rates.average(MinuteRates.EGGS);
+        double raised = rates.average(MinuteRates.RAISED);
+        double died = rates.average(MinuteRates.DIED);
+
+        // Eggs: how many the Queen lays a minute.
+        List<String> eggs = new ArrayList<>();
+        eggs.add(Component.translatable("gui.antcolonies.eggs", count(colony.eggs())).getString());
+        eggs.add(Component.translatable("gui.antcolonies.card.eggs.laid", rate(laid) + perMinute).getString());
+        eggs.add(Component.translatable("gui.antcolonies.card.eggs.hatch", rate(AntConfig.get(AntConfig.EGG_HATCH_MINUTES))).getString());
+        statusLines(colony, eggs, ColonyStatus.LAYING_LIMITED, ColonyStatus.NO_QUEEN, ColonyStatus.NO_SPECIAL_FOOD);
+        boolean eggsWrong = ColonyStatus.LAYING_LIMITED.in(colony.status()) || ColonyStatus.NO_QUEEN.in(colony.status())
+                || ColonyStatus.NO_SPECIAL_FOOD.in(colony.status());
+        tile(graphics, x, y, egg, colony.eggs(), tileRate(laid) + perMinute, laid > 0.005 ? GOOD : DIM, eggsWrong, eggs);
+
+        // Larvae: how many grow into adults a minute, and how full their room is.
+        long larvaeRoom = Math.max(1, stats.larvaeCapacity());
+        List<String> larvae = new ArrayList<>();
+        larvae.add(Component.translatable("gui.antcolonies.larvae", count(colony.larvae())).getString());
+        larvae.add(Component.translatable("gui.antcolonies.card.larvae.raised", rate(raised) + perMinute).getString());
+        larvae.add(Component.translatable("gui.antcolonies.stat.larvae_room", count(stats.larvaeCapacity())).getString());
+        larvae.add(Component.translatable("gui.antcolonies.card.larvae.food").getString());
+        boolean larvaeFull = colony.larvae() >= larvaeRoom * 0.999;
+        if (larvaeFull) {
+            larvae.add(Component.translatable("gui.antcolonies.overview.larvae_full").getString());
+        }
+        int lx = x + TILE_W + TILE_GAP;
+        tile(graphics, lx, y, larva, colony.larvae(), tileRate(raised) + perMinute, raised > 0.005 ? GOOD : DIM, larvaeFull, larvae);
+
+        // Adults: how many die a minute (red); a red frame when their housing is full, where the colony stops growing.
+        long housing = Math.max(1, stats.adultCapacity());
+        List<String> adults = new ArrayList<>();
+        adults.add(Component.translatable("gui.antcolonies.housing", count(colony.adults()), count(stats.adultCapacity())).getString());
+        long assigned = colony.assignments().stream().mapToLong(Colony.Assignment::assigned).sum();
+        long idle = Math.max(0, colony.workers() - assigned - colony.maintenanceWorkers());
+        adults.add(Component.translatable("gui.antcolonies.card.workers.split", count(assigned), count(colony.maintenanceWorkers()), count(idle))
+                .getString());
+        adults.add(Component.translatable("gui.antcolonies.card.workers.deaths", rate(died) + perMinute).getString());
+        statusLines(colony, adults, ColonyStatus.POPULATION_FULL, ColonyStatus.NO_NEST_CHAMBER);
+        int ax = lx + TILE_W + TILE_GAP;
+        boolean adultsWrong = colony.adults() >= housing * 0.999 || ColonyStatus.POPULATION_FULL.in(colony.status())
+                || ColonyStatus.NO_NEST_CHAMBER.in(colony.status());
+        tile(graphics, ax, y, adult, colony.adults(), tileRate(died) + perMinute, died > 0.005 ? BAD : DIM, adultsWrong, adults);
+
+        // Arrows in the gaps between the tiles, clear of both frames: eggs become larvae, larvae become adults.
+        for (int ix : new int[] {x + TILE_W, lx + TILE_W}) {
+            int ax0 = leftPos + ix + 2;
+            int cy = topPos + y + TILE_H / 2;
+            for (int col = 0; col < 5; col++) {
+                graphics.fill(ax0 + col, cy - 4 + col, ax0 + col + 1, cy + 5 - col, LABEL);
+            }
         }
     }
 
+    /**
+     * One pipeline tile: its icon, the count (exact with separators in Detailed Mode), a rate a minute under it, and when
+     * {@code fill} is not negative a thin bar of how full its room is (green, gold near full, red when full).
+     */
+    private void tile(GuiGraphicsExtractor graphics, int tx, int ty, ItemStack icon, long amount, String rateText, int rateColor, boolean problem,
+                      List<String> hover) {
+        // A plain card whose frame says how that part of the colony is: green when fine, red with a problem (the hover says which).
+        graphics.fill(leftPos + tx, topPos + ty, leftPos + tx + TILE_W, topPos + ty + TILE_H, CARD);
+        graphics.outline(leftPos + tx - 1, topPos + ty - 1, TILE_W + 2, TILE_H + 2, problem ? BAD : GOOD);
+        graphics.item(icon, leftPos + tx + 1, topPos + ty + 3);
+        int textW = TILE_W - 18;
+        // Separators, compact from ten thousand on.
+        String shown = amount < 10_000 ? count(amount) : ShortNumbers.compact(amount);
+        value(graphics, font.width(shown) > textW ? ShortNumbers.compact(amount) : shown, tx + 17, ty + 3, LABEL);
+        label(graphics, fit(rateText, textW), tx + 17, ty + 12, rateColor);
+        List<String> lines = new ArrayList<>(hover);
+        lines.add(Component.translatable("gui.antcolonies.overview.average").getString());
+        hoverText(tx, ty, TILE_W, TILE_H, String.join("\n", lines));
+    }
+
+    /** The food row: what comes in and goes out a minute, and how long the stored food lasts at that rate. */
+    private void foodRow(GuiGraphicsExtractor graphics, Colony colony, int x, int y) {
+        String perMinute = Component.translatable("gui.antcolonies.per_minute").getString();
+        double in = rates.average(MinuteRates.FOOD_IN);
+        double out = rates.average(MinuteRates.FOOD_OUT);
+        double capacity = foodRoom(colony);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(leftPos + x, topPos + y);
+        graphics.pose().scale(0.5F, 0.5F);
+        graphics.item(new ItemStack(ModItems.ANT_FOOD.get()), 0, 0);
+        graphics.pose().popMatrix();
+        String inText = "+" + rate(in) + perMinute;
+        String outText = "-" + rate(out) + perMinute;
+        label(graphics, inText, x + 11, y, in > 0.005 ? GOOD : DIM);
+        int outX = x + 11 + font.width(inText) + 6;
+        label(graphics, outText, outX, y, out > in + 0.005 ? WARN : DIM);
+        // How long it lasts: a time while more goes out than comes in, else whether it fills up or stays full.
+        double net = in - out;
+        String lasts;
+        int lastsColor;
+        if (net < -0.005 && colony.food() > 0) {
+            double minutes = colony.food() / -net;
+            lasts = Component.translatable("gui.antcolonies.overview.lasts", duration(minutes)).getString();
+            lastsColor = minutes < 5 ? BAD : minutes < 30 ? WARN : LABEL;
+        } else if (net < -0.005) {
+            lasts = Component.translatable("gui.antcolonies.overview.empty").getString();
+            lastsColor = BAD;
+        } else {
+            boolean full = colony.food() >= capacity * 0.999;
+            lasts = Component.translatable(full ? "gui.antcolonies.overview.full" : "gui.antcolonies.overview.filling").getString();
+            lastsColor = GOOD;
+        }
+        int right = CONTENT_X + CONTENT_W - 4;
+        String lastsShown = fit(lasts, right - (outX + font.width(outText) + 6));
+        label(graphics, lastsShown, right - font.width(lastsShown), y, lastsColor);
+        // The hover: the stored food, both rates in words, how long it lasts, and the work speed food allows.
+        List<String> lines = new ArrayList<>();
+        lines.add(Component.translatable("gui.antcolonies.food").getString() + " " + count(Math.round(colony.food())) + " / "
+                + count(Math.round(capacity)));
+        lines.add(Component.translatable("gui.antcolonies.food_balance", rate(in) + perMinute, rate(out) + perMinute).getString());
+        lines.add(lasts);
+        lines.add(Component.translatable("gui.antcolonies.efficiency", percent(colony.foodFactor())).getString());
+        statusLines(colony, lines, ColonyStatus.NO_FOOD, ColonyStatus.LOW_FOOD, ColonyStatus.STARVING);
+        lines.add(Component.translatable("gui.antcolonies.overview.average").getString());
+        hoverText(x, y - 1, CONTENT_W - 8, 10, String.join("\n", lines));
+    }
+
+    /** The full sentences of those of {@code statuses} the colony has now, added to {@code lines}. */
+    private static void statusLines(Colony colony, List<String> lines, ColonyStatus... statuses) {
+        for (ColonyStatus status : statuses) {
+            if (status.in(colony.status())) {
+                lines.add(Component.translatable(status.translationKey()).getString());
+            }
+        }
+    }
+
+    /** A count with thousands separators: "6,284". */
+    private static String count(long amount) {
+        return String.format(Locale.ROOT, "%,d", amount);
+    }
+
+    /** A rate for a tile, short enough for it (the Detailed list has the exact one): "0.4", "26", "1k". */
+    private static String tileRate(double perMinute) {
+        return perMinute >= 1000 ? String.format(Locale.ROOT, "%.0fk", perMinute / 1000)
+                : String.format(Locale.ROOT, perMinute >= 10 ? "%.0f" : "%.1f", perMinute);
+    }
+
+    /** A length of time from minutes: "45 min", "2.5 h", "30 h". */
+    private static String duration(double minutes) {
+        if (minutes < 60) {
+            return Component.translatable("gui.antcolonies.stats.minutes", Math.max(1, Math.round(minutes))).getString();
+        }
+        double hours = minutes / 60;
+        return Component.translatable("gui.antcolonies.overview.hours", hours < 10 ? oneDecimal(hours) : String.valueOf(Math.round(hours)))
+                .getString();
+    }
+
+    /** The colony's rates a minute, averaged over the last minute this screen saw. */
+    private final MinuteRates rates = new MinuteRates();
+
+    /** A chip of the Overview's row: its short text, its whole sentence for the hover, its colour; {@code growth} for the Queen's. */
+    private record Chip(String text, String hover, int color, boolean growth) {}
+
     private void statusChips(GuiGraphicsExtractor graphics, Colony colony, int x, int y) {
+        // Problems first, then the other notes, then how the colony and its Queen grow; "Working" only when nothing else shows.
         List<ColonyStatus> statuses = new ArrayList<>(ColonyStatus.of(colony.status() | menu.terrarium().feedStatus()));
         statuses.sort((a, b) -> Boolean.compare(b.problem(), a.problem()));
-        int cx = x;
-        // A Queen younger than her colony (a new one put into it) comes first: how long until her next stage.
+        List<Chip> chips = new ArrayList<>();
+        for (ColonyStatus status : statuses) {
+            if (status != ColonyStatus.WORKING) {
+                chips.add(new Chip(statusText(colony, status, false), statusText(colony, status, true), status.problem() ? BAD : WARN, false));
+            }
+        }
+        // A Queen younger than her colony (a new one put into it): how long until her next stage.
         QueenData queen = colony.queen();
         growthChip = null;
         if (queen != null && queen.grown() > 0 && queen.grown() < colony.stage()) {
             String text = Component.translatable("gui.antcolonies.queen_growing", queen.grown() + 1,
                     WildNestBlock.timer((int) Math.ceil(queen.minutesToNext() * 60))).getString();
-            int w = chip(graphics, text, cx, y, INFO);
-            growthChip = new int[] {page, cx, y, w};
-            cx += w + 3;
+            chips.add(new Chip(text, text, INFO, true));
         }
-        int bottom = CONTENT_Y + CONTENT_H - 16;
-        for (ColonyStatus status : statuses) {
-            String key = status.translationKey() + (detailed() ? "" : ".short");
-            String text = Component.translatable(key).getString();
-            if (status == ColonyStatus.UNKNOWN_SPECIES) {
-                // Liquid Ants of a fluid that is gone: say which mod they need back.
-                LiquidKind kind = LiquidKinds.bySpecies(colony.species());
-                if (kind != null) {
-                    String mods = kind.sources().stream().map(source -> Component.translatable("mod.antcolonies." + source.mod()).getString())
-                            .distinct().collect(Collectors.joining(" / "));
-                    text = Component.translatable("gui.antcolonies.liquid.missing", mods).getString();
-                }
-            }
-            int color = status == ColonyStatus.WORKING ? GOOD : status.problem() ? BAD : WARN;
-            int w = font.width(text) + 7;
-            if (cx + w > CONTENT_X + CONTENT_W - 4) {
+        // A colony at its limit earns its next stage over time: when.
+        if (colony.earnMinutesLeft() >= 0 && colony.stage() < 4) {
+            String time = Component.translatable("gui.antcolonies.stats.minutes", Math.max(1, (long) Math.ceil(colony.earnMinutesLeft()))).getString();
+            chips.add(new Chip(Component.translatable("gui.antcolonies.overview.stage_in", colony.stage() + 1, time).getString(),
+                    Component.translatable("gui.antcolonies.stage.earning", colony.stage() + 1, time).getString(), INFO, false));
+        }
+        if (chips.isEmpty() && statuses.contains(ColonyStatus.WORKING)) {
+            chips.add(new Chip(statusText(colony, ColonyStatus.WORKING, false), statusText(colony, ColonyStatus.WORKING, true), GOOD, false));
+        }
+        List<String> texts = chips.stream().map(Chip::text).toList();
+        // Rows of chips down to the page's bottom edge; what does not fit goes behind a "+N" chip that lists it on hover.
+        int cx = x;
+        int right = CONTENT_X + CONTENT_W - 4;
+        int rows = Math.max(0, (CONTENT_Y + CONTENT_H - 11 - y) / 12 + 1);
+        int shown = chips.size();
+        while (shown > 0 && chipRows(texts, shown, 0, right - x) > rows) {
+            shown--;
+        }
+        for (int i = 0; i < shown; i++) {
+            Chip entry = chips.get(i);
+            int w = chipWidth(entry.text());
+            if (cx + w > right && cx > x) {
                 cx = x;
                 y += 12;
             }
-            if (y > bottom) {
-                break;
+            chip(graphics, fit(entry.text(), CONTENT_W - 10), cx, y, entry.color());
+            if (entry.growth()) {
+                growthChip = new int[] {page, cx, y, w}; // its own tooltip: every stage she still grows into
+            } else {
+                hoverText(cx, y, w, 10, entry.hover()); // short in both modes: the whole sentence on hover
             }
-            chip(graphics, fit(text, CONTENT_W - 10), cx, y, color);
             cx += w + 3;
         }
+        if (shown < chips.size() && rows > 0) {
+            String more = "+" + (chips.size() - shown);
+            if (cx + chipWidth(more) > right && cx > x) {
+                cx = x;
+                y += 12;
+            }
+            List<Chip> rest = chips.subList(shown, chips.size());
+            int w = chip(graphics, more, cx, y, rest.stream().anyMatch(entry -> entry.color() == BAD) ? BAD : rest.getFirst().color());
+            hoverText(cx, y, w, 10, rest.stream().map(Chip::hover).collect(Collectors.joining("\n")));
+        }
+    }
+
+    /** A status as its chip (short) or its hover (full) says it; Liquid Ants of a fluid that is gone name the mod they need back. */
+    private static String statusText(Colony colony, ColonyStatus status, boolean full) {
+        if (status == ColonyStatus.UNKNOWN_SPECIES) {
+            LiquidKind kind = LiquidKinds.bySpecies(colony.species());
+            if (kind != null) {
+                String mods = kind.sources().stream().map(source -> Component.translatable("mod.antcolonies." + source.mod()).getString())
+                        .distinct().collect(Collectors.joining(" / "));
+                return Component.translatable("gui.antcolonies.liquid.missing", mods).getString();
+            }
+        }
+        return Component.translatable(status.translationKey() + (full ? "" : ".short")).getString();
+    }
+
+    private int chipWidth(String text) {
+        return Math.min(font.width(text), CONTENT_W - 10) + 7;
+    }
+
+    /** The rows the first {@code count} chips take, a "+N" chip after them when some are left out. */
+    private int chipRows(List<String> texts, int count, int start, int width) {
+        List<String> chips = new ArrayList<>(texts.subList(0, count));
+        if (count < texts.size()) {
+            chips.add("+" + (texts.size() - count));
+        }
+        int cx = start;
+        int rows = 1;
+        for (String text : chips) {
+            int w = chipWidth(text);
+            if (cx + w > width && cx > 0) {
+                cx = 0;
+                rows++;
+            }
+            cx += w + 3;
+        }
+        return rows;
     }
 
     private void founding(GuiGraphicsExtractor graphics, Colony colony, int x, int y) {
@@ -573,12 +1117,18 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         card(graphics, x, y, CONTENT_W - 8, CONTENT_H - 56, ACCENTS[1], false);
         List<Component> lines = cardDetails(colony, species);
         int ly = y + 4;
-        for (Component line : lines) {
-            if (ly > CONTENT_Y + CONTENT_H - 10) {
-                break;
+        // As many lines as the card holds; when more follow, the last one ends in "..." and the rest shows on hover.
+        int room = (CONTENT_Y + CONTENT_H - 10 - ly) / 9 + 1;
+        for (int i = 0; i < Math.min(room, lines.size()); i++) {
+            Component line = lines.get(i);
+            int color = line.getStyle().getColor() == null ? LABEL : 0xFF000000 | line.getStyle().getColor().getValue();
+            if (i == room - 1 && lines.size() > room) {
+                label(graphics, cutMore(font, line.getString(), CONTENT_W - 16), x + 4, ly, color);
+                hoverText(x + 4, ly - 1, CONTENT_W - 16, 10, lines.subList(i, lines.size()).stream().map(Component::getString)
+                        .collect(Collectors.joining("\n")));
+            } else {
+                label(graphics, fit(line.getString(), CONTENT_W - 16), x + 4, ly, color);
             }
-            label(graphics, fit(line.getString(), CONTENT_W - 16), x + 4, ly,
-                    line.getStyle().getColor() == null ? LABEL : 0xFF000000 | line.getStyle().getColor().getValue());
             ly += 9;
         }
     }
@@ -593,6 +1143,9 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         if (page == 7 && info.press(mouseX, mouseY)) {
             return true;
         }
+        if (page == 0 && detailed() && overviewList.press(mouseX, mouseY)) {
+            return true;
+        }
         if (page == 2 && detailed() && jobBar.press(mouseX, mouseY)) {
             jobScroll = jobBar.offsetAt(mouseY);
             return true;
@@ -603,6 +1156,14 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         }
         if (page == 4 && geneticsBar.press(mouseX, mouseY)) {
             geneticsScroll = geneticsBar.offsetAt(mouseY);
+            return true;
+        }
+        if (page == 5 && detailed() && networkBar.press(mouseX, mouseY)) {
+            networkScroll = networkBar.offsetAt(mouseY);
+            return true;
+        }
+        if (page == 5 && !detailed() && !menu.colony().network().isEmpty() && over(mouseX, mouseY, CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H)) {
+            netDragging = true;
             return true;
         }
         if (page == 3 && productionBar.press(mouseX, mouseY)) {
@@ -657,7 +1218,7 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
                 }
                 Genome genome = queen.genome();
                 lines.add(Component.translatable("gui.antcolonies.genetics_of", genome.lineage().name(), genome.lineage().generation()));
-                lines.add(Component.translatable("gui.antcolonies.card.queen.laying", rate(stats.eggsLaid()) + perMinute));
+                lines.add(Component.translatable("gui.antcolonies.card.queen.laying", rate(rates.average(MinuteRates.EGGS))));
                 lines.add(Component.translatable("gui.antcolonies.card.queen.best", bestTraits(genome)).withStyle(ChatFormatting.GREEN));
                 if (colony.founding().active()) {
                     lines.add(Component.translatable("gui.antcolonies.founding").withStyle(ChatFormatting.GOLD));
@@ -667,13 +1228,13 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
             }
             case 1 -> {
                 lines.add(Component.translatable("gui.antcolonies.eggs", number(colony.eggs())));
-                lines.add(Component.translatable("gui.antcolonies.card.eggs.laid", rate(stats.eggsLaid()) + perMinute));
+                lines.add(Component.translatable("gui.antcolonies.card.eggs.laid", rate(rates.average(MinuteRates.EGGS)) + perMinute));
                 lines.add(Component.translatable("gui.antcolonies.card.eggs.hatch", rate(AntConfig.get(AntConfig.EGG_HATCH_MINUTES))));
                 lines.add(Component.translatable("gui.antcolonies.card.eggs.total", number(colony.totalLaid())).withStyle(ChatFormatting.GRAY));
             }
             case 2 -> {
                 lines.add(Component.translatable("gui.antcolonies.larvae", number(colony.larvae())));
-                lines.add(Component.translatable("gui.antcolonies.card.larvae.raised", rate(stats.adultsRaised()) + perMinute));
+                lines.add(Component.translatable("gui.antcolonies.card.larvae.raised", rate(rates.average(MinuteRates.RAISED)) + perMinute));
                 lines.add(Component.translatable("gui.antcolonies.stat.larvae_room", number(stats.larvaeCapacity())));
                 lines.add(Component.translatable("gui.antcolonies.card.larvae.food").withStyle(ChatFormatting.GRAY));
             }
@@ -685,7 +1246,7 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
                 lines.add(Component.translatable("gui.antcolonies.card.workers.split", number(assigned),
                         number(colony.maintenanceWorkers()), number(idle)));
                 lines.add(Component.translatable("gui.antcolonies.card.workers.deaths",
-                        rate(stats.deaths()) + perMinute).withStyle(ChatFormatting.GRAY));
+                        rate(rates.average(MinuteRates.DIED)) + perMinute).withStyle(ChatFormatting.GRAY));
             }
             default -> {
                 // Who does which job: farmers, hunters, foragers and expedition ants.
@@ -747,9 +1308,10 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
             label(graphics, range, CONTENT_X + CONTENT_W - 4 - font.width(range), y, DIM);
         }
         y += 11;
+        rowSites.clear();
         if (list.isEmpty()) {
             gridBar.hide();
-            label(graphics, Component.translatable("gui.antcolonies.no_jobs"), x, y, DIM);
+            wrapped(graphics, Component.translatable("gui.antcolonies.no_jobs"), x, y, CONTENT_W - 8, 9, DIM);
             return;
         }
         if (!detailed()) {
@@ -760,6 +1322,8 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         int bar = list.size() > JOB_ROWS ? ScrollBar.WIDTH + 1 : 0;
         jobBar.draw(graphics, leftPos + CONTENT_X + CONTENT_W - 1 - ScrollBar.WIDTH, topPos + y - 2, JOB_ROWS * JOB_ROW_H - 1, jobScroll,
                 Math.max(0, list.size() - JOB_ROWS), JOB_ROWS / (double) Math.max(1, list.size()), -1, -1);
+        String[] steps = {"less_10", "less_1", "more_1", "more_10"};
+        int[] ids = {StructureMenu.LESS_10, StructureMenu.LESS, StructureMenu.MORE, StructureMenu.MORE_10};
         for (int row = 0; row < JOB_ROWS && jobScroll + row < list.size(); row++) {
             int index = jobScroll + row;
             Colony.Assignment job = list.get(index);
@@ -772,7 +1336,7 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
             graphics.fill(leftPos + x - 2, plateTop, leftPos + x - 2 + CONTENT_W - 4 - bar, plateBottom, row % 2 == 0 ? CARD : 0xFF243F52);
             graphics.fill(leftPos + x - 2, plateTop, leftPos + x, plateBottom, job.enabled() ? (problem ? BAD : GOOD) : FAINT);
             // An icon per kind of site (as items they are all the same glass case).
-            siteIconAt(graphics, job.kind(), leftPos + x + 1, topPos + rowY + 1);
+            siteIconAt(graphics, job, leftPos + x + 1, topPos + rowY + 1);
             int right = CONTENT_X + CONTENT_W - 6 - bar;
             // Line 1: its name, numbered when the colony has more than one of the kind, and its rate.
             String perMinute = rate(job.rate()) + Component.translatable("gui.antcolonies.per_minute").getString();
@@ -786,45 +1350,40 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
             String note = ColonyStatus.of(job.status()).stream().filter(ColonyStatus::problem).findFirst()
                     .map(s -> " - " + Component.translatable(s.translationKey() + ".short").getString()).orElse("");
             label(graphics, fit(sitePlace(job.pos()) + note, workersX - x - 23), x + 19, rowY + 9, problem ? BAD : DIM);
-            // Line 3: how many ants it wants: the step buttons and Auto.
-            int base = TerrariumMenu.BUTTON_ASSIGNMENT + index * 20;
-            String[] steps = {"less_10", "less_1", "more_1", "more_10"};
-            int[] ids = {StructureMenu.LESS_10, StructureMenu.LESS, StructureMenu.MORE, StructureMenu.MORE_10};
+            // Line 3: how many ants it wants (the step buttons and Auto), and on or off at the right. A click names the site itself.
+            rowSites.add(job.pos());
+            int base = BUTTON_SITE - row * 20;
             int bx = x;
             int lineY = rowY + 19;
             for (int i = 0; i < steps.length; i++) {
-                Component text = Component.translatable("gui.antcolonies." + steps[i]);
-                int w = buttonWidth(text.getString());
-                button(bx, lineY, w, 11, text.getString(), base + ids[i], List.of(text), true);
+                String text = Component.translatable("gui.antcolonies." + steps[i]).getString();
+                int w = buttonWidth(text);
+                button(bx, lineY, w, 11, text, base - ids[i], List.of(Component.literal(text)), true);
                 bx += w + 1;
             }
             String auto = Component.translatable("gui.antcolonies.auto").getString();
             int autoW = buttonWidth(auto);
-            toggle(bx, lineY, autoW, 11, auto, base + StructureMenu.AUTO, List.of(Component.translatable("gui.antcolonies.auto.hint")),
+            toggle(bx, lineY, autoW, 11, auto, base - StructureMenu.AUTO, List.of(Component.translatable("gui.antcolonies.auto.hint")),
                     job.requested() < 0);
-            // Then, from the right: on or off, its priority, and a Foraging Site's mode.
-            int sx = right + 1;
             String onOff = Component.translatable(job.enabled() ? "gui.antcolonies.site.on" : "gui.antcolonies.site.off").getString();
             int onW = buttonWidth(onOff);
-            sx -= onW;
-            toggle(sx, lineY, onW, 11, onOff, base + StructureMenu.TOGGLE, List.of(Component.translatable("gui.antcolonies.site.toggle.hint")),
-                    job.enabled());
-            String prio = Component.translatable("gui.antcolonies.priority.short." + job.priority()).getString();
-            int pw = buttonWidth(prio);
-            sx -= pw + 1;
-            button(sx, lineY, pw, 11, prio, base + StructureMenu.CYCLE_PRIORITY, List.of(Component.translatable("gui.antcolonies.priority"),
+            toggle(Math.max(right + 1 - onW, bx + autoW + 2), lineY, onW, 11, onOff, base - StructureMenu.TOGGLE,
+                    List.of(Component.translatable("gui.antcolonies.site.toggle.hint")), job.enabled());
+            // Line 4: its priority and a Foraging Site's mode, in whole words; a label too long for the room left is cut, whole on hover.
+            int settingsY = rowY + 31;
+            String prio = Component.translatable("gui.antcolonies.priority." + job.priority()).getString();
+            int pw = Math.min(buttonWidth(prio), right + 1 - x);
+            button(x, settingsY, pw, 11, prio, base - StructureMenu.CYCLE_PRIORITY, List.of(Component.translatable("gui.antcolonies.priority"),
                     Component.translatable("gui.antcolonies.priority." + job.priority()).withStyle(ChatFormatting.GRAY),
                     Component.translatable("gui.antcolonies.priority.hint").withStyle(ChatFormatting.DARK_GRAY)), true);
             if (job.kind() == StructureKind.FORAGING_SITE) {
                 ForagingMode mode = ForagingMode.byId(job.mode());
-                String modeText = Component.translatable(mode.translationKey() + ".short").getString();
-                int mw = buttonWidth(modeText);
-                sx -= mw + 1;
-                if (sx > bx + autoW + 1) {
-                    button(sx, lineY, mw, 11, modeText, base + StructureMenu.CYCLE_MODE, List.of(Component.translatable("gui.antcolonies.mode"),
-                            Component.translatable(mode.translationKey()).withStyle(ChatFormatting.AQUA),
-                            Component.translatable(mode.translationKey() + ".hint").withStyle(ChatFormatting.GRAY)), true);
-                }
+                String modeText = Component.translatable(mode.translationKey()).getString();
+                int mx = x + pw + 2;
+                button(mx, settingsY, Math.max(12, Math.min(buttonWidth(modeText), right + 1 - mx)), 11, modeText, base - StructureMenu.CYCLE_MODE,
+                        List.of(Component.translatable("gui.antcolonies.mode"), Component.translatable(mode.translationKey()).withStyle(ChatFormatting.AQUA),
+                                Component.translatable(mode.translationKey() + ".hint").withStyle(ChatFormatting.GRAY),
+                                Component.translatable("gui.antcolonies.mode.click").withStyle(ChatFormatting.DARK_GRAY)), true);
             }
         }
     }
@@ -838,7 +1397,7 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
     private void siteGrid(GuiGraphicsExtractor graphics, List<Colony.Assignment> list, int x, int y) {
         tileSites.clear();
         int columns = Math.max(1, (CONTENT_W - 4) / TILE_STEP);
-        int count = Math.min(list.size(), 64);
+        int count = list.size();
         // Every site has a tile: the wheel and the bar scroll them a row at a time, and the tiles stand closer for the bar.
         int rows = Math.max(1, (CONTENT_Y + CONTENT_H - y + TILE_STEP - TILE) / TILE_STEP);
         int overflow = Math.max(0, (count + columns - 1) / columns - rows);
@@ -852,9 +1411,11 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
             int tx = x - 2 + (i % columns) * step;
             int ty = y + ((i - first) / columns) * TILE_STEP;
             tileSites.put(i, job);
-            List<Component> tooltip = new ArrayList<>(jobTooltip(job));
-            tooltip.add(Component.translatable("gui.antcolonies.site.tile.hint").withStyle(ChatFormatting.DARK_GRAY));
-            button(tx, ty, step - 1, TILE, "", BUTTON_TILE - i, tooltip, true);
+            lazyButton(tx, ty, step - 1, TILE, "", BUTTON_TILE - i, () -> {
+                List<Component> tooltip = new ArrayList<>(jobTooltip(job));
+                tooltip.add(Component.translatable("gui.antcolonies.site.tile.hint").withStyle(ChatFormatting.DARK_GRAY));
+                return tooltip;
+            }, true);
         }
     }
 
@@ -870,19 +1431,30 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         if (hovered) {
             graphics.outline(x, y, button.w(), button.h(), 0xFF9FE3FF);
         }
-        siteIconAt(graphics, job.kind(), x + 2, y + 2);
+        siteIconAt(graphics, job, x + 2, y + 2);
         boolean problem = ColonyStatus.of(job.status()).stream().anyMatch(ColonyStatus::problem);
         int light = job.enabled() ? (problem ? BAD : GOOD) : FAINT;
         int lx = x + button.w() - 6;
         int ly = y + button.h() - 6;
         graphics.fill(lx - 1, ly - 1, lx + 6, ly + 6, 0xFF0B1820);
         graphics.fill(lx, ly, lx + 5, ly + 5, light);
-        graphics.fill(lx, ly, lx + 2, ly + 2, 0x55FFFFFF);
+        // A mark in the light that reads without its colour: "!" for a problem, a dash for a site turned off.
+        if (!job.enabled()) {
+            graphics.fill(lx + 1, ly + 2, lx + 4, ly + 3, 0xFF0B1820);
+        } else if (problem) {
+            graphics.fill(lx + 2, ly + 1, lx + 3, ly + 3, 0xFF0B1820);
+            graphics.fill(lx + 2, ly + 4, lx + 3, ly + 5, 0xFF0B1820);
+        } else {
+            graphics.fill(lx, ly, lx + 2, ly + 2, 0x55FFFFFF);
+        }
     }
 
     /** A site's own icon (the chamber itself, not what it makes): a sprite name for {@link #sprite}. */
+    /** Each kind's site icon name, made once. */
+    private static final Map<StructureKind, String> SITE_ICONS = new EnumMap<>(StructureKind.class);
+
     private static String siteIcon(StructureKind kind) {
-        return "site_" + kind.getSerializedName();
+        return SITE_ICONS.computeIfAbsent(kind, key -> "site_" + key.getSerializedName());
     }
 
     /** The colony's own droplet while its ants are Liquid Ants (the Liquid Chamber's icon then), else empty. */
@@ -895,11 +1467,12 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
                 .orElse(ItemStack.EMPTY);
     }
 
-    private void siteIconAt(GuiGraphicsExtractor graphics, StructureKind kind, int x, int y) {
-        if (kind == StructureKind.LIQUID_CHAMBER && !liquidIcon.isEmpty()) {
+    private void siteIconAt(GuiGraphicsExtractor graphics, Colony.Assignment job, int x, int y) {
+        boolean item = job.kind() == StructureKind.LIQUID_CHAMBER && !liquidIcon.isEmpty();
+        if (item) {
             graphics.item(liquidIcon, x, y);
         } else {
-            sprite(graphics, siteIcon(kind), x, y, 16, 16);
+            sprite(graphics, siteIcon(job.kind()), x, y, 16, 16);
         }
     }
 
@@ -957,16 +1530,29 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
             productionScroll = productionBar.offsetAt(event.y());
             return true;
         }
-        return page == 7 && info.drag(event.y()) || super.mouseDragged(event, dx, dy);
+        if (networkBar.dragging()) {
+            networkScroll = networkBar.offsetAt(event.y());
+            return true;
+        }
+        if (netDragging) {
+            // Never so far that the picture is lost: its middle stays within reach of the panel.
+            netPanX = Math.clamp(netPanX + dx, -CONTENT_W * 2.0, CONTENT_W * 2.0);
+            netPanY = Math.clamp(netPanY + dy, -CONTENT_H * 3.0, CONTENT_H * 3.0);
+            return true;
+        }
+        return page == 7 && info.drag(event.y()) || page == 0 && overviewList.drag(event.y()) || super.mouseDragged(event, dx, dy);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         info.release();
+        overviewList.release();
         jobBar.release();
         gridBar.release();
         geneticsBar.release();
         productionBar.release();
+        networkBar.release();
+        netDragging = false;
         return super.mouseReleased(event);
     }
 
@@ -981,6 +1567,10 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
             }
             return true;
         }
+        if (page == 0 && detailed() && over(x, y, CONTENT_X, LIST_TOP, CONTENT_W, CONTENT_Y + CONTENT_H - LIST_TOP)) {
+            overviewList.scroll(scrollY);
+            return true;
+        }
         if (page == 3 && over(x, y, CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H)) {
             productionScroll = Math.max(0, productionScroll - (int) Math.signum(scrollY));
             return true;
@@ -991,6 +1581,20 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         }
         if (page == 7 && over(x, y, CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H)) {
             info.scroll(scrollY);
+            return true;
+        }
+        if (page == 5 && over(x, y, CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H)) {
+            if (detailed()) {
+                networkScroll = Math.max(0, networkScroll - (int) Math.signum(scrollY));
+            } else {
+                // The picture zooms round the mouse: the spot under it stays under it.
+                double next = Math.clamp(scrollY > 0 ? netZoom * NET_ZOOM_STEP : netZoom / NET_ZOOM_STEP, NET_MIN_ZOOM, NET_MAX_ZOOM);
+                double mx = x - (leftPos + CONTENT_X + CONTENT_W / 2.0);
+                double my = y - (topPos + CONTENT_Y + CONTENT_H / 2.0 - 2);
+                netPanX = mx - (mx - netPanX) * next / netZoom;
+                netPanY = my - (my - netPanY) * next / netZoom;
+                netZoom = next;
+            }
             return true;
         }
         return super.mouseScrolled(x, y, scrollX, scrollY);
@@ -1015,7 +1619,8 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
                 : Math.round(window);
     }
 
-    private void productionWindowNote(GuiGraphicsExtractor graphics, Colony colony, int right, int y) {
+    /** The note on what the rates are, right-aligned to {@code right}; returns where it starts. */
+    private int productionWindowNote(GuiGraphicsExtractor graphics, Colony colony, int right, int y) {
         double window = productionWindow(colony);
         String note = window > 0 ? Component.translatable("gui.antcolonies.production.window", shownMinutes(window)).getString()
                 : Component.translatable("gui.antcolonies.production.estimate").getString();
@@ -1024,28 +1629,36 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         hoverText(right - w, y - 1, w, 10, window > 0
                 ? Component.translatable("gui.antcolonies.production.window.hint", shownMinutes(window)).getString()
                 : Component.translatable("gui.antcolonies.production.estimate.hint").getString());
+        return right - w;
     }
 
     private void production(GuiGraphicsExtractor graphics, Colony colony) {
         int x = CONTENT_X + 4;
         int y = CONTENT_Y + 5;
         List<Find> finds = finds(colony);
-        Colony.Stats stats = colony.stats();
         String perMinute = Component.translatable("gui.antcolonies.per_minute").getString();
         // Storage use and the food balance, on top.
         if (colony.storageSlots() > 0) {
-            label(graphics, Component.translatable("gui.antcolonies.production.storage"), x, y, LABEL);
-            drawBar(graphics, leftPos + x + 50, topPos + y + 1, 70, 6, colony.storageUsed() / (double) colony.storageSlots(),
-                    colony.storageUsed() >= colony.storageSlots() ? BAD : INFO);
-            label(graphics, colony.storageUsed() + "/" + colony.storageSlots(), x + 124, y, DIM);
-            productionWindowNote(graphics, colony, x + 190, y);
+            Component storage = Component.translatable("gui.antcolonies.production.storage");
+            label(graphics, storage, x, y, LABEL);
+            // Right to left: the note at the edge, the slots used before it ("5/18 slots"), and the bar in the room left.
+            int barX = x + font.width(storage) + 4;
+            int noteX = productionWindowNote(graphics, colony, x + 190, y);
+            String count = fit(Component.translatable("gui.antcolonies.storage.slots", colony.storageUsed() + "/" + colony.storageSlots()).getString(),
+                    noteX - 6 - (barX + 12));
+            int countX = noteX - 6 - font.width(count);
+            label(graphics, count, countX, y, DIM);
+            drawBar(graphics, leftPos + barX, topPos + y + 1, Math.max(8, countX - 4 - barX), 6,
+                    colony.storageUsed() / (double) colony.storageSlots(), colony.storageUsed() >= colony.storageSlots() ? BAD : INFO);
         } else {
-            label(graphics, Component.translatable("gui.antcolonies.production.no_storage"), x, y, WARN);
+            label(graphics, fit(Component.translatable("gui.antcolonies.production.no_storage").getString(), CONTENT_W - 8), x, y, WARN);
         }
         y += 10;
-        label(graphics, fit(Component.translatable("gui.antcolonies.food_balance",
-                rate(stats.foodIn()) + perMinute, rate(stats.foodOut()) + perMinute)
-                .getString(), CONTENT_W - 8), x, y, stats.foodOut() > stats.foodIn() ? WARN : GOOD);
+        // Averages of the last minute, as on the Overview (one step's figure jumps).
+        double foodIn = rates.average(MinuteRates.FOOD_IN);
+        double foodOut = rates.average(MinuteRates.FOOD_OUT);
+        label(graphics, fit(Component.translatable("gui.antcolonies.food_balance", rate(foodIn) + perMinute, rate(foodOut) + perMinute)
+                .getString(), CONTENT_W - 8), x, y, foodOut > foodIn ? WARN : GOOD);
         y += 11;
         AntSpecies liquidSpecies = ClientSpecies.get(colony.species());
         if (liquidSpecies != null && liquidSpecies.makesLiquid()) {
@@ -1054,7 +1667,7 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         productionBar.hide();
         if (finds.isEmpty()) {
             productionScroll = 0;
-            label(graphics, Component.translatable("gui.antcolonies.production.none"), x, y, DIM);
+            wrapped(graphics, Component.translatable("gui.antcolonies.production.none"), x, y, CONTENT_W - 8, 9, DIM);
             return;
         }
         int barX = leftPos + CONTENT_X + CONTENT_W - 1 - ScrollBar.WIDTH;
@@ -1066,9 +1679,12 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
             int overflow = Math.max(0, finds.size() - rows);
             productionScroll = Math.clamp(productionScroll, 0, overflow);
             int right = x + 190 - (overflow > 0 ? ScrollBar.WIDTH + 1 : 0);
+            // The rates stand right-aligned to their own edge, so their header keeps a gap from "Stored".
+            int rateRight = x + 164;
+            String perMinuteHeader = Component.translatable("gui.antcolonies.per_minute").getString();
             label(graphics, Component.translatable("gui.antcolonies.production.col.item"), x + 10, y, FAINT);
             label(graphics, Component.translatable("gui.antcolonies.production.col.stored"), x + 104, y, FAINT);
-            label(graphics, Component.translatable("gui.antcolonies.per_minute"), x + 138, y, FAINT);
+            label(graphics, perMinuteHeader, rateRight - font.width(perMinuteHeader), y, FAINT);
             label(graphics, "%", right - font.width("%"), y, FAINT);
             y += 9;
             productionBar.draw(graphics, barX, topPos + y - 1, rows * 9, productionScroll, overflow, rows / (double) finds.size(), -1, -1);
@@ -1081,7 +1697,8 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
                 graphics.pose().popMatrix();
                 label(graphics, fit(find.item().getHoverName().getString(), 90), x + 10, y, LABEL); // a cut name shows whole on hover
                 label(graphics, number(find.stored()), x + 104, y, INFO);
-                label(graphics, rate(find.perMinute()), x + 138, y, GOOD);
+                String findRate = rate(find.perMinute());
+                label(graphics, findRate, rateRight - font.width(findRate), y, GOOD);
                 String share = percent(total <= 0 ? 0 : find.perMinute() / total);
                 label(graphics, share, right - font.width(share), y, DIM); // right-aligned: clear of the rate
                 y += 9;
@@ -1303,6 +1920,7 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         int x = CONTENT_X + 4;
         int y = CONTENT_Y + 5;
         List<Colony.NetworkLink> links = colony.network();
+        networkBar.hide();
         if (links.isEmpty()) {
             y = wrapped(graphics, Component.translatable("gui.antcolonies.network.none"), x, y,
                     CONTENT_W - 8, 9, DIM);
@@ -1311,56 +1929,70 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
             return;
         }
         if (detailed()) {
-            // A table, one colony a row.
-            String[] headers = {"colony", "level", "food", "items", "flow"};
-            int[] columns = {x + 10, x + 59, x + 86, x + 113, x + 146};
-            int end = CONTENT_X + CONTENT_W - 4;
-            for (int c = 0; c < headers.length; c++) {
-                int next = c + 1 < columns.length ? columns[c + 1] - 3 : end;
-                label(graphics, fit(Component.translatable("gui.antcolonies.network.col." + headers[c]).getString(), next - columns[c]),
-                        columns[c], y, FAINT);
-            }
-            y += 10;
-            for (int i = 0; i < links.size(); i++) {
+            // A list, two lines a colony: its name with the food flow a minute, then its fill, food and items. The name has
+            // the row's width; the wheel and the bar scroll the list, and the rows make room for the bar.
+            int rows = Math.max(1, (CONTENT_Y + CONTENT_H - 1 - y) / NET_ROW_H);
+            int overflow = Math.max(0, links.size() - rows);
+            networkScroll = Math.clamp(networkScroll, 0, overflow);
+            int end = CONTENT_X + CONTENT_W - 4 - (overflow > 0 ? ScrollBar.WIDTH + 1 : 0);
+            networkBar.draw(graphics, leftPos + CONTENT_X + CONTENT_W - 1 - ScrollBar.WIDTH, topPos + y - 1, rows * NET_ROW_H - 1, networkScroll,
+                    overflow, rows / (double) Math.max(1, links.size()), -1, -1);
+            String perMinute = Component.translatable("gui.antcolonies.per_minute").getString();
+            for (int row = 0; row < rows && networkScroll + row < links.size(); row++) {
+                int i = networkScroll + row;
                 Colony.NetworkLink link = links.get(i);
-                if (y > CONTENT_Y + CONTENT_H - 10) {
-                    break;
-                }
                 graphics.fill(leftPos + x, topPos + y, leftPos + x + 6, topPos + y + 7,
                         0xFF000000 | DyeColor.byId(link.channel()).getTextureDiffuseColor());
-                label(graphics, fit(linkName(link), columns[1] - 3 - columns[0]), columns[0], y, link.online() ? LABEL : FAINT);
+                int nameEnd = end;
                 if (link.online()) {
-                    label(graphics, fit(percent(link.food() / Math.max(1, link.capacity())), 23), columns[1], y, INFO);
-                    label(graphics, direction(link.mode()), columns[2], y, link.mode() == 0 ? FAINT : 0xFFE0B040);
-                    label(graphics, direction(link.itemMode()), columns[3], y, link.itemMode() == 0 ? FAINT : INFO);
-                    // Food in less food out, a minute; both numbers are on hover.
+                    // Food in less food out, a minute, at the right of the name line; both numbers are on hover.
                     double net = link.inPerMinute() - link.outPerMinute();
-                    label(graphics, fit((net > 0 ? "+" : net < 0 ? "-" : "") + rate(Math.abs(net)), end - columns[4]),
-                            columns[4], y, net > 0.01 ? GOOD : net < -0.01 ? WARN : DIM);
+                    String flow = (net > 0 ? "+" : net < 0 ? "-" : "") + rate(Math.abs(net)) + perMinute;
+                    int flowX = end - font.width(flow);
+                    label(graphics, flow, flowX, y, net > 0.01 ? GOOD : net < -0.01 ? WARN : DIM);
+                    String flowHeader = Component.translatable("gui.antcolonies.network.col.flow").getString();
+                    nameEnd = flowX - 4 - font.width(flowHeader);
+                    label(graphics, flowHeader, nameEnd, y, FAINT);
+                    nameEnd -= 6;
+                    int lx = x + 10;
+                    lx = netValue(graphics, "level", percent(link.food() / Math.max(1, link.capacity())), lx, y + 9, INFO);
+                    lx = netValue(graphics, "food", direction(link.mode()), lx, y + 9, link.mode() == 0 ? FAINT : 0xFFE0B040);
+                    netValue(graphics, "items", direction(link.itemMode()), lx, y + 9, link.itemMode() == 0 ? FAINT : INFO);
                 } else {
-                    label(graphics, fit(Component.translatable("gui.antcolonies.network.offline").getString(), end - columns[1]),
-                            columns[1], y, FAINT);
+                    label(graphics, fit(Component.translatable("gui.antcolonies.network.offline").getString(), end - x - 10), x + 10, y + 9, FAINT);
                 }
-                nodes.add(new int[] {x, y, 0, i, CONTENT_W - 8});
-                y += 9;
+                label(graphics, fit(linkName(link), nameEnd - (x + 10)), x + 10, y, link.online() ? LABEL : FAINT);
+                nodes.add(new int[] {x, y, end - x, NET_ROW_H - 1, i});
+                y += NET_ROW_H;
             }
             return;
         }
-        // A picture: this colony in the middle, the others round it, each joined by a line in its channel's colour with an
-        // arrowhead at whoever receives.
+        // A picture: this colony in the middle, the others on rings round it, each joined by a line in its channel's colour
+        // with an arrowhead at whoever receives. One piece: the mouse wheel zooms it, dragging moves it, Fit shows it whole.
         int cx = CONTENT_X + CONTENT_W / 2;
         int cy = CONTENT_Y + CONTENT_H / 2 - 2;
         List<Colony.NetworkLink> others = links.stream().filter(link -> !link.self()).toList();
         Colony.NetworkLink self = links.stream().filter(Colony.NetworkLink::self).findFirst().orElse(null);
+        int[][] spots = netSpots(others.size());
+        if (netFitFor != others.size()) {
+            netFitFor = others.size();
+            netFit(spots);
+        }
+        String[] legend = {Component.translatable("gui.antcolonies.connector.food").getString(),
+                Component.translatable("gui.antcolonies.connector.items").getString()};
         long time = System.currentTimeMillis();
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        // Picture coordinates (this colony at 0, 0) to the screen: drawn as if at the panel's corner, then zoomed and moved.
+        pose.translate(leftPos + cx + (float) netPanX, topPos + cy + (float) netPanY);
+        pose.scale((float) netZoom, (float) netZoom);
+        pose.translate(-leftPos, -topPos);
         for (int i = 0; i < others.size(); i++) {
             Colony.NetworkLink link = others.get(i);
-            // Round this colony on an ellipse, the first to its right.
-            double angle = i * Math.PI * 2 / others.size();
-            int nx = cx + (int) Math.round(Math.cos(angle) * 66);
-            int ny = cy + (int) Math.round(Math.sin(angle) * 32);
+            int nx = spots[i][0];
+            int ny = spots[i][1];
             int color = link.online() ? 0xFF000000 | DyeColor.byId(link.channel()).getTextureDiffuseColor() : 0xFF3A4A55;
-            dottedLine(graphics, cx, cy, nx, ny, color);
+            dottedLine(graphics, 0, 0, nx, ny, color);
             Colony.NetworkLink own = own(links, link);
             if (link.online() && own != null) {
                 boolean foodOut = sends(own.mode(), link.mode());
@@ -1368,29 +2000,41 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
                 boolean itemsOut = own.itemMode() == 1 && (link.itemMode() == 2 || link.mode() == 2);
                 boolean itemsIn = link.itemMode() == 1 && (own.itemMode() == 2 || own.mode() == 2);
                 if (foodOut || itemsOut) {
-                    arrowHead(graphics, cx, cy, nx, ny, 16, color);
+                    arrowHead(graphics, 0, 0, nx, ny, 16, color);
                 }
                 if (foodIn || itemsIn) {
-                    arrowHead(graphics, nx, ny, cx, cy, 18, color);
+                    arrowHead(graphics, nx, ny, 0, 0, 18, color);
                 }
                 // What is moving now: gold dots for food, blue for items, running towards the colony that gets them.
-                flowDots(graphics, cx, cy, nx, ny, time, 0, foodOut && link.flow().foodIn() > 0.01, foodIn && link.flow().foodOut() > 0.01, 0xFFE0B040);
-                flowDots(graphics, cx, cy, nx, ny, time, 17, itemsOut && link.flow().itemsIn() > 0.01, itemsIn && link.flow().itemsOut() > 0.01, INFO);
+                flowDots(graphics, 0, 0, nx, ny, time, 0, foodOut && link.flow().foodIn() > 0.01, foodIn && link.flow().foodOut() > 0.01, 0xFFE0B040);
+                flowDots(graphics, 0, 0, nx, ny, time, 17, itemsOut && link.flow().itemsIn() > 0.01, itemsIn && link.flow().itemsOut() > 0.01, INFO);
             }
             node(graphics, link, nx, ny, 13);
-            // Its name: over a node in the upper half, under one in the lower, so it never lies on the middle node.
-            String name = fit(linkName(link), 56);
-            label(graphics, name, nx - font.width(name) / 2, ny < cy ? ny - 22 : ny + 19, link.online() ? DIM : FAINT);
-            nodes.add(new int[] {nx - 13, ny - 13, 26, links.indexOf(link), 26});
+            // Its name: over a node in the upper half, under one in the lower, beside one level with the middle (where
+            // the nodes over and under it stand), so it never lies on another node.
+            boolean beside = Math.abs(ny) < NET_LEVEL;
+            int nameY = beside ? ny - 4 : ny < 0 ? ny - 22 : ny + 19;
+            String full = linkName(link);
+            String name = cut(font, full, NET_NAME);
+            int nameX = !beside ? nx - font.width(name) / 2 : nx > 0 ? nx + 16 : nx - 16 - font.width(name);
+            graphics.text(font, name, leftPos + nameX, topPos + nameY, link.online() ? DIM : FAINT, false);
+            if (!name.equals(full)) {
+                netHover(nameX, nameY, font.width(name), 9, full);
+            }
+            netNode(nx, ny, 13, links.indexOf(link));
         }
         if (self != null) {
-            node(graphics, self, cx, cy, 15);
-            nodes.add(new int[] {cx - 15, cy - 15, 30, links.indexOf(self), 30});
+            node(graphics, self, 0, 0, 15);
+            netNode(0, 0, 15, links.indexOf(self));
         }
-        // What the dots mean, in the bottom right corner.
-        String[] legend = {Component.translatable("gui.antcolonies.connector.food").getString(),
-                Component.translatable("gui.antcolonies.connector.items").getString()};
+        pose.popMatrix();
+        String fitText = Component.translatable("gui.antcolonies.network.fit").getString();
+        button(CONTENT_X + 3, CONTENT_Y + CONTENT_H - 15, font.width(fitText) + 6, 12, fitText, BUTTON_NET_FIT,
+                List.of(Component.translatable("gui.antcolonies.network.fit.hint")), true);
         int lx = CONTENT_X + CONTENT_W - 4 - Math.max(font.width(legend[0]), font.width(legend[1]));
+        // What the dots mean, in the bottom right corner, on a plate: the picture may be moved under it.
+        graphics.fill(leftPos + lx - 7, topPos + CONTENT_Y + CONTENT_H - 22, leftPos + CONTENT_X + CONTENT_W - 2,
+                topPos + CONTENT_Y + CONTENT_H - 2, CARD);
         for (int row = 0; row < 2; row++) {
             int ly = CONTENT_Y + CONTENT_H - 20 + row * 9;
             label(graphics, legend[row], lx, ly, DIM);
@@ -1398,15 +2042,115 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
         }
     }
 
-    /** A colony's name on the network: the one typed in its connector, else its species (this colony: "Here"). */
+    /**
+     * Where the other colonies stand in the Network picture, as x and y: eight on the first ring (as the picture always had),
+     * then wider rings with a few more each; a ring not full is spread all round.
+     */
+    private static int[][] netSpots(int count) {
+        int[][] spots = new int[count][];
+        int placed = 0;
+        for (int ring = 1; placed < count; ring++) {
+            int here = Math.min(8 + 4 * (ring - 1), count - placed);
+            double rx = 66 + 70 * (ring - 1);
+            double ry = 32 + 46 * (ring - 1);
+            for (int i = 0; i < here; i++) {
+                // Outer rings never put a colony level with the middle, where the first ring's side names are.
+                double turn = ring == 1 ? 0 : here % 2 == 0 ? 0.5 : 0.25;
+                double angle = (i + turn) * Math.PI * 2 / here;
+                spots[placed++] = new int[] {(int) Math.round(Math.cos(angle) * rx), (int) Math.round(Math.sin(angle) * ry)};
+            }
+        }
+        return spots;
+    }
+
+    /** Zooms and moves the picture so all of it shows, names too, at most at full size. */
+    private void netFit(int[][] spots) {
+        int left = -30;
+        int right = 30;
+        int top = -30;
+        int bottom = 30;
+        for (int[] spot : spots) {
+            boolean beside = Math.abs(spot[1]) < NET_LEVEL;
+            int halfW = beside ? 16 + NET_NAME : NET_NAME / 2 + 4;
+            int halfH = beside ? 14 : 32;
+            left = Math.min(left, spot[0] - halfW);
+            right = Math.max(right, spot[0] + halfW);
+            top = Math.min(top, spot[1] - halfH);
+            bottom = Math.max(bottom, spot[1] + halfH);
+        }
+        // Above the bottom strip, where the Fit button and the legend are.
+        netZoom = Math.clamp(Math.min((CONTENT_W - 8.0) / (right - left), (CONTENT_H - 30.0) / (bottom - top)), NET_MIN_ZOOM, 1.0);
+        netPanX = -(left + right) / 2.0 * netZoom;
+        netPanY = -(top + bottom) / 2.0 * netZoom - 9;
+    }
+
+    /** Where a spot of the picture is on the screen, relative to the panel's corner. */
+    private double netScreenX(double x) {
+        return CONTENT_X + CONTENT_W / 2.0 + netPanX + x * netZoom;
+    }
+
+    private double netScreenY(double y) {
+        return CONTENT_Y + CONTENT_H / 2.0 - 2 + netPanY + y * netZoom;
+    }
+
+    /** A node of the picture, for its tooltip: the part of it the panel shows. */
+    private void netNode(int x, int y, int r, int index) {
+        int[] shown = netClip(x - r, y - r, 2 * r, 2 * r);
+        if (shown != null) {
+            nodes.add(new int[] {shown[0], shown[1], shown[2], shown[3], index});
+        }
+    }
+
+    /** A name cut short in the picture: whole on hover, over the part of it the panel shows. */
+    private void netHover(int x, int y, int w, int h, String full) {
+        int[] shown = netClip(x, y, w, h);
+        if (shown != null) {
+            hoverText(shown[0], shown[1], shown[2], shown[3], full);
+        }
+    }
+
+    /** Where a box of the picture is in the panel (x, y, width, height, panel coordinates), cut to the panel; null when outside. */
+    private int @Nullable [] netClip(int x, int y, int w, int h) {
+        int left = Math.max(CONTENT_X + 1, (int) Math.round(netScreenX(x)));
+        int top = Math.max(CONTENT_Y + 1, (int) Math.round(netScreenY(y)));
+        int right = Math.min(CONTENT_X + CONTENT_W - 1, (int) Math.round(netScreenX(x + w)));
+        int bottom = Math.min(CONTENT_Y + CONTENT_H - 1, (int) Math.round(netScreenY(y + h)));
+        return right > left && bottom > top ? new int[] {left, top, right - left, bottom - top} : null;
+    }
+
+    /** A value of the Detailed network list's second line after its column's name; returns where the next one starts. */
+    private int netValue(GuiGraphicsExtractor graphics, String column, String value, int x, int y, int color) {
+        String name = Component.translatable("gui.antcolonies.network.col." + column).getString();
+        label(graphics, name, x, y, FAINT);
+        label(graphics, value, x + font.width(name) + 4, y, color);
+        return x + font.width(name) + 4 + font.width(value) + 10;
+    }
+
+    /**
+     * A colony's name on the network: the one typed in its connector, else its Formicarium's anvil name (when the client has
+     * that Formicarium loaded), else its species (this colony: "Here").
+     */
     private String linkName(Colony.NetworkLink link) {
         if (!link.name().isEmpty()) {
             return link.name();
+        }
+        Component named = formicariumName(link);
+        if (named != null) {
+            return named.getString();
         }
         if (link.self()) {
             return Component.translatable("gui.antcolonies.network.self.short").getString();
         }
         return link.online() ? Tooltips.species(link.species()).getString() : link.terrarium().getX() + "," + link.terrarium().getZ();
+    }
+
+    /** The anvil name of a network colony's Formicarium, when it has one and the client has it loaded. */
+    private @Nullable Component formicariumName(Colony.NetworkLink link) {
+        if (link.self()) {
+            return menu.terrarium().getCustomName();
+        }
+        return minecraft.level != null && minecraft.level.isLoaded(link.terrarium())
+                && minecraft.level.getBlockEntity(link.terrarium()) instanceof TerrariumBlockEntity other ? other.getCustomName() : null;
     }
 
     /** This colony's own entry on the channel of another colony's entry. */
@@ -1489,10 +2233,11 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
     private List<Component> nodeTooltip(Colony.NetworkLink link) {
         List<Component> lines = new ArrayList<>();
         Component species = link.self() ? Component.translatable("gui.antcolonies.network.self") : Tooltips.species(link.species());
-        if (link.name().isEmpty()) {
+        Component named = link.name().isEmpty() ? formicariumName(link) : Component.literal(link.name());
+        if (named == null) {
             lines.add(species);
         } else {
-            lines.add(Component.literal(link.name()));
+            lines.add(named);
             lines.add(species.copy().withStyle(ChatFormatting.GRAY));
         }
         BlockPos pos = link.terrarium();
@@ -1744,13 +2489,21 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
     private void species(GuiGraphicsExtractor graphics, Colony colony) {
         boolean right = !ColonyStatus.CLIMATE.in(colony.status());
         AntSpecies data = ClientSpecies.get(colony.species());
-        // The rows are made again when what they show changes, and once a second for what is not watched here (research, tags).
-        List<Object> key = Arrays.asList(colony.species(), data, right, menu.terrarium().floor(), Util.getMillis() / 1000);
+        // The rows are made again when what they show changes: the species, its climate, research, the server's tags and recipes, the language.
+        List<Object> key = Arrays.asList(colony.species(), data, right, menu.terrarium().floor(), ClientResearch.version(), ClientSpecies.dataVersion(),
+                Minecraft.getInstance().options.languageCode);
         if (!key.equals(infoKey)) {
             infoKey = key;
             info.species(font, colony.species(), data, right, menu.terrarium().floor(), CONTENT_W - 8);
         }
         info.draw(graphics, font, leftPos + CONTENT_X + 4, topPos + CONTENT_Y + 4, CONTENT_H - 6);
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        // A resize or a resource reload (font, GUI scale): the Species page's rows are made again.
+        infoKey = null;
     }
 
     // --- Tooltips ---
@@ -1773,6 +2526,16 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
             lines.add(Component.translatable("gui.antcolonies.queen_growing.pause").withStyle(ChatFormatting.GRAY));
             graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
             return;
+        }
+        if (page == 0 && hoveredSlot == null) {
+            if (over(mouseX, mouseY, CONTENT_X + 6, CONTENT_Y + 37, QUEEN_CARD_W - 4, 11)) {
+                graphics.setComponentTooltipForNextFrame(font, stageTooltip(shown), mouseX, mouseY);
+                return;
+            }
+            if (specialFoodTip != null && over(mouseX, mouseY, specialFoodArea[0], specialFoodArea[1], specialFoodArea[2], specialFoodArea[3])) {
+                graphics.setComponentTooltipForNextFrame(font, specialFoodTip, mouseX, mouseY);
+                return;
+            }
         }
         if (page == 7 && hoveredSlot == null) {
             List<Component> lines = info.hover(mouseX, mouseY);
@@ -1832,13 +2595,11 @@ public class TerrariumScreen extends AntScreen<TerrariumMenu> {
                 }
             }
         }
-        if (page == 5) {
+        if (page == 5 && (hoveredSlot == null || !hoveredSlot.hasItem())) {
             List<Colony.NetworkLink> links = menu.colony().network();
             for (int[] node : nodes) {
-                boolean hit = detailed() ? over(mouseX, mouseY, node[0], node[1], node[4], 9)
-                        : over(mouseX, mouseY, node[0], node[1], node[2], node[2]);
-                if (hit && node[3] < links.size()) {
-                    graphics.setComponentTooltipForNextFrame(font, nodeTooltip(links.get(node[3])), mouseX, mouseY);
+                if (over(mouseX, mouseY, node[0], node[1], node[2], node[3]) && node[4] < links.size()) {
+                    graphics.setComponentTooltipForNextFrame(font, nodeTooltip(links.get(node[4])), mouseX, mouseY);
                     return;
                 }
             }

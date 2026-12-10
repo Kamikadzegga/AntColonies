@@ -28,11 +28,11 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 12
+        "weight": 4
       },
       {
         "item": "minecraft:calcite",
-        "weight": 6,
+        "weight": 2,
         "min_stage": 2
       }
     ]

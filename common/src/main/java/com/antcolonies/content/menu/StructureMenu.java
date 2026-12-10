@@ -1,5 +1,6 @@
 package com.antcolonies.content.menu;
 
+import com.antcolonies.colony.network.ConnectorNetwork;
 import com.antcolonies.content.blockentity.ConnectorSettings;
 import com.antcolonies.content.blockentity.StructureBlockEntity;
 import com.antcolonies.colony.model.StructureKind;
@@ -14,6 +15,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -52,12 +54,16 @@ public class StructureMenu extends BaseMenu {
     public static final int STOCK_LESS = 60;
     public static final int STOCK_MORE = 70;
     private static final int LAST_ACTION = STOCK_MORE + ConnectorSettings.FILTER_SLOTS - 1;
+    /** Colony Connectors: the player becomes the owner of one that has none (the game's button packet checks range and spectators). */
+    public static final int CLAIM = 90;
     public static final int UPGRADE_X = 184;
     public static final int STORE_Y = 88;
     /** A Colony Connector's screen is wider than the other chambers'; its filter slots and the inventory sit in its middle. */
     public static final int CONNECTOR_WIDTH = 252;
     public static final int CONNECTOR_SLOT_X = 45;
     public static final int FILTER_Y = 137;
+    /** A connector's upgrade slots sit in the filter's row, right of its nine slots. */
+    public static final int CONNECTOR_UPGRADE_X = CONNECTOR_SLOT_X + ConnectorSettings.FILTER_SLOTS * 18 + 2;
 
     /** Menu button ids from here on scroll a Storage: SCROLL + the first row to show. */
     public static final int SCROLL = 100;
@@ -66,6 +72,9 @@ public class StructureMenu extends BaseMenu {
     private final ContainerData data;
     private @Nullable StorageWindow window;
     private int scroll;
+    private final Player viewer;
+    /** 1 while the viewer may change this Colony Connector (its owner, the owner's team, or anyone while it has none). */
+    private final DataSlot changeable;
 
     public StructureMenu(int containerId, Inventory inventory, StructureBlockEntity structure) {
         this(containerId, inventory, structure, structure.data());
@@ -86,8 +95,9 @@ public class StructureMenu extends BaseMenu {
                 }
             }
             case FORAGING_SITE, NETHER_FORAGING_SITE, END_FORAGING_SITE, LIQUID_CHAMBER, HUNTING_GROUND, HARVESTING_SITE -> {
+                // A job site's store holds its ants' finds: the player only takes from it.
                 for (int slot = 0; slot < kind.slots(); slot++) {
-                    addSlot(new FilteredSlot(structure, slot, 8 + slot * 18, STORE_Y, stack -> true, 64));
+                    addSlot(new FilteredSlot(structure, slot, 8 + slot * 18, STORE_Y, stack -> false, 64));
                 }
             }
             case COLONY_CONNECTOR -> {
@@ -119,16 +129,44 @@ public class StructureMenu extends BaseMenu {
         }
         for (int slot = 0; slot < kind.upgradeSlots(); slot++) {
             int s = slot;
-            addUpgradeSlot(new FilteredSlot(structure.upgrades(), slot, UPGRADE_X, 18 + slot * 18, structure::acceptsUpgrade, 1) {
+            boolean connector = kind == StructureKind.COLONY_CONNECTOR;
+            addUpgradeSlot(new FilteredSlot(structure.upgrades(), slot, connector ? CONNECTOR_UPGRADE_X + slot * 18 : UPGRADE_X,
+                    connector ? FILTER_Y : 18 + slot * 18, stack -> structure.acceptsUpgrade(stack) && mayChange(), 1) {
                 // A Storage Upgrade stays in while the Storage holds more than it could without it.
                 @Override
                 public boolean mayPickup(Player player) {
-                    return player.level().isClientSide() ? !upgradeHeld(s) : structure.canRemoveUpgrade(s);
+                    return mayChange(player) && (player.level().isClientSide() ? !upgradeHeld(s) : structure.canRemoveUpgrade(s));
                 }
             });
         }
         addPlayerInventory(inventory, kind == StructureKind.COLONY_CONNECTOR ? CONNECTOR_SLOT_X : 8, inventoryY(kind));
         addDataSlots(WideData.slots(data));
+        viewer = inventory.player;
+        changeable = viewer.level().isClientSide() ? DataSlot.standalone() : new DataSlot() {
+            @Override
+            public int get() {
+                return mayChange(viewer) ? 1 : 0;
+            }
+
+            @Override
+            public void set(int value) {
+            }
+        };
+        addDataSlot(changeable);
+    }
+
+    /** Whether the player whose screen this is may change it (on a client, as the server last said). */
+    public boolean mayChange() {
+        return mayChange(viewer);
+    }
+
+    /** Only a Colony Connector's owner and the owner's team change a claimed one; anyone may look. Other chambers: anyone. */
+    private boolean mayChange(Player player) {
+        ConnectorSettings settings = structure.connector();
+        if (settings == null) {
+            return true;
+        }
+        return player.level().isClientSide() ? changeable.get() != 0 : ConnectorNetwork.mayChange(settings, player);
     }
 
     /** Where the Queen Chamber's row of sample slots is. */
@@ -202,8 +240,10 @@ public class StructureMenu extends BaseMenu {
     /** Shift-clicking into a Storage fills the whole Storage, not only the rows on screen: slots holding the item first. */
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (structure.kind() == StructureKind.COLONY_CONNECTOR) {
-            markFilter(slots.get(index).getItem());
+        if (structure.kind() == StructureKind.COLONY_CONNECTOR && !structure.acceptsUpgrade(slots.get(index).getItem())) {
+            if (mayChange(player)) {
+                markFilter(slots.get(index).getItem());
+            }
             return ItemStack.EMPTY;
         }
         if (window == null || index < blockSlots || structure.acceptsUpgrade(slots.get(index).getItem()) || !slots.get(index).hasItem()) {
@@ -341,10 +381,10 @@ public class StructureMenu extends BaseMenu {
         }
     }
 
-    /** A player's new name for the Colony Connector whose screen they have open. */
+    /** A player's new name for the Colony Connector whose screen they have open; a spectator and a stranger only look. */
     public void rename(Player player, String name) {
         ConnectorSettings settings = structure.connector();
-        if (settings != null && stillValid(player)) {
+        if (settings != null && !player.isSpectator() && stillValid(player) && mayChange(player)) {
             settings.name = ConnectorSettings.clean(name);
             structure.connectorChanged();
         }
@@ -361,7 +401,7 @@ public class StructureMenu extends BaseMenu {
     public void clicked(int slotId, int button, ContainerInput clickType, Player player) {
         if (structure.kind() == StructureKind.COLONY_CONNECTOR && slotId >= 0 && slotId < ConnectorSettings.FILTER_SLOTS) {
             // A filter slot: a click with an item names it, a click with an empty hand (or a shift-click) clears the slot.
-            if (clickType == ContainerInput.PICKUP || clickType == ContainerInput.QUICK_MOVE) {
+            if ((clickType == ContainerInput.PICKUP || clickType == ContainerInput.QUICK_MOVE) && mayChange(player)) {
                 structure.setFilter(slotId, clickType == ContainerInput.QUICK_MOVE ? ItemStack.EMPTY : getCarried());
             }
             return;
@@ -382,7 +422,10 @@ public class StructureMenu extends BaseMenu {
             return true;
         }
         if (structure.kind() == StructureKind.COLONY_CONNECTOR) {
-            if (id < CHANNEL || id > LAST_ACTION) {
+            if (id == CLAIM) {
+                return structure.claim(player);
+            }
+            if (id < CHANNEL || id > LAST_ACTION || !mayChange(player)) {
                 return false;
             }
             adjust(structure, id);

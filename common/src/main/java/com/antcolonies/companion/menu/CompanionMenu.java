@@ -46,7 +46,7 @@ public class CompanionMenu extends BaseMenu {
                 @Override
                 public boolean mayPickup(Player player) {
                     // A loaded cart stays on.
-                    return super.mayPickup(player) && (slot != CompanionData.SLOT_CART || mob == null || mob.level().isClientSide()
+                    return super.mayPickup(player) && (slot != CompanionData.SLOT_EQUIPMENT || mob == null || mob.level().isClientSide()
                             || CompanionCart.of(mob).isEmpty());
                 }
             });

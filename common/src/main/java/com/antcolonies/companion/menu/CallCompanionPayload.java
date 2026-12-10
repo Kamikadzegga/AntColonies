@@ -25,14 +25,16 @@ public record CallCompanionPayload(UUID id) implements CustomPacketPayload {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(TYPE, STREAM_CODEC, CallCompanionPayload::handle);
+        event.registrar(AntColonies.NETWORK_VERSION).playToServer(TYPE, STREAM_CODEC, CallCompanionPayload::handle);
     }
 
     private static void handle(CallCompanionPayload payload, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer player) {
             CompanionRoster roster = CompanionRoster.of(player.level().getServer());
-            roster.call(player, payload.id());
-            roster.show(player);
+            // Only a call that changed something is answered with the roster: a stream of calls costs the server nothing more.
+            if (roster.call(player, payload.id())) {
+                roster.show(player);
+            }
         }
     }
 }

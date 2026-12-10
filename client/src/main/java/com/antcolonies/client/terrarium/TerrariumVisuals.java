@@ -67,6 +67,16 @@ public final class TerrariumVisuals {
         public boolean moving;
         // On the surface: the corner a patrol walks to next.
         int corner;
+        /** How far into its walk, 0 standing to 1 walking, eased so the legs do not snap; and the tick before. */
+        public float walk;
+        public float prevWalk;
+        /** The side it goes to next (-1 none): it walks out by an entrance first. */
+        int nextFace = -1;
+        /** No longer needed: it walks out by an entrance and is gone. */
+        boolean retiring;
+        /** On the surface, on its way to an entrance mound to go down (or away). */
+        boolean leaving;
+        boolean gone;
     }
 
     /** One walking pace for every ant on the surface, px a tick. */
@@ -77,6 +87,8 @@ public final class TerrariumVisuals {
     private static final float SURFACE_YIELD = 0.05F;
     private static final float SURFACE_MIN = 2.2F;
     private static final float SURFACE_MAX = 13.8F;
+    /** How much of its walk an ant takes up or puts down a tick: about four ticks from standing to walking. */
+    private static final float WALK_EASE = 0.25F;
 
     /** A brood or store item lying in a chamber: u, v on the front or a side face. */
     public record Item(int face, float u, float v, float size, int kind) {}
@@ -94,6 +106,9 @@ public final class TerrariumVisuals {
     /** What stands on the surface: the entrance mounds (x, z) and a farming species' mushrooms (x, z, height). */
     public final List<float[]> mounds = new ArrayList<>();
     public final List<float[]> mushrooms = new ArrayList<>();
+    /** Changes whenever the mounds or mushrooms do, and differs between any two visuals (the renderer keeps the surface by it). */
+    public int surfaceVersion = ++surfaceVersions;
+    private static int surfaceVersions;
     private boolean garden;
     public int stage = -1;
     public int carryColor = 0xFFD9B26A;
@@ -138,8 +153,14 @@ public final class TerrariumVisuals {
                 faces[face] = TunnelLayout.create(seed, face, face == frontFace, stage);
             }
             Arrays.fill(distances, null);
-            actors.clear();
             mounds.clear();
+            surfaceVersion = ++surfaceVersions;
+            // The tunnels were dug anew: each ant in them goes on from the nearest crossing of its side's new layout.
+            for (Actor actor : actors) {
+                if (actor.face >= 0 && actor.face < SURFACE) {
+                    resume(actor);
+                }
+            }
             int chamber = faces[frontFace].find(TunnelLayout.ChamberType.QUEEN);
             // Her chamber's floor is about 0.7 of its width; she is 3.7 px long.
             queenRange = chamber < 0 ? 0 : Math.max(0, faces[frontFace].nodes.get(chamber).radiusU() * 0.7F - 1.85F);
@@ -167,6 +188,8 @@ public final class TerrariumVisuals {
             evolutionGlow = Math.max(0, evolutionGlow - 0.01F);
         }
         if (!animate) {
+            // Unseen ants never walk out, so those no longer needed go at once rather than piling up.
+            actors.removeIf(actor -> actor.retiring);
             return;
         }
         float hunger = colony.activity().starving() ? 0.45F : 1;
@@ -176,7 +199,10 @@ public final class TerrariumVisuals {
             } else {
                 tickFace(actor, hunger);
             }
+            actor.prevWalk = actor.walk;
+            actor.walk = Mth.approach(actor.walk, actor.moving ? 1 : 0, WALK_EASE);
         }
+        actors.removeIf(actor -> actor.gone);
         giveWay();
         meet();
     }
@@ -184,6 +210,7 @@ public final class TerrariumVisuals {
     /** Lays out the surface: the entrance mounds, and from stage 2 the fungus garden of a species that farms. */
     private void layoutSurface(boolean farmers) {
         garden = farmers;
+        surfaceVersion = ++surfaceVersions;
         mounds.clear();
         mushrooms.clear();
         RandomSource placement = RandomSource.create(seed);
@@ -223,16 +250,26 @@ public final class TerrariumVisuals {
         AntLook look = species == null ? AntLook.UNKNOWN : species.look();
         carryColor = look.crystal().map(c -> 0xFF000000 | c).orElse(0xFFD9B26A);
         boolean farmers = species != null && species.canFarm();
-        // Keep the ants already walking where possible; add or drop the difference.
-        while (actors.size() > count) {
-            actors.removeLast();
+        // Keep the ants already walking where possible: new ones come in by an entrance, those too many go out by one.
+        List<Actor> staying = new ArrayList<>();
+        for (Actor actor : actors) {
+            if (!actor.retiring) {
+                staying.add(actor);
+            }
         }
-        while (actors.size() < count) {
-            actors.add(spawn());
+        while (staying.size() > count) {
+            Actor actor = staying.removeLast();
+            actor.retiring = true;
+            actor.nextFace = -1;
+        }
+        while (staying.size() < count) {
+            Actor actor = spawn();
+            actors.add(actor);
+            staying.add(actor);
         }
         float working = activity.scavenging() + activity.processing();
-        for (int i = 0; i < actors.size(); i++) {
-            Actor actor = actors.get(i);
+        for (int i = 0; i < staying.size(); i++) {
+            Actor actor = staying.get(i);
             boolean soldier = i < soldiers;
             actor.caste = soldier ? Caste.SOLDIER : Caste.WORKER;
             actor.former = colony.formerSpecies() != null && (i * 0.618F + 0.3F) % 1 >= conversion;
@@ -257,8 +294,14 @@ public final class TerrariumVisuals {
             }
             boolean surface = task == Task.PATROL || task == Task.FARM || task == Task.CARRY && i % 3 == 0 || task == Task.IDLE && i % 2 == 0;
             int face = surface ? SURFACE : task == Task.NURSE ? frontFace : (i % 4);
-            if (actor.face != face) {
-                place(actor, face);
+            if (actor.face < 0) {
+                enter(actor, face);
+            } else if (actor.face != face) {
+                // It finishes its way: out by the nearest entrance, then on to its new side.
+                actor.nextFace = face;
+            } else {
+                actor.nextFace = -1;
+                actor.leaving = false;
             }
         }
     }
@@ -271,13 +314,15 @@ public final class TerrariumVisuals {
         return actor;
     }
 
-    private void place(Actor actor, int face) {
+    /** An ant comes onto a side or the surface: up out of an entrance beside a mound, or in at the side's entrance. */
+    private void enter(Actor actor, int face) {
         actor.face = face;
+        actor.nextFace = -1;
+        actor.leaving = false;
         if (face == SURFACE) {
-            // Up out of an entrance: it starts beside a mound.
             float[] mound = mounds.isEmpty() ? new float[] {8, 8} : mounds.get(random.nextInt(mounds.size()));
-            actor.x = Math.clamp(mound[0] + (random.nextFloat() - 0.5F) * 3.6F, SURFACE_MIN, SURFACE_MAX);
-            actor.z = Math.clamp(mound[1] + (random.nextFloat() - 0.5F) * 3.6F, SURFACE_MIN, SURFACE_MAX);
+            actor.x = Math.clamp(mound[0] + (random.nextFloat() - 0.5F) * 1.6F, SURFACE_MIN, SURFACE_MAX);
+            actor.z = Math.clamp(mound[1] + (random.nextFloat() - 0.5F) * 1.6F, SURFACE_MIN, SURFACE_MAX);
             actor.prevX = actor.x;
             actor.prevZ = actor.z;
             actor.carry = 0;
@@ -286,11 +331,33 @@ public final class TerrariumVisuals {
             return;
         }
         TunnelLayout layout = faces[face];
-        TunnelLayout.Edge edge = layout.edges.get(random.nextInt(layout.edges.size()));
-        actor.edge = edge;
-        actor.from = edge.a();
-        actor.t = random.nextFloat();
-        float[] point = layout.point(edge, actor.from, actor.t, new float[2]);
+        int entrance = layout.find(TunnelLayout.ChamberType.ENTRANCE);
+        startAt(actor, layout, entrance >= 0 ? entrance : layout.edges.get(random.nextInt(layout.edges.size())).a());
+    }
+
+    /** After the tunnels change: on from the crossing nearest to where it was. */
+    private void resume(Actor actor) {
+        TunnelLayout layout = faces[actor.face];
+        int nearest = 0;
+        float best = Float.MAX_VALUE;
+        for (int i = 0; i < layout.nodes.size(); i++) {
+            TunnelLayout.Node node = layout.nodes.get(i);
+            float d = Mth.square(node.u() - actor.u) + Mth.square(node.v() - actor.v);
+            if (d < best) {
+                best = d;
+                nearest = i;
+            }
+        }
+        startAt(actor, layout, nearest);
+    }
+
+    /** Stands an ant at a node of a side, setting off along one of its tunnels. */
+    private void startAt(Actor actor, TunnelLayout layout, int node) {
+        List<TunnelLayout.Edge> exits = layout.edgesAt(node);
+        actor.edge = exits.isEmpty() ? layout.edges.get(random.nextInt(layout.edges.size())) : exits.get(random.nextInt(exits.size()));
+        actor.from = exits.isEmpty() ? actor.edge.a() : node;
+        actor.t = 0;
+        float[] point = layout.point(actor.edge, actor.from, 0, new float[2]);
         actor.u = actor.prevU = point[0];
         actor.v = actor.prevV = point[1];
     }
@@ -356,7 +423,12 @@ public final class TerrariumVisuals {
         float step = actor.speed * hunger * (actor.carry != 0 ? 0.8F : 1);
         actor.t += step / length;
         if (actor.t >= 1) {
+            int side = actor.face;
             arrive(actor, layout, actor.edge.other(actor.from));
+            if (actor.gone || actor.face != side) {
+                actor.moving = false;
+                return;
+            }
         }
         float[] point = layout.point(actor.edge, actor.from, Math.min(1, actor.t), new float[2]);
         float du = point[0] - actor.u;
@@ -373,6 +445,16 @@ public final class TerrariumVisuals {
 
     private void arrive(Actor actor, TunnelLayout layout, int node) {
         TunnelLayout.ChamberType type = layout.nodes.get(node).type();
+        boolean out = actor.retiring || actor.nextFace >= 0;
+        if (out && (type == TunnelLayout.ChamberType.ENTRANCE || layout.find(TunnelLayout.ChamberType.ENTRANCE) < 0)) {
+            // Out by the entrance: gone, or on to its new side.
+            if (actor.retiring) {
+                actor.gone = true;
+            } else {
+                enter(actor, actor.nextFace);
+            }
+            return;
+        }
         // Jobs: pick up or drop what the task is about.
         switch (actor.task) {
             case CARRY, FARM -> {
@@ -407,7 +489,7 @@ public final class TerrariumVisuals {
         List<TunnelLayout.Edge> exits = layout.edgesAt(node);
         TunnelLayout.Edge next = actor.edge;
         if (!exits.isEmpty()) {
-            if (goal != null && random.nextFloat() < 0.8F) {
+            if (goal != null && (out || random.nextFloat() < 0.8F)) {
                 int[] distance = distances(actor.face, goal);
                 int best = Integer.MAX_VALUE;
                 for (TunnelLayout.Edge exit : exits) {
@@ -430,6 +512,9 @@ public final class TerrariumVisuals {
     }
 
     private static TunnelLayout.ChamberType goal(Actor actor) {
+        if (actor.retiring || actor.nextFace >= 0) {
+            return TunnelLayout.ChamberType.ENTRANCE;
+        }
         return switch (actor.task) {
             case CARRY, FARM -> actor.carry != 0 ? TunnelLayout.ChamberType.FOOD : TunnelLayout.ChamberType.ENTRANCE;
             case NURSE -> actor.carry != 0 ? TunnelLayout.ChamberType.BROOD : TunnelLayout.ChamberType.QUEEN;
@@ -521,6 +606,13 @@ public final class TerrariumVisuals {
             }
             return;
         }
+        if ((actor.retiring || actor.nextFace >= 0) && !actor.leaving) {
+            // Down the nearest entrance mound.
+            actor.leaving = true;
+            float[] mound = nearestMound(actor.x, actor.z);
+            actor.targetX = mound[0];
+            actor.targetZ = mound[1];
+        }
         float dx = actor.targetX - actor.x;
         float dz = actor.targetZ - actor.z;
         float distance = Mth.sqrt(dx * dx + dz * dz);
@@ -541,6 +633,14 @@ public final class TerrariumVisuals {
 
     /** An ant reached its spot on the surface: it does there what its task is, and gets the next spot to go to. */
     private void arrive(Actor actor) {
+        if (actor.leaving) {
+            if (actor.retiring) {
+                actor.gone = true;
+            } else {
+                enter(actor, actor.nextFace);
+            }
+            return;
+        }
         switch (actor.task) {
             case CARRY, FARM -> {
                 if (actor.carry != 0) {
@@ -625,6 +725,19 @@ public final class TerrariumVisuals {
                 actor.z = Math.clamp(actor.z + rightZ * lean, SURFACE_MIN, SURFACE_MAX);
             }
         }
+    }
+
+    private float[] nearestMound(float x, float z) {
+        float[] nearest = {8, 8};
+        float best = Float.MAX_VALUE;
+        for (float[] mound : mounds) {
+            float d = Mth.square(mound[0] - x) + Mth.square(mound[1] - z);
+            if (d < best) {
+                best = d;
+                nearest = mound;
+            }
+        }
+        return nearest;
     }
 
     /** Whether another surface ant stands on a spot or is on its way to it. */

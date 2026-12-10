@@ -10,9 +10,12 @@ import java.util.function.Consumer;
 
 import com.antcolonies.AntColonies;
 import com.antcolonies.companion.item.CompanionArmorItem;
-import com.antcolonies.companion.item.CompanionCartItem;
-import com.antcolonies.companion.item.CompanionCostumeItem;
+import com.antcolonies.companion.Equipment;
+import com.antcolonies.companion.item.CompanionEquipmentItem;
+import com.antcolonies.companion.item.CompanionHatItem;
 import com.antcolonies.companion.item.RallyPheromoneItem;
+import com.antcolonies.content.block.FrameWood;
+import com.antcolonies.content.block.GlassDye;
 import com.antcolonies.content.item.AntTestTubeItem;
 import com.antcolonies.content.item.BroodClusterItem;
 import com.antcolonies.content.item.ChitinGear;
@@ -134,11 +137,14 @@ public final class ModItems {
                 public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip,
                                             TooltipFlag flag) {
                     tooltip.accept(Component.translatable("tooltip.antcolonies.terrarium").withStyle(ChatFormatting.GRAY));
+                    GlassDye.tooltip(stack, tooltip);
+                    FrameWood.tooltip(stack, tooltip);
                 }
             }, p -> p.useBlockDescriptionPrefix());
 
     static {
         ModBlocks.STRUCTURES.values().forEach(ModItems::described);
+        ModBlocks.DECOR.values().forEach(ModItems::described);
     }
 
     public static final DeferredItem<BlockItem> UPGRADE_STATION = described(ModBlocks.UPGRADE_STATION);
@@ -156,11 +162,18 @@ public final class ModItems {
     // --- Guard Ants ---
     public static final DeferredItem<RallyPheromoneItem> RALLY_PHEROMONE = ITEMS.registerItem("rally_pheromone", RallyPheromoneItem::new);
     public static final DeferredItem<GuardAntItem> GUARD_ANT = ITEMS.registerItem("guard_ant", GuardAntItem::new,
-            p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
-    /** What a Guard Ant wears: plates by tier, costumes by name, and the cart of a Cart Ant. */
+            p -> p.stacksTo(1).rarity(Rarity.UNCOMMON).fireResistant());
+    /** What a Guard Ant wears: plates by tier, hats by name, and one piece of equipment. */
     public static final Map<ChitinGear.Tier, DeferredItem<CompanionArmorItem>> COMPANION_ARMOR = companionArmor();
-    public static final Map<String, DeferredItem<CompanionCostumeItem>> COSTUMES = costumes();
-    public static final DeferredItem<CompanionCartItem> ANT_CART = ITEMS.registerItem("ant_cart", CompanionCartItem::new, p -> p.stacksTo(1));
+    public static final Map<String, DeferredItem<CompanionHatItem>> HATS = hats();
+    public static final DeferredItem<CompanionEquipmentItem> ANT_CART = equipment("ant_cart", Equipment.CART, Rarity.COMMON);
+    public static final DeferredItem<CompanionEquipmentItem> ANT_WINGS = equipment("ant_wings", Equipment.WINGS, Rarity.RARE);
+    public static final DeferredItem<CompanionEquipmentItem> ANT_LASER = equipment("ant_laser", Equipment.LASER, Rarity.RARE);
+    public static final DeferredItem<CompanionEquipmentItem> DIAMOND_JAWS = equipment("diamond_jaws", Equipment.JAWS, Rarity.RARE);
+
+    private static DeferredItem<CompanionEquipmentItem> equipment(String name, Equipment kind, Rarity rarity) {
+        return ITEMS.registerItem(name, p -> new CompanionEquipmentItem(kind, p), p -> p.stacksTo(1).rarity(rarity));
+    }
 
     private static Map<ChitinGear.Tier, DeferredItem<CompanionArmorItem>> companionArmor() {
         Map<ChitinGear.Tier, DeferredItem<CompanionArmorItem>> plates = new EnumMap<>(ChitinGear.Tier.class);
@@ -171,12 +184,18 @@ public final class ModItems {
         return Collections.unmodifiableMap(plates);
     }
 
-    private static Map<String, DeferredItem<CompanionCostumeItem>> costumes() {
-        Map<String, DeferredItem<CompanionCostumeItem>> costumes = new LinkedHashMap<>();
-        for (String name : List.of("pirate", "explorer", "miner", "crown", "chef", "flower", "backpack", "party")) {
-            costumes.put(name, ITEMS.registerItem("ant_costume_" + name, p -> new CompanionCostumeItem(AntColonies.id(name), p), p -> p.stacksTo(1)));
+    /** Hats and the backpack had ids "ant_costume_<name>" before 1.0: saves with those load as the new items. */
+    private static final String OLD_HAT_PREFIX = "ant_costume_";
+
+    private static Map<String, DeferredItem<CompanionHatItem>> hats() {
+        Map<String, DeferredItem<CompanionHatItem>> hats = new LinkedHashMap<>();
+        for (String name : List.of("pirate", "explorer", "miner", "crown", "chef", "flower", "backpack", "party", "wizard", "cowboy", "top_hat",
+                "viking", "winter", "propeller", "straw", "detective", "jester", "halo")) {
+            String id = name.equals("backpack") ? "ant_backpack" : "ant_hat_" + name;
+            hats.put(name, ITEMS.registerItem(id, p -> new CompanionHatItem(AntColonies.id(name), p), p -> p.stacksTo(1)));
+            ITEMS.addAlias(AntColonies.id(OLD_HAT_PREFIX + name), AntColonies.id(id));
         }
-        return Collections.unmodifiableMap(costumes);
+        return Collections.unmodifiableMap(hats);
     }
 
     // --- Chitin gear ---
@@ -265,6 +284,8 @@ public final class ModItems {
             public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip,
                                         TooltipFlag flag) {
                 tooltip.accept(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+                GlassDye.tooltip(stack, tooltip);
+                FrameWood.tooltip(stack, tooltip);
             }
         }, p -> p.useBlockDescriptionPrefix());
     }

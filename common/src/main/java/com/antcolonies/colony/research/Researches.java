@@ -11,6 +11,7 @@ import java.util.WeakHashMap;
 import com.antcolonies.core.registry.ModRegistries;
 
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.Registry;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -34,13 +35,18 @@ public final class Researches {
         if (lookup == null) {
             return Sorted.NONE;
         }
-        int size = (int) lookup.listElements().count();
+        int size = size(lookup);
         Sorted sorted = SORTED.get(lookup);
         if (sorted == null || sorted.size() != size) {
             sorted = sort(lookup, size);
             SORTED.put(lookup, sorted);
         }
         return sorted;
+    }
+
+    /** How many entries a registry holds: at once for a registry (as the game's are), else by counting them. */
+    public static int size(HolderLookup.RegistryLookup<?> lookup) {
+        return lookup instanceof Registry<?> registry ? registry.size() : (int) lookup.listElements().count();
     }
 
     private static Sorted sort(HolderLookup.RegistryLookup<Research> lookup, int size) {

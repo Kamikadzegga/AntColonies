@@ -35,7 +35,7 @@ public class CompanionScreen extends AntScreen<CompanionMenu> {
     private static final int TEXT_X = 72;
     private static final int TEXT_W = 120;
     private static final int COMMAND_Y = 117;
-    private static final String[] SLOT_NAMES = {"armor", "costume", "cart"};
+    private static final String[] SLOT_NAMES = {"armor", "hat", "equipment"};
 
     private EditBox name;
     /** The name the server was last sent: closing does not send it a second time. */

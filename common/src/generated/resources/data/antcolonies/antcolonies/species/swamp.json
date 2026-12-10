@@ -47,7 +47,7 @@
       },
       {
         "item": "minecraft:slime_ball",
-        "weight": 4,
+        "weight": 8,
         "min_stage": 3,
         "special": true,
         "processed": "minecraft:slime_block"

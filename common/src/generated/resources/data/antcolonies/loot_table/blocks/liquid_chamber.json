@@ -8,6 +8,14 @@
       "entries": [
         {
           "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:copy_components",
+            "include": [
+              "antcolonies:glass_dye",
+              "antcolonies:frame_wood"
+            ],
+            "source": "block_entity"
+          },
           "name": "antcolonies:liquid_chamber"
         }
       ],

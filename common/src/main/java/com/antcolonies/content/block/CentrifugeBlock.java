@@ -87,7 +87,7 @@ public class CentrifugeBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof CentrifugeBlockEntity centrifuge) {
-            player.openMenu(centrifuge, pos);
+            player.openMenu(centrifuge);
         }
         return InteractionResult.SUCCESS;
     }

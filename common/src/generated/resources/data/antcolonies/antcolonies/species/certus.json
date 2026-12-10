@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "underground",
+  "soil": "pale",
   "diet": {
     "consumption": 1.4,
     "special_food": "crystal",
@@ -32,7 +33,7 @@
       },
       {
         "tag": "c:gems/fluix",
-        "weight": 0.5,
+        "weight": 2.5,
         "min_stage": 3,
         "special": true
       }

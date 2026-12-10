@@ -34,12 +34,15 @@ public record Genome(List<Integer> levels, List<Identifier> mutations, Lineage l
             Identifier.CODEC.listOf().optionalFieldOf("protected_mutations", List.of()).forGetter(Genome::protects)
     ).apply(i, Genome::new));
 
+    /** The most mutation ids one genome sends: room for every mutation a pack may add (a longer list would kick the player). */
+    public static final int MAX_SENT_MUTATIONS = 256;
+
     public static final StreamCodec<ByteBuf, Genome> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(Trait.values().length)), Genome::levels,
-            Identifier.STREAM_CODEC.apply(ByteBufCodecs.list(32)), Genome::mutations,
+            Identifier.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_SENT_MUTATIONS)), Genome::mutations,
             Lineage.STREAM_CODEC, Genome::lineage,
             ByteBufCodecs.VAR_INT, Genome::locks,
-            Identifier.STREAM_CODEC.apply(ByteBufCodecs.list(32)), Genome::protects,
+            Identifier.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_SENT_MUTATIONS)), Genome::protects,
             Genome::new);
 
     public Genome {

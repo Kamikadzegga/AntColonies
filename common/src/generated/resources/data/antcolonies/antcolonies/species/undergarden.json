@@ -1,0 +1,167 @@
+{
+  "tier": 2,
+  "category": "hunter",
+  "look": {
+    "body": "#2E2A36",
+    "gaster": "#4E4060",
+    "accent": "#C8423A",
+    "pattern": "speckled",
+    "glow": true,
+    "size": 1.1
+  },
+  "climate": "underground",
+  "soil": "dark",
+  "diet": {
+    "consumption": 1.3
+  },
+  "production": {
+    "rate": 0.5,
+    "outputs": [
+      {
+        "item": "minecraft:bone",
+        "weight": 12
+      },
+      {
+        "item": "minecraft:cobbled_deepslate",
+        "weight": 3.333
+      },
+      {
+        "item": "minecraft:brown_mushroom",
+        "weight": 10
+      },
+      {
+        "item": "minecraft:red_mushroom",
+        "weight": 6
+      },
+      {
+        "item": "minecraft:string",
+        "weight": 4
+      }
+    ]
+  },
+  "combat": {
+    "strength": 0.9,
+    "targets": [
+      {
+        "entity": "undergarden:dweller",
+        "weight": 20
+      },
+      {
+        "entity": "undergarden:gloomper",
+        "weight": 20
+      },
+      {
+        "entity": "undergarden:mog",
+        "weight": 14
+      },
+      {
+        "entity": "undergarden:smog_mog",
+        "weight": 6
+      },
+      {
+        "entity": "undergarden:scintling",
+        "weight": 10
+      },
+      {
+        "entity": "undergarden:brute",
+        "weight": 10
+      },
+      {
+        "entity": "undergarden:undergar",
+        "weight": 6
+      },
+      {
+        "entity": "undergarden:muncher",
+        "weight": 6
+      },
+      {
+        "entity": "undergarden:rotwalker",
+        "weight": 8,
+        "trophy": {
+          "item": "undergarden:utheric_shard",
+          "chance": 0.25,
+          "min_stage": 3
+        }
+      }
+    ]
+  },
+  "rearing": {
+    "cost": [
+      {
+        "ingredient": "antcolonies:royal_jelly",
+        "count": 2
+      },
+      {
+        "ingredient": "undergarden:brute_tusk",
+        "count": 4
+      }
+    ],
+    "time": 4800
+  },
+  "breeding": {
+    "eggs": 1.0,
+    "growth": 1.0
+  },
+  "signature_item": "undergarden:brute_tusk",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "undergarden"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "undergarden:brute_tusk"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "undergarden:utheric_shard"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "undergarden:dweller"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "undergarden:gloomper"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "undergarden:mog"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "undergarden:smog_mog"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "undergarden:scintling"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "undergarden:brute"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "undergarden:undergar"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "undergarden:muncher"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "undergarden:rotwalker"
+    }
+  ]
+}

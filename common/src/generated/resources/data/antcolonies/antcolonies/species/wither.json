@@ -9,6 +9,7 @@
     "size": 1.15
   },
   "climate": "nether",
+  "soil": "dark",
   "diet": {
     "consumption": 1.6,
     "special_food": "nether",
@@ -19,7 +20,7 @@
     "outputs": [
       {
         "item": "minecraft:soul_sand",
-        "weight": 18
+        "weight": 6
       },
       {
         "item": "minecraft:coal",
@@ -31,7 +32,7 @@
       },
       {
         "item": "minecraft:blackstone",
-        "weight": 10
+        "weight": 3.333
       },
       {
         "item": "minecraft:wither_rose",
@@ -40,13 +41,13 @@
       },
       {
         "item": "minecraft:wither_skeleton_skull",
-        "weight": 0.4,
+        "weight": 2,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:nether_star",
-        "weight": 0.01,
+        "weight": 0.25,
         "min_stage": 4,
         "special": true
       }

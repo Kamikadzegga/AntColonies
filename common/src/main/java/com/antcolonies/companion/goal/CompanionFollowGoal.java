@@ -56,7 +56,8 @@ public class CompanionFollowGoal extends Goal {
     public boolean canContinueToUse() {
         CompanionData data = CompanionGoals.data(mob);
         return data != null && data.command() == CompanionCommand.FOLLOW && mob.getTarget() == null && owner != null && owner.isAlive()
-                && owner.level() == mob.level() && !mob.isPassenger() && !mob.isLeashed() && mob.distanceToSqr(owner) > STOP * STOP;
+                && !owner.isSpectator() && owner.level() == mob.level() && !mob.isPassenger() && !mob.isLeashed()
+                && mob.distanceToSqr(owner) > STOP * STOP;
     }
 
     @Override

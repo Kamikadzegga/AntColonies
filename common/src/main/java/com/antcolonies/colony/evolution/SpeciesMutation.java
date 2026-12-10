@@ -1,10 +1,14 @@
 package com.antcolonies.colony.evolution;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.antcolonies.colony.genetics.QueenData;
 import com.antcolonies.colony.research.Knowledge;
@@ -27,6 +31,23 @@ import org.jspecify.annotations.Nullable;
  * Formicarium's feed slot.
  */
 public final class SpeciesMutation {
+    /** Each Evolution Upgrade tier in the laboratory takes this share off a species mutation's FE and time... */
+    public static final double UPGRADE_SAVING = 0.15;
+    /** ...up to this share in all. */
+    public static final double MAX_UPGRADE_SAVING = 0.6;
+    /** An Evolution Catalyst used on a mutation that asks for none: its FE and time times this. */
+    public static final double CATALYST_FACTOR = 0.5;
+
+    /** The share Evolution Upgrade tiers take off a species mutation's FE and time. */
+    public static double upgradeSaving(int tiers) {
+        return Math.min(MAX_UPGRADE_SAVING, UPGRADE_SAVING * Math.max(0, tiers));
+    }
+
+    /** Whether an Evolution Catalyst can speed this mutation up: only one whose research asks for no catalyst. */
+    public static boolean catalystHelps(Option option) {
+        return option.research().research().catalysts().isEmpty();
+    }
+
     /** One mutation the laboratory can make: the evolution it follows and the research that unlocks it. */
     public record Option(Identifier id, Evolution evolution, Researches.Entry research) {
         /** The evolution's material, then the research's catalysts. */
@@ -73,8 +94,33 @@ public final class SpeciesMutation {
                 && researches.stream().anyMatch(entry -> entry.research().species().filter(evolution.to()::equals).isPresent()));
     }
 
-    /** Every laboratory mutation of a Queen of {@code from}, by id. */
+    /** The mutation lists by Queen species of one world's registries, and the sizes of the three registries they come from. */
+    private record OptionLists(int evolutions, int species, int researches, Map<Identifier, List<Option>> byFrom) {}
+
+    /**
+     * Per evolution registry (each world, and each side of it, has its own), weak: gone with its world's registries. Made
+     * again should a registry's size change; synced data registries do not change on /reload, and tags are not read here.
+     */
+    private static final Map<HolderLookup.RegistryLookup<Evolution>, OptionLists> OPTIONS = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Every laboratory mutation of a Queen of {@code from}, by id. The list is shared: it cannot be changed. */
     public static List<Option> options(HolderLookup.@Nullable Provider registries, Identifier from) {
+        HolderLookup.RegistryLookup<Evolution> evolutions = ModRegistries.lookup(registries, ModRegistries.EVOLUTION).orElse(null);
+        if (evolutions == null) {
+            return List.of();
+        }
+        int size = Researches.size(evolutions);
+        int species = ModRegistries.lookup(registries, ModRegistries.SPECIES).map(Researches::size).orElse(0);
+        int researches = ModRegistries.lookup(registries, ModRegistries.RESEARCH).map(Researches::size).orElse(0);
+        OptionLists lists = OPTIONS.get(evolutions);
+        if (lists == null || lists.evolutions() != size || lists.species() != species || lists.researches() != researches) {
+            lists = new OptionLists(size, species, researches, new ConcurrentHashMap<>());
+            OPTIONS.put(evolutions, lists);
+        }
+        return lists.byFrom().computeIfAbsent(from, key -> List.copyOf(findOptions(registries, key)));
+    }
+
+    private static List<Option> findOptions(HolderLookup.@Nullable Provider registries, Identifier from) {
         List<Option> options = new ArrayList<>();
         ModRegistries.lookup(registries, ModRegistries.EVOLUTION).ifPresent(lookup -> lookup.listElements().forEach(holder -> {
             Evolution evolution = holder.value();

@@ -2,6 +2,7 @@ package com.antcolonies.colony.genetics;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 import com.antcolonies.colony.species.RetiredSpecies;
 import com.antcolonies.core.config.AntConfig;
@@ -82,6 +83,14 @@ public record QueenData(Identifier species, Genome genome, int grown, float grow
      * to {@code raised}) go up by one. Returns this Queen when nothing changes.
      */
     public QueenData growTo(int stage, double minutes, RandomSource random, List<Trait> raised) {
+        return growTo(stage, minutes, random, raised, trait -> true);
+    }
+
+    /**
+     * As above, raising only traits {@code useful} to her species while any of them is below the cap; once all are,
+     * the others. One random draw per raised trait either way.
+     */
+    public QueenData growTo(int stage, double minutes, RandomSource random, List<Trait> raised, Predicate<Trait> useful) {
         if (grown == 0) {
             return new QueenData(species, genome, Math.max(1, stage), 0.0F);
         }
@@ -96,12 +105,17 @@ public record QueenData(Identifier species, Genome genome, int grown, float grow
         int cap = Math.min(growthCap(), Trait.maxLevel());
         Genome next = genome;
         List<Trait> open = new ArrayList<>();
+        List<Trait> others = new ArrayList<>();
         for (Trait trait : Trait.values()) {
             if (next.level(trait) < cap) {
-                open.add(trait);
+                (useful.test(trait) ? open : others).add(trait);
             }
         }
-        for (int n = 0, traits = AntConfig.get(AntConfig.QUEEN_GROWTH_TRAITS); n < traits && !open.isEmpty(); n++) {
+        for (int n = 0, traits = AntConfig.get(AntConfig.QUEEN_GROWTH_TRAITS); n < traits && !(open.isEmpty() && others.isEmpty()); n++) {
+            if (open.isEmpty()) {
+                open = others;
+                others = new ArrayList<>();
+            }
             Trait trait = open.remove(random.nextInt(open.size()));
             next = next.withLevel(trait, next.level(trait) + 1);
             raised.add(trait);

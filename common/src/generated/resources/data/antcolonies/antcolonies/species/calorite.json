@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "hot",
+  "soil": "nether",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -20,15 +21,15 @@
     "outputs": [
       {
         "item": "minecraft:netherrack",
-        "weight": 50
+        "weight": 16.667
       },
       {
         "item": "minecraft:basalt",
-        "weight": 30
+        "weight": 10
       },
       {
         "tag": "c:nuggets/calorite",
-        "weight": 165,
+        "weight": 825,
         "min_stage": 3,
         "special": true
       }

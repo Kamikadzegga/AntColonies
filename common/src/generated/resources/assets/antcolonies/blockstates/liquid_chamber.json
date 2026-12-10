@@ -1,274 +1,2241 @@
 {
   "multipart": [
     {
-      "when": {
-        "facing": "north",
-        "upright": "false"
-      },
       "apply": {
-        "model": "antcolonies:block/liquid_chamber"
+        "type": "antcolonies:frame_wood",
+        "parts": [
+          {
+            "when": {
+              "facing": "north",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/liquid_chamber"
+            }
+          },
+          {
+            "when": {
+              "facing": "north",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/liquid_chamber_upright"
+            }
+          },
+          {
+            "when": {
+              "facing": "east",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/liquid_chamber",
+              "y": 90
+            }
+          },
+          {
+            "when": {
+              "facing": "east",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/liquid_chamber_upright",
+              "y": 90
+            }
+          },
+          {
+            "when": {
+              "facing": "south",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/liquid_chamber",
+              "y": 180
+            }
+          },
+          {
+            "when": {
+              "facing": "south",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/liquid_chamber_upright",
+              "y": 180
+            }
+          },
+          {
+            "when": {
+              "facing": "west",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/liquid_chamber",
+              "y": 270
+            }
+          },
+          {
+            "when": {
+              "facing": "west",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/liquid_chamber_upright",
+              "y": 270
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "west": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/north_west"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "east": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/north_east"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "west": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/south_west"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "east": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/south_east"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "north": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/up_north"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "south": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/up_south"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "west": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/up_west"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "east": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/up_east"
+            }
+          },
+          {
+            "when": {
+              "down": "false",
+              "north": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/down_north"
+            }
+          },
+          {
+            "when": {
+              "down": "false",
+              "south": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/down_south"
+            }
+          },
+          {
+            "when": {
+              "down": "false",
+              "west": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/down_west"
+            }
+          },
+          {
+            "when": {
+              "down": "false",
+              "east": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/down_east"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/glass_north"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/glass_east"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/glass_south"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/glass_west"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/glass_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/pane_north"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/pane_south"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/pane_east"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/pane_west"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "east": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_east_ns_mid"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "east": "false",
+              "down": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_east_ns_low"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "east": "false",
+              "up": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_east_ns_high"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "west": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_west_ns_mid"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "west": "false",
+              "down": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_west_ns_low"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "west": "false",
+              "up": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_west_ns_high"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "north": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_north_ew_mid"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "north": "false",
+              "down": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_north_ew_low"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "north": "false",
+              "up": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_north_ew_high"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "south": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_south_ew_mid"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "south": "false",
+              "down": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_south_ew_low"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "south": "false",
+              "up": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_south_ew_high"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "up": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_up_ns_mid"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "up": "false",
+              "west": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_up_ns_low"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "up": "false",
+              "east": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_up_ns_high"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "up": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_up_ew_mid"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "up": "false",
+              "north": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_up_ew_low"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "up": "false",
+              "south": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_up_ew_high"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "down": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_down_ns_mid"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "down": "false",
+              "west": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_down_ns_low"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "down": "false",
+              "east": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_down_ns_high"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "down": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_down_ew_mid"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "down": "false",
+              "north": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_down_ew_low"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "down": "false",
+              "south": "true",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/strip_down_ew_high"
+            }
+          }
+        ]
       }
     },
     {
-      "when": {
-        "facing": "north",
-        "upright": "true"
-      },
       "apply": {
-        "model": "antcolonies:block/liquid_chamber_upright"
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "upright": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/liquid_chamber",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "upright": "true"
-      },
-      "apply": {
-        "model": "antcolonies:block/liquid_chamber_upright",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "upright": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/liquid_chamber",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "upright": "true"
-      },
-      "apply": {
-        "model": "antcolonies:block/liquid_chamber_upright",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "upright": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/liquid_chamber",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "upright": "true"
-      },
-      "apply": {
-        "model": "antcolonies:block/liquid_chamber_upright",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "north": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/north_west"
-      }
-    },
-    {
-      "when": {
-        "north": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/north_east"
-      }
-    },
-    {
-      "when": {
-        "south": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/south_west"
-      }
-    },
-    {
-      "when": {
-        "south": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/south_east"
-      }
-    },
-    {
-      "when": {
-        "up": "false",
-        "north": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/up_north"
-      }
-    },
-    {
-      "when": {
-        "up": "false",
-        "south": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/up_south"
-      }
-    },
-    {
-      "when": {
-        "up": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/up_west"
-      }
-    },
-    {
-      "when": {
-        "up": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/up_east"
-      }
-    },
-    {
-      "when": {
-        "down": "false",
-        "north": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/down_north"
-      }
-    },
-    {
-      "when": {
-        "down": "false",
-        "south": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/down_south"
-      }
-    },
-    {
-      "when": {
-        "down": "false",
-        "west": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/down_west"
-      }
-    },
-    {
-      "when": {
-        "down": "false",
-        "east": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/down_east"
-      }
-    },
-    {
-      "when": {
-        "north": "false",
-        "upright": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/glass_north"
-      }
-    },
-    {
-      "when": {
-        "east": "false",
-        "upright": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/glass_east"
-      }
-    },
-    {
-      "when": {
-        "south": "false",
-        "upright": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/glass_south"
-      }
-    },
-    {
-      "when": {
-        "west": "false",
-        "upright": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/glass_west"
-      }
-    },
-    {
-      "when": {
-        "up": "false",
-        "upright": "false"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/glass_up"
-      }
-    },
-    {
-      "when": {
-        "facing": "north|south",
-        "north": "false",
-        "upright": "true"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/pane_north"
-      }
-    },
-    {
-      "when": {
-        "facing": "north|south",
-        "south": "false",
-        "upright": "true"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/pane_south"
-      }
-    },
-    {
-      "when": {
-        "facing": "east|west",
-        "east": "false",
-        "upright": "true"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/pane_east"
-      }
-    },
-    {
-      "when": {
-        "facing": "east|west",
-        "west": "false",
-        "upright": "true"
-      },
-      "apply": {
-        "model": "antcolonies:block/frame/pane_west"
+        "type": "antcolonies:dyed_glass",
+        "parts": [
+          {
+            "when": {
+              "north": "false",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "west": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_west"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "west": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_west_on_down"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "west": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_west_on_up"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "east": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_east"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "east": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_east_on_down"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "east": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_east_on_up"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_down"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "down": "false",
+              "west": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_down_on_west"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "down": "false",
+              "east": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_down_on_east"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_up"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "up": "false",
+              "west": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_up_on_west"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "up": "false",
+              "east": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_up_on_east"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "west": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_west_down"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "west": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_west_up"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "east": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_east_down"
+            }
+          },
+          {
+            "when": {
+              "north": "false",
+              "upright": "false",
+              "east": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_east_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "west": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_west"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "west": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_west_on_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "west": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_west_on_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "east": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_east"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "east": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_east_on_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "east": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_east_on_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "down": "false",
+              "west": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_down_on_west"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "down": "false",
+              "east": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_down_on_east"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "up": "false",
+              "west": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_up_on_west"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "up": "false",
+              "east": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_up_on_east"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "west": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_west_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "west": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_west_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "east": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_east_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "north": "false",
+              "upright": "true",
+              "east": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_north_east_up"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "north": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_north"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "north": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_north_on_down"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "north": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_north_on_up"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "south": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_south"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "south": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_south_on_down"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "south": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_south_on_up"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_down"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "down": "false",
+              "north": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_down_on_north"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "down": "false",
+              "south": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_down_on_south"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_up"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "up": "false",
+              "north": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_up_on_north"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "up": "false",
+              "south": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_up_on_south"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "north": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_north_down"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "north": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_north_up"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "south": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_south_down"
+            }
+          },
+          {
+            "when": {
+              "east": "false",
+              "upright": "false",
+              "south": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_south_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "north": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_north"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "north": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_north_on_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "north": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_north_on_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "south": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_south"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "south": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_south_on_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "south": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_south_on_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "down": "false",
+              "north": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_down_on_north"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "down": "false",
+              "south": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_down_on_south"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "up": "false",
+              "north": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_up_on_north"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "up": "false",
+              "south": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_up_on_south"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "north": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_north_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "north": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_north_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "south": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_south_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "east": "false",
+              "upright": "true",
+              "south": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_east_south_up"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "west": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_west"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "west": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_west_on_down"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "west": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_west_on_up"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "east": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_east"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "east": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_east_on_down"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "east": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_east_on_up"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_down"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "down": "false",
+              "west": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_down_on_west"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "down": "false",
+              "east": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_down_on_east"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_up"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "up": "false",
+              "west": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_up_on_west"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "up": "false",
+              "east": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_up_on_east"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "west": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_west_down"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "west": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_west_up"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "east": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_east_down"
+            }
+          },
+          {
+            "when": {
+              "south": "false",
+              "upright": "false",
+              "east": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_east_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "west": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_west"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "west": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_west_on_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "west": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_west_on_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "east": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_east"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "east": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_east_on_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "east": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_east_on_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "down": "false",
+              "west": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_down_on_west"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "down": "false",
+              "east": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_down_on_east"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "up": "false",
+              "west": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_up_on_west"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "up": "false",
+              "east": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_up_on_east"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "west": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_west_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "west": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_west_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "east": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_east_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "north|south",
+              "south": "false",
+              "upright": "true",
+              "east": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_south_east_up"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "north": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_north"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "north": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_north_on_down"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "north": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_north_on_up"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "south": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_south"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "south": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_south_on_down"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "south": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_south_on_up"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_down"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "down": "false",
+              "north": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_down_on_north"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "down": "false",
+              "south": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_down_on_south"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_up"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "up": "false",
+              "north": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_up_on_north"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "up": "false",
+              "south": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_up_on_south"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "north": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_north_down"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "north": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_north_up"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "south": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_south_down"
+            }
+          },
+          {
+            "when": {
+              "west": "false",
+              "upright": "false",
+              "south": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_south_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "north": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_north"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "north": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_north_on_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "north": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_north_on_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "south": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_south"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "south": "false",
+              "down": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_south_on_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "south": "false",
+              "up": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_south_on_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "down": "false",
+              "north": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_down_on_north"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "down": "false",
+              "south": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_down_on_south"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "up": "false",
+              "north": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_up_on_north"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "up": "false",
+              "south": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_up_on_south"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "north": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_north_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "north": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_north_up"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "south": "false",
+              "down": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_south_down"
+            }
+          },
+          {
+            "when": {
+              "facing": "east|west",
+              "west": "false",
+              "upright": "true",
+              "south": "false",
+              "up": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_west_south_up"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "west": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_west"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "west": "false",
+              "north": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_west_on_north"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "west": "false",
+              "south": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_west_on_south"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "east": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_east"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "east": "false",
+              "north": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_east_on_north"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "east": "false",
+              "south": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_east_on_south"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "north": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_north"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "north": "false",
+              "west": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_north_on_west"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "north": "false",
+              "east": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_north_on_east"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "south": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_south"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "south": "false",
+              "west": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_south_on_west"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "south": "false",
+              "east": "true"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_south_on_east"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "west": "false",
+              "north": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_west_north"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "west": "false",
+              "south": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_west_south"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "east": "false",
+              "north": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_east_north"
+            }
+          },
+          {
+            "when": {
+              "up": "false",
+              "upright": "false",
+              "east": "false",
+              "south": "false"
+            },
+            "apply": {
+              "model": "antcolonies:block/frame/stain_up_east_south"
+            }
+          }
+        ]
       }
     }
   ]

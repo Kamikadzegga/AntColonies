@@ -6,7 +6,10 @@
       "conditions": {
         "items": [
           {
-            "items": "antcolonies:ant_test_tube"
+            "items": [
+              "antcolonies:ant_test_tube",
+              "antcolonies:queen_test_tube"
+            ]
           }
         ]
       }

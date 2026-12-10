@@ -46,6 +46,14 @@ public final class CompanionXp {
         EFFECT_FROM.clear();
     }
 
+    /** One that left the world: no effect it took, nor one a companion gave, is kept for it any more. */
+    static void forget(LivingEntity entity) {
+        EFFECT_FROM.remove(entity);
+        if (Companions.isCompanion(entity)) {
+            EFFECT_FROM.values().removeIf(giver -> giver == entity);
+        }
+    }
+
     static void onEffect(MobEffectEvent.Added event) {
         if (event.getEffectSource() instanceof Mob mob && Companions.isCompanion(mob)
                 && !event.getEffectInstance().getEffect().value().isBeneficial()) {

@@ -9,6 +9,7 @@
     "crop": "#B58CD6"
   },
   "climate": "temperate",
+  "soil": "end",
   "diet": {
     "consumption": 1.6
   },

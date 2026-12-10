@@ -10,6 +10,7 @@
     "costume": "leafcutter"
   },
   "climate": "hot",
+  "soil": "earth",
   "diet": {
     "consumption": 1.0
   },
@@ -42,7 +43,7 @@
       },
       {
         "item": "minecraft:flowering_azalea",
-        "weight": 1,
+        "weight": 2,
         "min_stage": 3,
         "special": true
       }

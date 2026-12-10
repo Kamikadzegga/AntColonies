@@ -10,6 +10,7 @@
     "crop": "#B83210"
   },
   "climate": "hot",
+  "soil": "nether",
   "diet": {
     "consumption": 1.9
   },

@@ -1,7 +1,9 @@
 package com.antcolonies.companion;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.WeakHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import com.antcolonies.companion.item.CompanionGear;
@@ -42,6 +44,11 @@ public final class CompanionInteractions {
             return !player.level().isClientSide();
         }
     }
+
+    /** Ticks a companion takes over its food: food heals it at most once in that time. */
+    private static final int FEED_TICKS = 20;
+    /** When each companion last ate, in game time. Not saved. */
+    private static final Map<Mob, Long> FED = new WeakHashMap<>();
 
     private static final List<Interaction> INTERACTIONS = new CopyOnWriteArrayList<>(List.of(
             CompanionInteractions::form, CompanionInteractions::milk, CompanionInteractions::gear, CompanionInteractions::feed,
@@ -101,17 +108,21 @@ public final class CompanionInteractions {
         return InteractionResult.SUCCESS;
     }
 
-    /** Armor, a costume or a cart: put on, and what it wore there comes back. */
+    /** Armor, a hat or a piece of equipment: put on, and what it wore there comes back. A loaded cart stays on. */
     private static @Nullable InteractionResult gear(Context c) {
         if (!(c.stack().getItem() instanceof CompanionGear gear)) {
             return null;
         }
         if (c.server()) {
             int slot = gear.slot();
-            if (slot == CompanionData.SLOT_CART && c.data().hasCart()) {
+            ItemStack worn = c.data().gear().get(slot);
+            if (ItemStack.isSameItem(worn, c.stack())) {
                 return InteractionResult.SUCCESS;
             }
-            ItemStack worn = c.data().gear().get(slot);
+            if (c.data().hasCart() && slot == CompanionData.SLOT_EQUIPMENT && !CompanionCart.of(c.mob()).isEmpty()) {
+                c.player().sendOverlayMessage(Component.translatable("message.antcolonies.companion.cart_full").withStyle(ChatFormatting.RED));
+                return InteractionResult.SUCCESS;
+            }
             ItemStack put = c.stack().copyWithCount(1);
             c.stack().consume(1, c.player());
             Companions.set(c.mob(), c.data().withGear(c.data().gear().with(slot, put)));
@@ -129,6 +140,12 @@ public final class CompanionInteractions {
             return null;
         }
         if (c.server() && c.mob().level() instanceof ServerLevel level) {
+            Long ate = FED.get(c.mob());
+            if (ate != null && level.getGameTime() - ate < FEED_TICKS) {
+                // Still eating: the food stays in hand.
+                return InteractionResult.CONSUME;
+            }
+            FED.put(c.mob(), level.getGameTime());
             c.mob().heal((float) Math.max(2, food.food() / 5));
             c.stack().consume(1, c.player());
             level.sendParticles(ParticleTypes.HEART, c.mob().getX(), c.mob().getY() + 0.4, c.mob().getZ(), 2, 0.2, 0.1, 0.2, 0);

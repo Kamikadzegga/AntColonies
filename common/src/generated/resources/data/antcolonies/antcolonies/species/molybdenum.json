@@ -25,7 +25,7 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
         "item": "machinaopus:raw_molybdenum",
@@ -34,7 +34,7 @@
       },
       {
         "item": "machinaopus:molybdenum_ingot",
-        "weight": 2,
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }

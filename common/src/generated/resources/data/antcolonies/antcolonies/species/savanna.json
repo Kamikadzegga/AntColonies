@@ -10,6 +10,7 @@
   },
   "climate": "hot",
   "spawn_biomes": "antcolonies:spawns/savanna",
+  "soil": "earth",
   "diet": {
     "consumption": 1.05
   },
@@ -53,7 +54,7 @@
       },
       {
         "item": "minecraft:rabbit_foot",
-        "weight": 0.015,
+        "weight": 0.03,
         "min_stage": 3,
         "special": true
       }

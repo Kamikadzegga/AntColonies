@@ -22,7 +22,7 @@
     "outputs": [
       {
         "item": "minecraft:netherrack",
-        "weight": 30
+        "weight": 10
       },
       {
         "item": "minecraft:quartz",
@@ -30,7 +30,7 @@
       },
       {
         "item": "minecraft:blackstone",
-        "weight": 20
+        "weight": 6.667
       }
     ]
   },

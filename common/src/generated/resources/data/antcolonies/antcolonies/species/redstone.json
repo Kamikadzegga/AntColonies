@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "any",
+  "soil": "stone",
   "diet": {
     "consumption": 1.4,
     "special_food": "mineral",
@@ -24,13 +25,13 @@
       },
       {
         "item": "minecraft:glowstone_dust",
-        "weight": 8,
+        "weight": 40,
         "min_stage": 2,
         "special": true
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 10
+        "weight": 3.333
       }
     ]
   },

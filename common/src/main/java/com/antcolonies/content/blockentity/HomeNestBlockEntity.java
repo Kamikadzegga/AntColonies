@@ -1,5 +1,6 @@
 package com.antcolonies.content.blockentity;
 
+import com.antcolonies.AntColonies;
 import com.antcolonies.colony.species.Caste;
 import com.antcolonies.content.block.WildNestBlock;
 import com.antcolonies.content.entity.WildAnt;
@@ -9,9 +10,15 @@ import com.antcolonies.core.registry.ModEntities;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import java.util.Random;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
@@ -23,10 +30,13 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
@@ -81,8 +91,14 @@ public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer
         return out;
     }
 
-    public static boolean foragingWeather(Level level) {
-        return level.isBrightOutside() && !level.isRaining();
+    /**
+     * Whether a nest's ants go out: by day (always, where the sun never moves: the Nether, the End) and while no rain
+     * or snow falls on the nest's own spot, so a desert's ants work through the rain elsewhere.
+     */
+    public static boolean foragingWeather(Level level, BlockPos nest) {
+        boolean day = level.dimensionType().hasFixedTime() || level.isBrightOutside();
+        boolean wet = level.isRaining() && level.getBiome(nest).value().getPrecipitationAt(nest, level.getSeaLevel()) != Biome.Precipitation.NONE;
+        return day && !wet;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, HomeNestBlockEntity nest) {
@@ -90,13 +106,18 @@ public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer
         if (!(level instanceof ServerLevel server) || level.getGameTime() % 20 != 0) {
             return;
         }
+        int lostAway = Losses.take(server, pos);
+        if (lostAway > 0) {
+            nest.out = Math.max(0, nest.out - lostAway);
+            nest.setChanged();
+        }
         if (nest.inside + nest.out < residents()
                 && (nest.replaceTimer += 20) >= AntConfig.get(AntConfig.HOME_NEST_REFILL_MINUTES) * 1200) {
             nest.replaceTimer = 0;
             nest.inside++;
             nest.setChanged();
         }
-        if (foragingWeather(level) && nest.inside > 0 && nest.out < maxOut() && level.getRandom().nextInt(8) == 0) {
+        if (foragingWeather(level, pos) && nest.inside > 0 && nest.out < maxOut() && level.getRandom().nextInt(8) == 0) {
             nest.release(server);
         }
     }
@@ -256,6 +277,59 @@ public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer
         setChanged();
     }
 
+    // --- Ants lost while their nest was unloaded ---
+
+    /** An ant of the nest at {@code pos} died while the nest's chunk was unloaded: the nest counts it off when it ticks again. */
+    public static void lostWhileUnloaded(ServerLevel level, BlockPos pos) {
+        Losses losses = level.getDataStorage().computeIfAbsent(Losses.TYPE);
+        losses.counts.merge(pos.immutable(), 1, Integer::sum);
+        losses.setDirty();
+    }
+
+    /** The home nests' ants that died away from an unloaded nest, by nest (per level, saved). */
+    public static final class Losses extends SavedData {
+        private record Entry(BlockPos pos, int count) {
+            static final Codec<Entry> CODEC = RecordCodecBuilder.create(i -> i.group(
+                    BlockPos.CODEC.fieldOf("pos").forGetter(Entry::pos),
+                    Codec.INT.fieldOf("count").forGetter(Entry::count)
+            ).apply(i, Entry::new));
+        }
+
+        static final Codec<Losses> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Entry.CODEC.listOf().optionalFieldOf("losses", List.of()).forGetter(Losses::entries)
+        ).apply(i, Losses::new));
+        static final SavedDataType<Losses> TYPE = new SavedDataType<>(AntColonies.id("home_nest_losses"), Losses::new, CODEC);
+
+        private final Map<BlockPos, Integer> counts = new HashMap<>();
+
+        Losses() {
+        }
+
+        private Losses(List<Entry> entries) {
+            entries.forEach(entry -> counts.put(entry.pos(), entry.count()));
+        }
+
+        private List<Entry> entries() {
+            List<Entry> list = new ArrayList<>();
+            counts.forEach((pos, count) -> list.add(new Entry(pos, count)));
+            return list;
+        }
+
+        /** Takes the losses counted for one nest: how many of its ants are gone. */
+        static int take(ServerLevel level, BlockPos pos) {
+            Losses losses = level.getDataStorage().computeIfAbsent(TYPE);
+            if (losses.counts.isEmpty()) {
+                return 0;
+            }
+            Integer lost = losses.counts.remove(pos);
+            if (lost == null) {
+                return 0;
+            }
+            losses.setDirty();
+            return lost;
+        }
+    }
+
     /** The nest is broken: the ants inside come out and go wild, and the store drops (as for any container). */
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
@@ -272,6 +346,8 @@ public class HomeNestBlockEntity extends BlockEntity implements WorldlyContainer
                 }
             }
             inside = 0;
+            // Ants it lost while unloaded don't carry over to a nest placed here later.
+            Losses.take(server, pos);
         }
     }
 

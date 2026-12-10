@@ -42,7 +42,7 @@
       },
       {
         "item": "minecraft:pink_wool",
-        "weight": 0.2,
+        "weight": 0.4,
         "min_stage": 3,
         "special": true
       }

@@ -9,6 +9,7 @@
     "crystal": "#C8D0E0"
   },
   "climate": "any",
+  "soil": "stone",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -23,7 +24,7 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 30
+        "weight": 10
       }
     ]
   },

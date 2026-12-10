@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "any",
+  "soil": "stone",
   "diet": {
     "consumption": 1.4,
     "special_food": "crystal",
@@ -24,15 +25,15 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 12
+        "weight": 4
       },
       {
         "item": "minecraft:netherrack",
-        "weight": 6
+        "weight": 2
       },
       {
         "item": "minecraft:end_stone",
-        "weight": 6
+        "weight": 2
       }
     ]
   },

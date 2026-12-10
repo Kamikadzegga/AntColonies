@@ -9,8 +9,9 @@
     "size": 1.05
   },
   "climate": "any",
+  "soil": "stone",
   "diet": {
-    "consumption": 1.3499999999999999,
+    "consumption": 1.35,
     "special_food": "mineral",
     "special_per_egg": 0.45
   },
@@ -28,11 +29,11 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
         "tag": "c:ingots/tin",
-        "weight": 2,
+        "weight": 4,
         "min_stage": 3,
         "special": true
       }

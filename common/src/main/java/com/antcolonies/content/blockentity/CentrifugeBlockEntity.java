@@ -17,6 +17,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -95,6 +96,8 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
     public static final int DATA_COUNT = 12;
     public static final int UPGRADE_SLOTS = 2;
     private static final int[] SLOTS = {0};
+    /** Ticks without a step, for want of FE, before it counts as stopped rather than slowed. */
+    private static final int ENERGY_WAIT_TICKS = 20;
 
     private NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
     private final SimpleContainer upgrades = new SimpleContainer(UPGRADE_SLOTS) {
@@ -124,6 +127,8 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
     /** The item the current run is of: another item in the slot starts a new run. */
     private @Nullable Item running;
     private Status status = Status.IDLE;
+    /** Game time of the last tick it made a step (not saved). */
+    private long lastStep = Long.MIN_VALUE / 2;
     /** The recipe of the item in the slot, looked up again when the item or the loaded recipes change. */
     private @Nullable CentrifugingRecipe recipe;
     private @Nullable Item recipeItem;
@@ -298,6 +303,13 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
                 break;
             }
         }
+        long time = level.getGameTime();
+        if (now == Status.WORKING) {
+            lastStep = time;
+        } else if (now == Status.NO_ENERGY && time - lastStep < ENERGY_WAIT_TICKS) {
+            // Short of FE between steps: still turning, slowly, so the drum and the screen don't flicker.
+            now = Status.WORKING;
+        }
         status = now;
         push(level, pos);
         boolean working = now == Status.WORKING;
@@ -440,6 +452,12 @@ public class CentrifugeBlockEntity extends BaseContainerBlockEntity implements W
     @Override
     protected AbstractContainerMenu createMenu(int containerId, Inventory inventory) {
         return new CentrifugeMenu(containerId, inventory, this);
+    }
+
+    /** Its place, for the client's screen: written on every opening (a spectator's and a machine's too). */
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        buffer.writeBlockPos(worldPosition);
     }
 
     @Override

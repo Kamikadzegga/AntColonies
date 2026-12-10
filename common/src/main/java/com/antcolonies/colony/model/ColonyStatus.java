@@ -6,17 +6,22 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
 
-/** Problems and notes a colony or one of its structures can show, kept as bit flags: one int in saves and packets. */
+/**
+ * Problems and notes a colony or one of its structures can show, kept as bit flags: one int in saves and packets. A
+ * flag's bit is its place here, so new flags go at the end or into the place of one never set.
+ */
 public enum ColonyStatus {
     NO_QUEEN(true),
     NO_FOOD(true),
     NO_WORKERS(true),
-    NO_SOLDIERS(true),
+    /** A Queen Chamber whose colony has fewer adults than raising a Queen takes (in the place of the never set No Soldiers). */
+    TOO_FEW_ADULTS(true),
     MISSING_CONNECTION(true),
     STORAGE_FULL(true),
     INCOMPATIBLE_SPECIES(true),
     INSUFFICIENT_MATERIALS(true),
-    TWO_COLONIES(true),
+    /** Laying, not room, holds the colony back: new adults only replace the old (in the place of the never set Two Colonies). */
+    LAYING_LIMITED(false),
     UNKNOWN_SPECIES(true),
     NO_STORAGE(true),
     NO_SPECIAL_FOOD(true),
@@ -45,7 +50,9 @@ public enum ColonyStatus {
     /** The Genetic Laboratory: the chosen mutation has not been researched by this player or their team. */
     NOT_RESEARCHED(true),
     /** The Genetic Laboratory: the Queen has not grown with a colony big enough for the chosen mutation. */
-    QUEEN_NOT_GROWN(true);
+    QUEEN_NOT_GROWN(true),
+    /** The Genetic Laboratory: everything is there but the FE the operation takes. */
+    NO_POWER(true);
 
     private final boolean problem;
 

@@ -2,6 +2,8 @@ package com.antcolonies.content.item;
 
 import java.util.function.Consumer;
 
+import com.antcolonies.colony.simulation.ProductionMath;
+import com.antcolonies.colony.upgrade.SpeciesUpgradeKind;
 import com.antcolonies.core.config.AntConfig;
 import com.antcolonies.core.registry.ModDataComponents;
 
@@ -37,7 +39,9 @@ public class SpeciesUpgradeItem extends Item {
             tooltip.accept(Component.translatable("tooltip.antcolonies.species_upgrade.blank").withStyle(ChatFormatting.GRAY));
             return;
         }
-        int percent = (int) Math.round(AntConfig.get(AntConfig.SPECIES_UPGRADE_BONUS) * upgrade.tier() * 100);
+        double bonus = AntConfig.get(AntConfig.SPECIES_UPGRADE_BONUS) * upgrade.tier();
+        // Processing stands alone and is softened by itself, so its tooltip gives what it really adds.
+        int percent = (int) Math.round((upgrade.kind() == SpeciesUpgradeKind.PROCESSING ? ProductionMath.bonus(1 + bonus) - 1 : bonus) * 100);
         tooltip.accept(Component.translatable("tooltip.antcolonies.species_upgrade.for",
                 Tooltips.species(upgrade.species())).withStyle(ChatFormatting.GOLD));
         tooltip.accept(Component.translatable("tooltip.antcolonies.species_upgrade." + upgrade.kind().getSerializedName(), percent)

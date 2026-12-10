@@ -6,14 +6,17 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.antcolonies.colony.species.AntSpecies;
 import com.antcolonies.core.registry.ModRegistries;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.netty.buffer.ByteBuf;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What one owner (a player or a team) has found out. Immutable; nothing in it is ever forgotten.
@@ -79,6 +82,17 @@ public record Knowledge(Set<Identifier> research, Set<Identifier> species, Set<I
 
     public boolean knowsSpecies(Identifier id) {
         return knows(Kind.SPECIES, id);
+    }
+
+    /** Whether a species is known to the reader: met, or found in the world and so known from the start. */
+    public boolean knowsSpecies(HolderLookup.@Nullable Provider registries, Identifier id) {
+        return knowsSpecies(id) || wild(registries, id);
+    }
+
+    /** A species that lives in the wild (it has spawn biomes): every player knows it from the start, like Common Ants. */
+    public static boolean wild(HolderLookup.@Nullable Provider registries, Identifier id) {
+        AntSpecies species = ModRegistries.species(registries, id);
+        return species != null && species.spawn().isPresent();
     }
 
     public boolean hasAnalysed(Identifier id) {

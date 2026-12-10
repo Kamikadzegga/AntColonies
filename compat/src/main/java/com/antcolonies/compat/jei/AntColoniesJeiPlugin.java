@@ -15,7 +15,9 @@ import com.antcolonies.core.registry.ModDataComponents;
 import com.antcolonies.core.registry.ModDecor;
 import com.antcolonies.core.registry.ModItems;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -59,6 +61,9 @@ public class AntColoniesJeiPlugin implements IModPlugin {
 
     /** JEI's runtime once it is up (used by the dev showcase to open categories). */
     public static mezz.jei.api.runtime.@Nullable IJeiRuntime runtime;
+
+    /** The entries made when the categories are sized, handed to JEI in the next step of the same start. */
+    private @Nullable Map<IRecipeType<AntRecipe>, List<AntRecipe>> entries;
 
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
@@ -115,25 +120,32 @@ public class AntColoniesJeiPlugin implements IModPlugin {
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
         IGuiHelper gui = registration.getJeiHelpers().getGuiHelper();
+        entries = Minecraft.getInstance().level == null ? null : entries();
         registration.addRecipeCategories(
-                new AntCategory(SPECIES, "species", ModItems.ANT_IDENTIFICATION_BOOK.get(), gui, 2, 5),
-                new AntCategory(BREEDING, "breeding", structure(StructureKind.QUEEN_CHAMBER), gui, 2, 2),
-                new AntCategory(EVOLUTION, "evolution", ModItems.TERRARIUM.get(), gui, 1, 3),
-                new AntCategory(SPECIES_MUTATION, "species_mutation", ModItems.EVOLUTION_CATALYST.get(), gui, 2, 4),
-                new AntCategory(MUTATION, "mutation", ModItems.GENETIC_LAB.get(), gui, 1, 4),
-                new AntCategory(HYBRID, "hybrid", ModItems.GENETIC_SAMPLE.get(), gui, 1, 4),
-                new AntCategory(EGGS, "eggs", structure(StructureKind.NEST_CHAMBER), gui, 1, 3),
-                new AntCategory(LARVAE, "larvae", structure(StructureKind.NEST_CHAMBER), gui, 1, 2),
-                new AntCategory(PRODUCTION, "production", structure(StructureKind.FORAGING_SITE), gui, 2, 1),
-                new AntCategory(EXPEDITION, "expedition", structure(StructureKind.NETHER_FORAGING_SITE), gui, 3, 2),
-                new AntCategory(FARMING, "farming", structure(StructureKind.HARVESTING_SITE), gui, 2, 1),
-                new AntCategory(FIGHTING, "fighting", structure(StructureKind.HUNTING_GROUND), gui, 2, 2),
-                new AntCategory(LIQUID, "liquid", structure(StructureKind.LIQUID_CHAMBER), gui, 1, 3),
-                new AntCategory(CENTRIFUGING, "centrifuging", ModItems.CENTRIFUGE.get(), gui, 1, 2),
-                new AntCategory(LAB, "lab", ModItems.GENETIC_LAB.get(), gui, 1, 4),
-                new AntCategory(TRAIT, "trait", ModItems.GENETIC_CIRCUIT.get(), gui, 1, 3),
-                new AntCategory(SPECIES_UPGRADE, "species_upgrade", ModItems.UPGRADE_STATION.get(), gui, 1, 2),
-                new AntCategory(COLONY_UPGRADE, "colony_upgrade", ModItems.upgrade(UpgradeType.SPEED, 1), gui, 2, 9));
+                category(SPECIES, "species", ModItems.ANT_IDENTIFICATION_BOOK.get(), gui, 2, 5),
+                category(BREEDING, "breeding", structure(StructureKind.QUEEN_CHAMBER), gui, 2, 2),
+                category(EVOLUTION, "evolution", ModItems.TERRARIUM.get(), gui, 1, 3),
+                category(SPECIES_MUTATION, "species_mutation", ModItems.EVOLUTION_CATALYST.get(), gui, 2, 4),
+                category(MUTATION, "mutation", ModItems.GENETIC_LAB.get(), gui, 1, 4),
+                category(HYBRID, "hybrid", ModItems.GENETIC_SAMPLE.get(), gui, 1, 4),
+                category(EGGS, "eggs", structure(StructureKind.NEST_CHAMBER), gui, 1, 3),
+                category(LARVAE, "larvae", structure(StructureKind.NEST_CHAMBER), gui, 1, 2),
+                category(PRODUCTION, "production", structure(StructureKind.FORAGING_SITE), gui, 2, 1),
+                category(EXPEDITION, "expedition", structure(StructureKind.NETHER_FORAGING_SITE), gui, 3, 2),
+                category(FARMING, "farming", structure(StructureKind.HARVESTING_SITE), gui, 2, 1),
+                category(FIGHTING, "fighting", structure(StructureKind.HUNTING_GROUND), gui, 2, 2),
+                category(LIQUID, "liquid", structure(StructureKind.LIQUID_CHAMBER), gui, 1, 3),
+                category(CENTRIFUGING, "centrifuging", ModItems.CENTRIFUGE.get(), gui, 1, 2),
+                category(LAB, "lab", ModItems.GENETIC_LAB.get(), gui, 1, 4),
+                category(TRAIT, "trait", ModItems.GENETIC_CIRCUIT.get(), gui, 1, 3),
+                category(SPECIES_UPGRADE, "species_upgrade", ModItems.UPGRADE_STATION.get(), gui, 1, 2),
+                category(COLONY_UPGRADE, "colony_upgrade", ModItems.upgrade(UpgradeType.SPEED, 1), gui, 2, 9));
+    }
+
+    /** A category with room for the most inputs any of its entries has, so no slot is drawn over its text. */
+    private AntCategory category(IRecipeType<AntRecipe> type, String key, ItemLike icon, IGuiHelper gui, int rows, int textLines) {
+        List<AntRecipe> recipes = entries == null ? List.of() : entries.getOrDefault(type, List.of());
+        return new AntCategory(type, key, icon, gui, AntCategory.rowsFor(recipes, rows), textLines);
     }
 
     private static ItemLike structure(StructureKind kind) {
@@ -142,26 +154,35 @@ public class AntColoniesJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
+        Map<IRecipeType<AntRecipe>, List<AntRecipe>> made = entries != null ? entries : entries();
+        entries = null;
+        made.forEach(registration::addRecipes);
+    }
+
+    /** Every category's entries, made from the synced data. */
+    private static Map<IRecipeType<AntRecipe>, List<AntRecipe>> entries() {
         var level = Objects.requireNonNull(Minecraft.getInstance().level, "JEI registers recipes in a world");
         AntRecipes recipes = new AntRecipes(level.registryAccess());
-        registration.addRecipes(SPECIES, recipes.species());
-        registration.addRecipes(BREEDING, recipes.rearing());
-        registration.addRecipes(EVOLUTION, recipes.evolution());
-        registration.addRecipes(SPECIES_MUTATION, recipes.speciesMutations());
-        registration.addRecipes(MUTATION, recipes.mutations());
-        registration.addRecipes(HYBRID, recipes.hybrids());
-        registration.addRecipes(EGGS, recipes.eggs());
-        registration.addRecipes(LARVAE, recipes.larvae());
-        registration.addRecipes(PRODUCTION, recipes.production());
-        registration.addRecipes(EXPEDITION, recipes.expeditions());
-        registration.addRecipes(FARMING, recipes.farming());
-        registration.addRecipes(FIGHTING, recipes.fighting());
-        registration.addRecipes(LIQUID, recipes.liquids());
-        registration.addRecipes(CENTRIFUGING, recipes.centrifuging());
-        registration.addRecipes(LAB, recipes.lab());
-        registration.addRecipes(TRAIT, recipes.traits());
-        registration.addRecipes(SPECIES_UPGRADE, recipes.speciesUpgrades());
-        registration.addRecipes(COLONY_UPGRADE, recipes.colonyUpgrades());
+        Map<IRecipeType<AntRecipe>, List<AntRecipe>> entries = new LinkedHashMap<>();
+        entries.put(SPECIES, recipes.species());
+        entries.put(BREEDING, recipes.rearing());
+        entries.put(EVOLUTION, recipes.evolution());
+        entries.put(SPECIES_MUTATION, recipes.speciesMutations());
+        entries.put(MUTATION, recipes.mutations());
+        entries.put(HYBRID, recipes.hybrids());
+        entries.put(EGGS, recipes.eggs());
+        entries.put(LARVAE, recipes.larvae());
+        entries.put(PRODUCTION, recipes.production());
+        entries.put(EXPEDITION, recipes.expeditions());
+        entries.put(FARMING, recipes.farming());
+        entries.put(FIGHTING, recipes.fighting());
+        entries.put(LIQUID, recipes.liquids());
+        entries.put(CENTRIFUGING, recipes.centrifuging());
+        entries.put(LAB, recipes.lab());
+        entries.put(TRAIT, recipes.traits());
+        entries.put(SPECIES_UPGRADE, recipes.speciesUpgrades());
+        entries.put(COLONY_UPGRADE, recipes.colonyUpgrades());
+        return entries;
     }
 
     @Override

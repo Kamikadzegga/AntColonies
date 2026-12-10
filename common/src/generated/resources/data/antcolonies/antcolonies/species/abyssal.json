@@ -11,13 +11,14 @@
     "size": 1.05
   },
   "climate": "any",
+  "soil": "dark",
   "diet": {
     "consumption": 1.5,
     "special_food": "crystal",
     "special_per_egg": 0.5
   },
   "production": {
-    "rate": 0.05,
+    "rate": 0.25,
     "outputs": [
       {
         "item": "minecraft:prismarine_shard",
@@ -44,13 +45,13 @@
       },
       {
         "item": "minecraft:wet_sponge",
-        "weight": 0.1,
+        "weight": 0.5,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:sponge",
-        "weight": 0.05,
+        "weight": 0.25,
         "min_stage": 4,
         "special": true
       }

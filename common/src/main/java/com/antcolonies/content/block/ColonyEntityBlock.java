@@ -56,20 +56,20 @@ public abstract class ColonyEntityBlock extends BaseEntityBlock {
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
         if (!oldState.is(state.getBlock())) {
-            ColonyNetwork.changed(level);
+            ColonyNetwork.changed(level, pos);
         }
     }
 
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
-        ColonyNetwork.changed(level);
+        ColonyNetwork.changed(level, pos);
     }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof MenuProvider provider) {
-            player.openMenu(provider, pos);
+            player.openMenu(provider);
             if (provider instanceof TerrariumBlockEntity terrarium) {
                 // Its screen's pages are sent only to a viewer: now, not at the next second's sync.
                 terrarium.syncNow();

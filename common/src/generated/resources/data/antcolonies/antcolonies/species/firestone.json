@@ -20,7 +20,7 @@
     "outputs": [
       {
         "item": "minecraft:netherrack",
-        "weight": 30
+        "weight": 10
       },
       {
         "item": "minecraft:magma_block",
@@ -28,11 +28,11 @@
       },
       {
         "item": "minecraft:blackstone",
-        "weight": 10
+        "weight": 3.333
       },
       {
         "item": "railcraft:raw_firestone",
-        "weight": 0.06,
+        "weight": 0.3,
         "min_stage": 3,
         "special": true
       }

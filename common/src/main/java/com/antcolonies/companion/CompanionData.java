@@ -14,6 +14,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One companion: who it is, whose it is, how far it has come and what it wears.
@@ -48,8 +49,8 @@ public record CompanionData(UUID id, Optional<Owner> owner, Identifier type, Ide
     public static final StreamCodec<RegistryFriendlyByteBuf, CompanionData> STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC);
 
     public static final int SLOT_ARMOR = 0;
-    public static final int SLOT_COSTUME = 1;
-    public static final int SLOT_CART = 2;
+    public static final int SLOT_HAT = 1;
+    public static final int SLOT_EQUIPMENT = 2;
     public static final int GEAR_SLOTS = 3;
 
     public record Owner(UUID id, String name) {
@@ -59,41 +60,46 @@ public record CompanionData(UUID id, Optional<Owner> owner, Identifier type, Ide
         ).apply(i, Owner::new));
     }
 
-    /** What it wears: armor, a costume and a cart, each in a slot of its own. */
-    public record Gear(ItemStack armor, ItemStack costume, ItemStack cart) {
+    /** What it wears: armor, a hat and one piece of equipment (see {@link Equipment}), each in a slot of its own. */
+    public record Gear(ItemStack armor, ItemStack hat, ItemStack equipment) {
         public static final Gear EMPTY = new Gear(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
         public static final Codec<Gear> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ItemStack.OPTIONAL_CODEC.lenientOptionalFieldOf("armor", ItemStack.EMPTY).forGetter(Gear::armor),
-                ItemStack.OPTIONAL_CODEC.lenientOptionalFieldOf("costume", ItemStack.EMPTY).forGetter(Gear::costume),
-                ItemStack.OPTIONAL_CODEC.lenientOptionalFieldOf("cart", ItemStack.EMPTY).forGetter(Gear::cart)
-        ).apply(i, Gear::new));
+                ItemStack.OPTIONAL_CODEC.lenientOptionalFieldOf("hat", ItemStack.EMPTY).forGetter(Gear::hat),
+                // Saved as "costume" before 1.0: read, never written.
+                ItemStack.OPTIONAL_CODEC.lenientOptionalFieldOf("costume", ItemStack.EMPTY).forGetter(gear -> ItemStack.EMPTY),
+                ItemStack.OPTIONAL_CODEC.lenientOptionalFieldOf("equipment", ItemStack.EMPTY).forGetter(Gear::equipment),
+                // Saved as "cart" before 1.0: read, never written.
+                ItemStack.OPTIONAL_CODEC.lenientOptionalFieldOf("cart", ItemStack.EMPTY).forGetter(gear -> ItemStack.EMPTY)
+        ).apply(i, (armor, hat, oldHat, equipment, oldEquipment) -> new Gear(armor, hat.isEmpty() ? oldHat : hat,
+                equipment.isEmpty() ? oldEquipment : equipment)));
 
         // Item stacks have no equality of their own.
         @Override
         public boolean equals(Object other) {
-            return other instanceof Gear gear && ItemStack.matches(armor, gear.armor) && ItemStack.matches(costume, gear.costume)
-                    && ItemStack.matches(cart, gear.cart);
+            return other instanceof Gear gear && ItemStack.matches(armor, gear.armor) && ItemStack.matches(hat, gear.hat)
+                    && ItemStack.matches(equipment, gear.equipment);
         }
 
         @Override
         public int hashCode() {
-            return 31 * (31 * ItemStack.hashItemAndComponents(armor) + ItemStack.hashItemAndComponents(costume))
-                    + ItemStack.hashItemAndComponents(cart);
+            return 31 * (31 * ItemStack.hashItemAndComponents(armor) + ItemStack.hashItemAndComponents(hat))
+                    + ItemStack.hashItemAndComponents(equipment);
         }
 
         public ItemStack get(int slot) {
             return switch (slot) {
                 case SLOT_ARMOR -> armor;
-                case SLOT_COSTUME -> costume;
-                default -> cart;
+                case SLOT_HAT -> hat;
+                default -> equipment;
             };
         }
 
         public Gear with(int slot, ItemStack stack) {
             return switch (slot) {
-                case SLOT_ARMOR -> new Gear(stack, costume, cart);
-                case SLOT_COSTUME -> new Gear(armor, stack, cart);
-                default -> new Gear(armor, costume, stack);
+                case SLOT_ARMOR -> new Gear(stack, hat, equipment);
+                case SLOT_HAT -> new Gear(armor, stack, equipment);
+                default -> new Gear(armor, hat, stack);
             };
         }
     }
@@ -102,8 +108,17 @@ public record CompanionData(UUID id, Optional<Owner> owner, Identifier type, Ide
         return owner.isPresent() && owner.get().id().equals(player);
     }
 
+    /** What is in its equipment slot, or null. */
+    public @Nullable Equipment equipment() {
+        return Equipment.of(gear.equipment());
+    }
+
+    public boolean has(Equipment kind) {
+        return equipment() == kind;
+    }
+
     public boolean hasCart() {
-        return !gear.cart().isEmpty();
+        return has(Equipment.CART);
     }
 
     public boolean hasForm(Identifier wanted) {

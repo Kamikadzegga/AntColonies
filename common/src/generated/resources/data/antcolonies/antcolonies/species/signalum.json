@@ -11,6 +11,7 @@
     "size": 1.05
   },
   "climate": "any",
+  "soil": "stone",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -30,11 +31,11 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
         "tag": "c:ingots/signalum",
-        "weight": 2,
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }

@@ -41,13 +41,13 @@ public class NetherAnthill extends Structure {
         ChunkGenerator generator = context.chunkGenerator();
         int sea = generator.getSeaLevel();
         int middle = floor(generator, context, cx, cz, generator.getMinY() + generator.getGenDepth() - UNDER_ROOF, sea + OVER_SEA);
-        if (middle < 0) {
+        if (middle == NO_FLOOR) {
             return Optional.empty();
         }
         int[][] samples = {{-6, 0}, {6, 0}, {0, -6}, {0, 6}};
         for (int[] sample : samples) {
             int ground = floor(generator, context, cx + sample[0], cz + sample[1], middle + MAX_SLOPE, middle - MAX_SLOPE);
-            if (ground < 0) {
+            if (ground == NO_FLOOR) {
                 return Optional.empty();
             }
         }
@@ -61,7 +61,10 @@ public class NetherAnthill extends Structure {
         return Optional.of(new GenerationStub(center, builder -> builder.addPiece(piece)));
     }
 
-    /** The highest solid, dry block of a column from {@code from} down to {@code to} with {@link #HEADROOM} air over it, or -1. */
+    /** What {@link #floor} gives for a column with no floor: below any world, so a floor at y -1 or lower still counts. */
+    private static final int NO_FLOOR = Integer.MIN_VALUE;
+
+    /** The highest solid, dry block of a column from {@code from} down to {@code to} with {@link #HEADROOM} air over it, or {@link #NO_FLOOR}. */
     private static int floor(ChunkGenerator generator, GenerationContext context, int x, int z, int from, int to) {
         NoiseColumn column = generator.getBaseColumn(x, z, context.heightAccessor(), context.randomState());
         int air = 0;
@@ -76,7 +79,7 @@ public class NetherAnthill extends Structure {
             }
             air = 0;
         }
-        return -1;
+        return NO_FLOOR;
     }
 
     @Override

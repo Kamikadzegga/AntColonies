@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "minecraft:glass",
+    "P": "#minecraft:planks",
+    "D": "minecraft:coarse_dirt"
+  },
+  "pattern": ["GPG", "PDP"],
+  "result": {
+    "count": 2,
+    "id": "antcolonies:tunnel_gallery"
+  }
+}

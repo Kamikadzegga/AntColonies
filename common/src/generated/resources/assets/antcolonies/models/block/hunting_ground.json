@@ -108,8 +108,95 @@
       }
     },
     {
-      "from": [10.0, 8.0, 3.0],
-      "to": [13.0, 8.8, 4.0],
+      "from": [10.3, 8.0, 3.1],
+      "to": [12.7, 8.7, 3.9],
+      "faces": {
+        "down": {
+          "texture": "#bone"
+        },
+        "up": {
+          "texture": "#bone"
+        },
+        "north": {
+          "texture": "#bone"
+        },
+        "south": {
+          "texture": "#bone"
+        },
+        "west": {
+          "texture": "#bone"
+        },
+        "east": {
+          "texture": "#bone"
+        }
+      },
+      "rotation": {
+        "angle": -45.0,
+        "axis": "y",
+        "origin": [11.5, 8.0, 3.5]
+      }
+    },
+    {
+      "from": [9.5, 8.0, 2.7],
+      "to": [10.3, 8.9, 4.3],
+      "faces": {
+        "down": {
+          "texture": "#bone"
+        },
+        "up": {
+          "texture": "#bone"
+        },
+        "north": {
+          "texture": "#bone"
+        },
+        "south": {
+          "texture": "#bone"
+        },
+        "west": {
+          "texture": "#bone"
+        },
+        "east": {
+          "texture": "#bone"
+        }
+      },
+      "rotation": {
+        "angle": -45.0,
+        "axis": "y",
+        "origin": [11.5, 8.0, 3.5]
+      }
+    },
+    {
+      "from": [12.7, 8.0, 2.7],
+      "to": [13.5, 8.9, 4.3],
+      "faces": {
+        "down": {
+          "texture": "#bone"
+        },
+        "up": {
+          "texture": "#bone"
+        },
+        "north": {
+          "texture": "#bone"
+        },
+        "south": {
+          "texture": "#bone"
+        },
+        "west": {
+          "texture": "#bone"
+        },
+        "east": {
+          "texture": "#bone"
+        }
+      },
+      "rotation": {
+        "angle": -45.0,
+        "axis": "y",
+        "origin": [11.5, 8.0, 3.5]
+      }
+    },
+    {
+      "from": [3.8, 8.0, 11.1],
+      "to": [6.2, 8.7, 11.9],
       "faces": {
         "down": {
           "texture": "#bone"
@@ -132,8 +219,8 @@
       }
     },
     {
-      "from": [11.0, 8.0, 2.0],
-      "to": [12.0, 8.8, 5.0],
+      "from": [3.0, 8.0, 10.7],
+      "to": [3.8, 8.9, 12.3],
       "faces": {
         "down": {
           "texture": "#bone"
@@ -156,8 +243,8 @@
       }
     },
     {
-      "from": [3.0, 8.0, 11.0],
-      "to": [7.0, 8.8, 12.0],
+      "from": [6.2, 8.0, 10.7],
+      "to": [7.0, 8.9, 12.3],
       "faces": {
         "down": {
           "texture": "#bone"

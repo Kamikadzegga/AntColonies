@@ -53,11 +53,12 @@ into thousands of workers that mine, farm, hunt and evolve. Then take an ant of 
   droplets into the real fluid.
 - **Expeditions.** Nether and End ants bring back that dimension's riches through little portals at home.
 - **Colony Connectors.** Link nearby colonies so food and items flow to where they are needed.
+- **Dye and wood.** Dye a colony block's glass, give its frame any vanilla wood, and raise a Dye Ant that brings all sixteen dyes.
 
 ## Species and genetics
 
-- **59 species.** Catch 17 wild ones, mutate them into iron, diamond, netherite and other mineral ants, breed hybrids,
-  and reach the endgame Wither and Dragon Ants. Thirteen are just for fun: a Cow Ant that gives milk, a Baker, a
+- **60 species.** Catch 17 wild ones, mutate them into iron, diamond, netherite and other mineral ants, breed hybrids,
+  and reach the endgame Wither and Dragon Ants. Fourteen are just for fun: a Cow Ant that gives milk, a Baker, a
   Pirate, a Leafcutter under its leaf.
 - **Genetic research.** Scan materials in the Genetic Laboratory. Discoveries are permanent, fill in the Ant
   Identification Book and unlock species mutations.
@@ -75,7 +76,7 @@ into thousands of workers that mine, farm, hunt and evolve. Then take an ant of 
   the ant it was: an Iron Ant becomes an Iron Guard Ant.
 - **It fights and learns.** Tell it to follow, stay or guard. It learns from its own kills up to level 50, mends when
   it rests, and comes with you through portals and teleports.
-- **Dress it.** Ant Plates in four tiers of chitin, eight hats and packs for looks, and an Ant Cart with nine slots.
+- **Dress it.** Ant Plates in four tiers of chitin, 17 hats and a backpack for looks, and one piece of equipment: an Ant Cart with nine slots, Ant Wings, an Ant Laser or Diamond Jaws.
 - **Keep track.** A list shows where each of your Guard Ants is and calls one to you from anywhere.
 - **It is yours to lose.** A Guard Ant that dies is gone, and leaves what it wore and carried.
 
@@ -112,8 +113,8 @@ into thousands of workers that mine, farm, hunt and evolve. Then take an ant of 
 
 ## Requirements
 
-Minecraft **26.3** with NeoForge **26.3.0.101** or newer, or Minecraft **26.1.2** with NeoForge **26.1.2.122** or newer.
-Java 25. Install it on both the client and the server.
+Minecraft **26.3** with NeoForge **26.3.0.101** or newer, or Minecraft **26.1.2** with NeoForge **26.1.2.122** or newer (Java 25),
+or Minecraft **1.20.1** with Forge **47** or newer (Java 17). Install it on both the client and the server.
 Optional: JEI, EMI, Jade, FTB Teams, MachinaOpus.
 
 ## Links
@@ -127,44 +128,25 @@ Free to use in any modpack (MIT License).
 
 ## 3. Images (Media tab)
 
-Upload these 34 from `docs/images/screenshots/`, in this order:
+At most 14 pictures, standard look only (clear glass, oak frame). Upload these from
+`docs/images/screenshots/`, in this order:
 
 | File | Title | Description |
 |---|---|---|
-| `overview.jpg` | A colony at work | A Formicarium and its chambers, joined into one glass build |
 | `terrarium.jpg` | A living Formicarium | Workers dig tunnels and carry food behind the glass |
+| `overview.jpg` | A colony at work | A Formicarium and its chambers, joined into one glass build |
 | `vertical-formicarium.jpg` | Built upward | Stacked blocks become one nest behind glass, chambers joined by tunnels |
-| `liquid-ants.jpg` | Liquid Ants | Ants that carry fluids, and the Droplet Centrifuge |
-| `ants-for-fun.jpg` | Ants for fun | Ten species in costumes: a Cow Ant, a Baker, a Pirate and more |
-| `hunting-ground.jpg` | Hunters | Bullet Ants fighting at their Hunting Ground |
+| `decorative-blocks.jpg` | Decorative blocks | Tunnel Gallery, Fungus Garden, Seed Larder and Crystal Grotto, upright and flat |
 | `guard-ants.jpg` | Guard Ants | Ants of four species in plates, hats and marks |
-| `colony-screen.png` | The colony screen | Queen, health, food and ants at a glance |
-| `jobs-screen.png` | Jobs | Ants, priority and modes for every working site |
-| `statistics-screen.png` | Statistics | The colony over the last half hour |
-| `genetics-screen.png` | Genetics | The Queen's traits and what her mutations do |
-| `laboratory-research.png` | Genetic research | Scan a material in the Genetic Laboratory and keep the discovery |
-| `laboratory-analysis.png` | Analysis | A Queen's genes and what she can become |
-| `laboratory-mutation.png` | Species Mutation | A Stone Ant Queen becomes an Iron Ant |
-| `genetic-laboratory.png` | Editing | Raise, reroll, mutate, purge and copy a Queen's genes |
-| `laboratory-hybrids.png` | Hybrids | Copy a Queen's genes for a cross |
-| `queen-chamber.png` | The Queen Chamber | Four Genetic Samples, and the hybrid's chance |
-| `identification-book.png` | The Ant Identification Book | How to play, and every species |
-| `book-research.png` | Research in the book | What you have discovered and what is still unknown |
-| `chitin-tiers.jpg` | Chitin armor | Chitin, Hardened, Infernal and Void |
-| `chitin-tiers-back.jpg` | Spines and wings | The higher tiers from behind |
-| `expedition-sites.jpg` | Expeditions | Nether and End Foraging Sites |
+| `guard-ants-equipment.jpg` | Guard Ant equipment | Wings, a laser and jaws for your Guard Ants |
 | `connected-colonies.jpg` | Colony Connectors | Food and items between nearby colonies |
-| `building-blocks.jpg` | Building blocks | Anthill, chitin, royal, amber and fungal blocks, and anthill soil in four of its tones |
 | `giant-anthill.jpg` | A giant anthill | A structure with loot and defenders |
 | `anthills-overworld.jpg` | Anthills by biome | Desert, badlands, taiga and ice spikes |
-| `anthills-nether-end.jpg` | Nether and End anthills | Crimson and warped forests, a soul sand valley and the End's highlands |
-| `anthill-queen-chamber.jpg` | Inside an anthill | The great Queen's chamber, and a Queen to catch |
 | `anthill-rooms.jpg` | Furnished rooms | A fungus garden, an aphid farm, a nursery and a treasure chamber |
-| `wild-nest.jpg` | A wild nest | One worker walks around every nest |
-| `machines.jpg` | The machines | The Generator and the Droplet Centrifuge, working and idle |
-| `recipe-viewer.png` | JEI and EMI | Expeditions and every recipe |
-| `recipe-viewer-mutation.png` | Species Mutation recipes | Every species mutation and what it needs |
-| `jade.jpg` | Jade | A Formicarium's state without opening it |
+| `chitin-tiers.jpg` | Chitin armor | Chitin, Hardened, Infernal and Void |
+| `ants-for-fun.jpg` | Ants for fun | Species in costumes: a Cow Ant, a Baker, a Pirate and more |
+| `genetic-laboratory.png` | Genetic Laboratory | Raise, reroll, mutate, purge and copy a Queen's genes |
+| `wild-nest.jpg` | A small anthill | A wild nest, with one worker walking around it |
 
 ## 4. Files (upload a file)
 

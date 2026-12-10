@@ -11,6 +11,7 @@ import com.antcolonies.colony.species.AntLook;
 import com.antcolonies.colony.species.Caste;
 import com.antcolonies.colony.species.Costume;
 import com.antcolonies.colony.species.Pattern;
+import com.antcolonies.companion.Equipment;
 import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.model.Model;
@@ -24,12 +25,14 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 
 /** Draws ants for every renderer: the grey model tinted per species, with its pattern, crystals and load. */
 public final class AntDrawer {
     private static final Map<Caste, Identifier> BASE = new EnumMap<>(Caste.class);
-    private static final Map<Caste, Map<Pattern, Identifier>> PATTERNS = new EnumMap<>(Caste.class);
+    /** The pattern layer per caste and pattern, made once (it is drawn see-through over the gaster). */
+    private static final Map<Caste, Map<Pattern, RenderType>> PATTERNS = new EnumMap<>(Caste.class);
     /** A Liquid Ant's crop, per caste: the liquid in it (solid, shaded pale to deep), tinted with the liquid's colour. */
     private static final Map<Caste, RenderType> CROPS = new EnumMap<>(Caste.class);
     private static final Map<Caste, RenderType> CROP_SKINS = new EnumMap<>(Caste.class);
@@ -48,11 +51,11 @@ public final class AntDrawer {
     static {
         for (Caste caste : Caste.values()) {
             BASE.put(caste, AntColonies.id("textures/entity/ant/" + caste.getSerializedName() + ".png"));
-            Map<Pattern, Identifier> patterns = new EnumMap<>(Pattern.class);
+            Map<Pattern, RenderType> patterns = new EnumMap<>(Pattern.class);
             for (Pattern pattern : Pattern.values()) {
                 if (pattern != Pattern.PLAIN) {
-                    patterns.put(pattern,
-                            AntColonies.id("textures/entity/ant/" + caste.getSerializedName() + "_" + pattern.getSerializedName() + ".png"));
+                    patterns.put(pattern, RenderTypes.entityTranslucent(
+                            AntColonies.id("textures/entity/ant/" + caste.getSerializedName() + "_" + pattern.getSerializedName() + ".png")));
                 }
             }
             PATTERNS.put(caste, patterns);
@@ -76,13 +79,24 @@ public final class AntDrawer {
     private static final Map<String, RenderType> WEAR_PARTS = new ConcurrentHashMap<>();
     private static final Map<String, RenderType> MARKS = new ConcurrentHashMap<>();
     private static final Map<String, RenderType> MARKS_GLOW = new ConcurrentHashMap<>();
+    private static final Map<String, RenderType> WEAR_GLOW = new ConcurrentHashMap<>();
     private static final RenderType CART_TYPE = RenderTypes.entityCutout(AntColonies.id("textures/entity/ant/cart.png"));
+    private static final RenderType WINGS_TYPE = RenderTypes.entityCutout(AntColonies.id("textures/entity/ant/wings.png"));
+    private static final RenderType LASER_TYPE = RenderTypes.entityCutout(AntColonies.id("textures/entity/ant/laser.png"));
+    /** The parts of the laser that shine: its cell, its emitter and the light at its rear. */
+    private static final RenderType LASER_GLOW = RenderTypes.eyes(AntColonies.id("textures/entity/ant/laser_glow.png"));
+    private static final RenderType JAWS_TYPE = RenderTypes.entityCutout(AntColonies.id("textures/entity/ant/jaws.png"));
     /** From this marks step on a veteran's shell marks shine. */
     private static final int GLOWING_MARKS = 4;
+    /** How bright the laser's lights are at their dimmest, of 255. */
+    private static final int LASER_GLOW_LOW = 120;
 
     private final Map<Caste, AntModel> models = new EnumMap<>(Caste.class);
     private final ModelPart carried;
     private final CartModel cart;
+    private final WingsModel wings;
+    private final ModelPart laser;
+    private final ModelPart jaws;
 
     public AntDrawer(EntityModelSet models) {
         this.models.put(Caste.WORKER, new AntModel(models.bakeLayer(AntModel.WORKER), Caste.WORKER));
@@ -90,10 +104,38 @@ public final class AntDrawer {
         this.models.put(Caste.QUEEN, new AntModel(models.bakeLayer(AntModel.QUEEN), Caste.QUEEN));
         this.carried = models.bakeLayer(CarryModel.LAYER);
         this.cart = new CartModel(models.bakeLayer(CartModel.LAYER));
+        this.wings = new WingsModel(models.bakeLayer(WingsModel.LAYER));
+        this.laser = models.bakeLayer(LaserModel.LAYER);
+        this.jaws = models.bakeLayer(JawsModel.LAYER);
     }
 
     public AntModel model(Caste caste) {
         return models.get(caste);
+    }
+
+    /** "wear/texture_caste" by caste and wear texture, and "marks/n_caste" by caste and marks: drawing puts no names together. */
+    private static final Map<Caste, Map<String, String>> WEAR_NAMES = new EnumMap<>(Caste.class);
+    private static final Map<Caste, String[]> MARK_NAMES = new EnumMap<>(Caste.class);
+    private static final int MARK_STEPS = 5;
+
+    static {
+        for (Caste caste : Caste.values()) {
+            WEAR_NAMES.put(caste, new ConcurrentHashMap<>());
+            String[] marks = new String[MARK_STEPS];
+            for (int step = 0; step < MARK_STEPS; step++) {
+                marks[step] = "marks/" + step + "_" + caste.getSerializedName();
+            }
+            MARK_NAMES.put(caste, marks);
+        }
+    }
+
+    private static String wearName(String texture, Caste caste) {
+        return WEAR_NAMES.get(caste).computeIfAbsent(texture, name -> "wear/" + name + "_" + caste.getSerializedName());
+    }
+
+    private static String marksName(int marks, Caste caste) {
+        String[] names = MARK_NAMES.get(caste);
+        return marks >= 0 && marks < names.length ? names[marks] : "marks/" + marks + "_" + caste.getSerializedName();
     }
 
     private static RenderType wearType(Map<String, RenderType> types, String texture, boolean paint) {
@@ -105,7 +147,7 @@ public final class AntDrawer {
 
     /** The texture of a wear's own parts for one caste. */
     public static RenderType wearParts(String texture, Caste caste) {
-        return wearType(WEAR_PARTS, "wear/" + texture + "_" + caste.getSerializedName(), false);
+        return wearType(WEAR_PARTS, wearName(texture, caste), false);
     }
 
     /** An ant that wears nothing of its own. */
@@ -133,6 +175,7 @@ public final class AntDrawer {
         frozen.costume = look.costume().orElse(null);
         if (worn != null) {
             frozen.wear = worn.wears();
+            frozen.noMandibles = worn.equipment() == Equipment.JAWS;
         }
         model.pose(frozen);
         // Model parts are 1/16 block per unit: the whole ant (its length in units) becomes `length` blocks.
@@ -155,22 +198,24 @@ public final class AntDrawer {
         } else {
             submit(collector, frozen, model, model.gaster, poseStack, base, light, overlay, null, ARGB.opaque(look.gaster()), outline);
         }
-        Identifier pattern = replete ? null : PATTERNS.get(caste).get(look.pattern());
+        RenderType pattern = replete ? null : PATTERNS.get(caste).get(look.pattern());
         if (pattern != null) {
-            submit(collector, frozen, model, model.pattern, poseStack, RenderTypes.entityTranslucent(pattern), light, overlay, null,
-                    ARGB.opaque(look.accent()));
+            submit(collector, frozen, model, model.pattern, poseStack, pattern, light, overlay, null, ARGB.opaque(look.accent()));
         }
-        if (look.crystal().isPresent()) {
+        // Ant Plates cover the thorax and the gaster: the crystals growing there would come up through them.
+        if (look.crystal().isPresent() && !wearsPlates(worn)) {
+            // A laser's saddle sits where the gaster's crystals grow.
+            boolean onGaster = !replete && (worn == null || worn.equipment() != Equipment.LASER);
             int crystal = ARGB.color(220, look.crystal().get());
             int crystalLight = look.glow() ? LightCoordsUtil.FULL_BRIGHT : light;
             submit(collector, frozen, model, model.crystalsBody, poseStack, CRYSTAL_TYPE, crystalLight, overlay, null, crystal);
-            if (!replete) {
+            if (onGaster) {
                 submit(collector, frozen, model, model.crystalsGaster, poseStack, CRYSTAL_TYPE, crystalLight, overlay, null, crystal);
             }
             if (look.glow()) {
                 submit(collector, frozen, model, model.crystalsBody, poseStack, CRYSTAL_GLOW, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
                         null, ARGB.color(160, look.crystal().get()));
-                if (!replete) {
+                if (onGaster) {
                     submit(collector, frozen, model, model.crystalsGaster, poseStack, CRYSTAL_GLOW, LightCoordsUtil.FULL_BRIGHT,
                             OverlayTexture.NO_OVERLAY, null, ARGB.color(160, look.crystal().get()));
                 }
@@ -204,12 +249,24 @@ public final class AntDrawer {
         poseStack.popPose();
     }
 
-    /** A companion's level marks, transformation, plates, costume and cart, from the skin outwards. */
+    private static boolean wearsPlates(@Nullable CompanionLook worn) {
+        if (worn == null) {
+            return false;
+        }
+        for (CompanionLook.Wear wear : worn.layers()) {
+            if (wear.parts().equals(CostumeParts.PLATES)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A companion's level marks, transformation, plates, hat and equipment, from the skin outwards. */
     private void drawWorn(SubmitNodeCollector collector, PoseStack poseStack, AntModel model, AntPose pose, CompanionLook worn, boolean replete,
                           boolean ownHat, int light, int overlay, int outline) {
         Caste caste = model.caste;
         if (worn.marks() > 0) {
-            String texture = "marks/" + worn.marks() + "_" + caste.getSerializedName();
+            String texture = marksName(worn.marks(), caste);
             RenderType marks = wearType(MARKS, texture, true);
             submit(collector, pose, model, model.body, poseStack, marks, light, overlay, null, -1);
             if (!replete) {
@@ -229,10 +286,22 @@ public final class AntDrawer {
             if (ownHat && wear.parts().equals(CostumeParts.HELM)) {
                 continue;
             }
-            String texture = "wear/" + wear.texture() + "_" + caste.getSerializedName();
+            String texture = wearName(wear.texture(), caste);
+            if (wear.parts().equals(CostumeParts.HALO_GLOW)) {
+                // The halo's light is a veil over its ring, as bright in the dark as by day.
+                RenderType glow = WEAR_GLOW.computeIfAbsent(texture, name -> RenderTypes.eyes(AntColonies.id("textures/entity/ant/" + name + ".png")));
+                submitOn(collector.order(order++), pose, model, model.wear(wear.parts()), poseStack, glow, LightCoordsUtil.FULL_BRIGHT,
+                        OverlayTexture.NO_OVERLAY, 0);
+                continue;
+            }
             RenderType paint = wearType(WEAR_PAINT, texture, true);
             RenderType parts = wearType(WEAR_PARTS, texture, false);
             var layer = collector.order(order++);
+            if (wear.parts().equals(CostumeParts.HALO)) {
+                // The ring shines by itself.
+                submitOn(layer, pose, model, model.wear(wear.parts()), poseStack, parts, LightCoordsUtil.FULL_BRIGHT, overlay, outline);
+                continue;
+            }
             if (CostumeParts.PAINTS_BODY.contains(wear.parts())) {
                 submitOn(layer, pose, model, model.body, poseStack, paint, light, overlay, outline);
             }
@@ -249,6 +318,36 @@ public final class AntDrawer {
             poseStack.translate(0, 0, AntModel.rear(caste, replete) / 16.0F);
             cart(collector, poseStack, worn.cart(), light, overlay, outline);
             poseStack.popPose();
+        }
+        equipment(collector, poseStack, model, pose, worn, replete, light, overlay, outline);
+    }
+
+    /** The wings, laser or jaws in a companion's equipment slot, each fixed to the part of the ant that carries it. */
+    private void equipment(SubmitNodeCollector collector, PoseStack poseStack, AntModel model, AntPose pose, CompanionLook worn, boolean replete,
+                           int light, int overlay, int outline) {
+        Equipment kind = worn.equipment();
+        if (kind == Equipment.WINGS && worn.wings() != null) {
+            poseStack.pushPose();
+            model.body.translateAndRotate(poseStack);
+            WingsModel.Pose spread = WingsModel.pose(model.caste, replete, worn.wings());
+            collector.submitModel(wings, spread, poseStack, WINGS_TYPE, light, overlay, -1, null, outline);
+            poseStack.popPose();
+        } else if (kind == Equipment.LASER) {
+            poseStack.pushPose();
+            LaserModel.mount(poseStack, model, replete);
+            collector.submitModelPart(laser, poseStack, LASER_TYPE, light, overlay, null, -1, outline);
+            // Its lights breathe slowly, each ant's in its own time.
+            int glow = (int) (LASER_GLOW_LOW + (255 - LASER_GLOW_LOW) * (0.5F + 0.5F * Mth.sin(pose.time * 0.16F + pose.seed)));
+            collector.submitModelPart(laser, poseStack, LASER_GLOW, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, null,
+                    ARGB.color(255, glow, glow, glow));
+            poseStack.popPose();
+        } else if (kind == Equipment.JAWS) {
+            for (int i = 0; i < 2; i++) {
+                poseStack.pushPose();
+                JawsModel.mount(poseStack, model, i);
+                collector.submitModelPart(JawsModel.jaw(jaws, i), poseStack, JAWS_TYPE, light, overlay, null, -1, outline);
+                poseStack.popPose();
+            }
         }
     }
 

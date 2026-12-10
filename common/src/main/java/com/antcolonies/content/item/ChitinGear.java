@@ -135,7 +135,8 @@ public final class ChitinGear {
         }
         if (tier != null && tier.fireproof) {
             MobEffectInstance fire = player.getEffect(MobEffects.FIRE_RESISTANCE);
-            if (fire == null || (fire.isAmbient() && fire.getDuration() < FIRE_TICKS - 20)) {
+            // Renewed before any Fire Resistance runs low, a drunk potion's too: no gap between the potion's end and the next check.
+            if (fire == null || !fire.isInfiniteDuration() && fire.getDuration() < FIRE_TICKS - 20) {
                 player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, FIRE_TICKS, 0, true, false, true));
             }
         }

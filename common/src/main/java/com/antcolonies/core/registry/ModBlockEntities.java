@@ -5,6 +5,7 @@ import java.util.function.Supplier;
 import com.antcolonies.AntColonies;
 import com.antcolonies.content.blockentity.BroodClusterBlockEntity;
 import com.antcolonies.content.blockentity.CentrifugeBlockEntity;
+import com.antcolonies.content.blockentity.DecorBlockEntity;
 import com.antcolonies.content.blockentity.GeneratorBlockEntity;
 import com.antcolonies.content.blockentity.GeneticLabBlockEntity;
 import com.antcolonies.content.blockentity.HomeNestBlockEntity;
@@ -27,6 +28,10 @@ public final class ModBlockEntities {
     public static final Supplier<BlockEntityType<StructureBlockEntity>> STRUCTURE = BLOCK_ENTITY_TYPES.register("structure",
             () -> new BlockEntityType<>(StructureBlockEntity::new,
                     ModBlocks.STRUCTURES.values().stream().map(b -> (Block) b.get()).toArray(Block[]::new)));
+    /** The colony decorations: only their link to a colony, for their look. */
+    public static final Supplier<BlockEntityType<DecorBlockEntity>> DECOR = BLOCK_ENTITY_TYPES.register("colony_decor",
+            () -> new BlockEntityType<>(DecorBlockEntity::new,
+                    ModBlocks.DECOR.values().stream().map(b -> (Block) b.get()).toArray(Block[]::new)));
     public static final Supplier<BlockEntityType<GeneticLabBlockEntity>> GENETIC_LAB = BLOCK_ENTITY_TYPES.register("genetic_lab",
             () -> new BlockEntityType<>(GeneticLabBlockEntity::new, ModBlocks.GENETIC_LAB.get()));
     public static final Supplier<BlockEntityType<GeneratorBlockEntity>> GENERATOR =

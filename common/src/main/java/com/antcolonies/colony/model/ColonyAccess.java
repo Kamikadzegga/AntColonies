@@ -1,6 +1,11 @@
 package com.antcolonies.colony.model;
 
+import java.util.ArrayList;
 import java.util.List;
+
+import com.antcolonies.colony.genetics.QueenData;
+
+import net.minecraft.core.BlockPos;
 
 /** The simulation's way into a colony's numbers, apart from what {@link Colony} lets items, GUIs and commands change. */
 public final class ColonyAccess {
@@ -78,6 +83,30 @@ public final class ColonyAccess {
         }
     }
 
+    /** The share of adults of the current species after old age took each kind by its own lifespan. */
+    public static void setConversion(Colony colony, double conversion) {
+        if (colony.formerSpecies == null) {
+            return;
+        }
+        colony.conversion = Math.clamp(conversion, 0, 1);
+        if (colony.conversion > 0.995) {
+            colony.conversion = 1;
+            colony.formerSpecies = null;
+        }
+    }
+
+    /** The stage earned over time (0: none), the adults it was earned with, progress to the next one and the minutes left (-1: not earning). */
+    public static void setEarning(Colony colony, int earnedStage, double earnedAdults, double progress, double minutesLeft) {
+        colony.earnedStage = earnedStage;
+        colony.earnedAdults = earnedAdults;
+        colony.earnProgress = Math.clamp(progress, 0, 1);
+        colony.earnMinutesLeft = minutesLeft;
+    }
+
+    public static double earnedAdults(Colony colony) {
+        return colony.earnedAdults;
+    }
+
     public static void killWorker(Colony colony) {
         colony.workers = Math.max(0, colony.workers - 1);
     }
@@ -93,6 +122,12 @@ public final class ColonyAccess {
     public static void killQueen(Colony colony) {
         colony.queen = null;
         colony.endFounding();
+        colony.forgetEarnedStage();
+    }
+
+    /** The same Queen, grown into a stage: unlike a new Queen she keeps the stage the colony earned with her. */
+    public static void growQueen(Colony colony, QueenData grown) {
+        colony.queen = grown;
     }
 
     public static void beginFoundingBrood(Colony colony) {
@@ -124,6 +159,19 @@ public final class ColonyAccess {
         colony.stored = List.copyOf(stored);
         colony.storageUsed = used;
         colony.storageSlots = slots;
+    }
+
+    /** A job site's own settings changed (a Jobs page click): its entry in the last step's list shows them until the next step. */
+    public static void refreshAssignment(Colony colony, BlockPos pos, int requested, int mode, int priority, boolean enabled) {
+        List<Colony.Assignment> list = new ArrayList<>(colony.assignments);
+        for (int i = 0; i < list.size(); i++) {
+            Colony.Assignment old = list.get(i);
+            if (old.pos().equals(pos)) {
+                list.set(i, new Colony.Assignment(old.pos(), old.kind(), old.assigned(), requested, old.capacity(), old.status(), old.rate(),
+                        mode, priority, enabled));
+            }
+        }
+        colony.assignments = List.copyOf(list);
     }
 
     public static void finish(Colony colony, int stage, int status, Colony.Stats stats, Colony.Activity activity,

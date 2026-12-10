@@ -37,7 +37,7 @@ public enum StructureKind implements StringRepresentable {
     /** The same for End-adapted ants. */
     END_FORAGING_SITE("end_foraging_site", Job.FORAGING, 9, 4, EnumSet.of(UpgradeType.SPEED, UpgradeType.FOOD_EFFICIENCY, UpgradeType.POPULATION)),
     /** Links its colony to the others on its channel, to share food and the items its filter (its slots) names. */
-    COLONY_CONNECTOR("colony_connector", Job.NONE, 9, 0, EnumSet.noneOf(UpgradeType.class)),
+    COLONY_CONNECTOR("colony_connector", Job.NONE, 9, 2, EnumSet.of(UpgradeType.RANGE)),
     /** Liquid Ants give droplets of their fluid here; a small store for when the Storage is full. */
     LIQUID_CHAMBER("liquid_chamber", Job.LIQUID, 9, 4, EnumSet.of(UpgradeType.SPEED, UpgradeType.FOOD_EFFICIENCY, UpgradeType.POPULATION));
 

@@ -29,11 +29,11 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
         "tag": "c:ingots/azure_silver",
-        "weight": 2,
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }
