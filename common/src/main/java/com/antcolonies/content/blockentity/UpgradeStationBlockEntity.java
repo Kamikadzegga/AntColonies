@@ -14,14 +14,17 @@ import com.antcolonies.colony.species.AntSpecies;
 import com.antcolonies.colony.upgrade.SpeciesUpgradeKind;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -33,7 +36,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /** Makes a species upgrade from an Upgrade Base and the species' signature material, or raises one a tier. */
-public class UpgradeStationBlockEntity extends BlockEntity implements Container, MenuProvider {
+public class UpgradeStationBlockEntity extends BlockEntity implements WorldlyContainer, MenuProvider {
     public static final int SLOT_BASE = 0;
     public static final int SLOT_MATERIAL = 1;
     /** The highest tier a species upgrade is raised to. */
@@ -160,6 +163,24 @@ public class UpgradeStationBlockEntity extends BlockEntity implements Container,
         return Container.stillValidBlockEntity(this, player);
     }
 
+    private static final int[] NO_SLOTS = {};
+
+    /** Closed to hoppers, as it is to pipes: what it makes is taken by hand, so automation has nothing to do here. */
+    @Override
+    public int[] getSlotsForFace(Direction side) {
+        return NO_SLOTS;
+    }
+
+    @Override
+    public boolean canPlaceItemThroughFace(int slot, ItemStack stack, @Nullable Direction side) {
+        return false;
+    }
+
+    @Override
+    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+        return false;
+    }
+
     @Override
     public void clearContent() {
         items.clear();
@@ -173,6 +194,12 @@ public class UpgradeStationBlockEntity extends BlockEntity implements Container,
     @Override
     public @Nullable AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
         return new UpgradeStationMenu(containerId, inventory, this);
+    }
+
+    /** Its place, for the client's screen: written on every opening (a spectator's and a machine's too). */
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        buffer.writeBlockPos(worldPosition);
     }
 
     @Override

@@ -11,6 +11,7 @@
     "size": 1.1
   },
   "climate": "hot",
+  "soil": "dark",
   "diet": {
     "consumption": 1.6,
     "special_food": "mineral",
@@ -25,7 +26,7 @@
       },
       {
         "item": "minecraft:basalt",
-        "weight": 12
+        "weight": 4
       },
       {
         "item": "minecraft:magma_block",
@@ -33,15 +34,15 @@
       },
       {
         "item": "minecraft:blackstone",
-        "weight": 10
+        "weight": 3.333
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 10
+        "weight": 3.333
       },
       {
         "item": "minecraft:crying_obsidian",
-        "weight": 0.13,
+        "weight": 0.65,
         "min_stage": 3,
         "special": true
       }

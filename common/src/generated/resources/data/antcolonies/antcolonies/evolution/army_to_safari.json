@@ -1,0 +1,71 @@
+{
+  "from": "antcolonies:army",
+  "to": "antcolonies:safari",
+  "item": "livingthings:shark_tooth",
+  "chance": 0.08,
+  "guaranteed_after": 24,
+  "min_stage": 2,
+  "min_population": 200,
+  "lab_amount": 8,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "livingthings"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:item",
+      "value": "livingthings:shark_tooth"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:ostrich"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:crab"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:giraffe"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:elephant"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:flamingo"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:peacock"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:lion"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:shark"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:snail"
+    },
+    {
+      "type": "antcolonies:registered",
+      "registry": "minecraft:entity_type",
+      "value": "livingthings:koala"
+    }
+  ]
+}

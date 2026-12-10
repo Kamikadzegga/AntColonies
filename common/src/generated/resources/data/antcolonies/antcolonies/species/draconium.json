@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "any",
+  "soil": "end",
   "diet": {
     "consumption": 1.5,
     "special_food": "crystal",
@@ -24,15 +25,15 @@
       },
       {
         "item": "minecraft:end_stone",
-        "weight": 24
+        "weight": 8
       },
       {
         "item": "minecraft:cobbled_deepslate",
-        "weight": 20
+        "weight": 6.667
       },
       {
         "tag": "c:ingots/draconium",
-        "weight": 0.3,
+        "weight": 1.5,
         "min_stage": 3,
         "special": true
       }

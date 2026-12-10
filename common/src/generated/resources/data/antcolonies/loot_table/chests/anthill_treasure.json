@@ -106,7 +106,7 @@
             }
           ],
           "name": "antcolonies:evolution_catalyst",
-          "weight": 5
+          "weight": 6
         },
         {
           "type": "minecraft:item",
@@ -126,7 +126,7 @@
         {
           "type": "minecraft:item",
           "name": "minecraft:diamond",
-          "weight": 2
+          "weight": 3
         },
         {
           "type": "minecraft:item",
@@ -142,12 +142,47 @@
           ],
           "name": "antcolonies:chiseled_royal_chitin",
           "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "max": 3,
+                "min": 1
+              }
+            }
+          ],
+          "name": "minecraft:honey_bottle",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "max": 6,
+                "min": 2
+              }
+            }
+          ],
+          "name": "minecraft:resin_clump",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:golden_apple",
+          "weight": 2
         }
       ],
       "rolls": {
         "type": "minecraft:uniform",
-        "max": 6,
-        "min": 4
+        "max": 7,
+        "min": 5
       }
     },
     {

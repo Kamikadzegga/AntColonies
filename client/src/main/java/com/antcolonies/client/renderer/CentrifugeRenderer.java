@@ -34,10 +34,14 @@ public class CentrifugeRenderer implements BlockEntityRenderer<CentrifugeBlockEn
     private static final float FLOOR = 8.05F;
     private static final float CEILING = 13.95F;
     private static final float WALL = 1.6F;
+    /** The rotor's speed while it works, degrees a tick; it takes about a second to spin up or run down. */
+    private static final float ROTOR_SPEED = 27;
+    private static final Spinner ROTOR = new Spinner(ROTOR_SPEED / 20);
 
     public static class State extends BlockEntityRenderState {
         boolean working;
         float time;
+        float angle;
         float fill;
         @Nullable TextureAtlasSprite sprite;
         int fluidColor;
@@ -61,6 +65,7 @@ public class CentrifugeRenderer implements BlockEntityRenderer<CentrifugeBlockEn
         state.working = centrifuge.working();
         state.time = centrifuge.getLevel() == null ? 0 : ClientHooks.animationTime(centrifuge.getLevel().getGameTime(), partialTicks);
         state.seed = centrifuge.getBlockPos().asLong();
+        state.angle = ROTOR.angle(centrifuge, state.time, state.working ? ROTOR_SPEED : 0, (state.seed & 3) * 22.5F);
         FluidStack fluid = centrifuge.fluid();
         if (fluid.isEmpty()) {
             state.sprite = null;
@@ -105,7 +110,7 @@ public class CentrifugeRenderer implements BlockEntityRenderer<CentrifugeBlockEn
             });
         }
         // The rotor.
-        float angle = state.working ? state.time * 27 : (state.seed & 3) * 22.5F;
+        float angle = state.angle;
         int light = state.lightCoords;
         int tube = state.tube;
         poseStack.pushPose();

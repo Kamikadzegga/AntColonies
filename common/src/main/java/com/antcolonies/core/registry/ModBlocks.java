@@ -6,6 +6,7 @@ import java.util.Map;
 
 import com.antcolonies.AntColonies;
 import com.antcolonies.content.block.CentrifugeBlock;
+import com.antcolonies.content.block.DecorBlock;
 import com.antcolonies.content.block.ExpeditionSiteBlock;
 import com.antcolonies.content.block.GeneratorBlock;
 import com.antcolonies.content.block.GeneticLabBlock;
@@ -13,6 +14,7 @@ import com.antcolonies.content.block.StructureBlock;
 import com.antcolonies.content.block.TerrariumBlock;
 import com.antcolonies.content.block.UpgradeStationBlock;
 import com.antcolonies.content.block.WildNestBlock;
+import com.antcolonies.colony.model.DecorKind;
 import com.antcolonies.colony.model.StructureKind;
 
 import net.minecraft.world.level.block.SoundType;
@@ -54,6 +56,24 @@ public final class ModBlocks {
             case COLONY_CONNECTOR -> p.mapColor(MapColor.WOOD).strength(1.2F).sound(SoundType.WOOD).noOcclusion();
             case LIQUID_CHAMBER -> p.mapColor(MapColor.TERRACOTTA_ORANGE).strength(1.0F).sound(SoundType.HONEY_BLOCK).noOcclusion();
             default -> p.mapColor(MapColor.DIRT).strength(1.2F).sound(SoundType.PACKED_MUD).noOcclusion();
+        };
+    }
+
+    /** The colony decorations, one block each (see {@link DecorKind}). */
+    public static final Map<DecorKind, DeferredBlock<DecorBlock>> DECOR = new EnumMap<>(DecorKind.class);
+
+    static {
+        for (DecorKind kind : DecorKind.values()) {
+            DECOR.put(kind, BLOCKS.registerBlock(kind.getSerializedName(), p -> new DecorBlock(kind, p), p -> decorProperties(kind, p)));
+        }
+    }
+
+    private static BlockBehaviour.Properties decorProperties(DecorKind kind, BlockBehaviour.Properties p) {
+        return switch (kind) {
+            case FUNGUS_GARDEN -> p.mapColor(MapColor.COLOR_GREEN).strength(0.8F).sound(SoundType.MOSS).noOcclusion();
+            case SEED_LARDER -> p.mapColor(MapColor.COLOR_YELLOW).strength(0.8F).sound(SoundType.ROOTED_DIRT).noOcclusion();
+            case CRYSTAL_GROTTO -> p.mapColor(MapColor.COLOR_PURPLE).strength(1.0F).sound(SoundType.AMETHYST).noOcclusion();
+            default -> p.mapColor(MapColor.DIRT).strength(0.8F).sound(SoundType.ROOTED_DIRT).noOcclusion();
         };
     }
 

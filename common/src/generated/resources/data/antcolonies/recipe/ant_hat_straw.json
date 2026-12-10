@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "W": "minecraft:wheat",
+    "B": "minecraft:blue_dye"
+  },
+  "pattern": [" W ", "WBW"],
+  "result": {
+    "id": "antcolonies:ant_hat_straw"
+  }
+}

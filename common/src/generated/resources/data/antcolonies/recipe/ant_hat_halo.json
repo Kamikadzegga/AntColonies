@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "minecraft:gold_nugget",
+    "D": "minecraft:glowstone_dust"
+  },
+  "pattern": [" G ", "GDG", " G "],
+  "result": {
+    "id": "antcolonies:ant_hat_halo"
+  }
+}

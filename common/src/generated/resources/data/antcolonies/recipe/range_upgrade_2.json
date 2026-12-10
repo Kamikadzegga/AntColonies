@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "antcolonies:hardened_chitin",
+    "X": "minecraft:ender_pearl",
+    "U": "antcolonies:range_upgrade_1"
+  },
+  "pattern": ["GXG", "XUX", "GXG"],
+  "result": {
+    "id": "antcolonies:range_upgrade_2"
+  }
+}

@@ -9,6 +9,9 @@ import com.mojang.serialization.MapCodec;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractCraftingMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -48,9 +51,28 @@ public class FreeGuardAntRecipe extends CustomRecipe {
         return stack.is(ModItems.GUARD_ANT.get()) && tube != null && tube.data().owner().isPresent();
     }
 
+    /**
+     * Whether the tube lies in its owner's own crafting grid. Recipes are not told who crafts (NeoForge names the player
+     * only when the result is taken), so the owner's open grid must hold it: nobody else, and no Crafter, frees a tube.
+     */
+    private static boolean inOwnersGrid(ItemStack tube, Level level) {
+        CompanionTube data = tube.get(ModDataComponents.COMPANION.get());
+        Player owner = data == null ? null : data.data().owner().map(id -> level.getPlayerByUUID(id.id())).orElse(null);
+        if (owner == null || !(owner.containerMenu instanceof AbstractCraftingMenu menu)) {
+            return false;
+        }
+        for (Slot slot : menu.getInputGridSlots()) {
+            if (ItemStack.matches(slot.getItem(), tube)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     public boolean matches(CraftingInput input, Level level) {
-        return !tube(input).isEmpty();
+        ItemStack tube = tube(input);
+        return !tube.isEmpty() && inOwnersGrid(tube, level);
     }
 
     @Override

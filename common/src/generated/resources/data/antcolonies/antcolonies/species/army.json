@@ -10,6 +10,7 @@
   },
   "climate": "any",
   "spawn_biomes": "antcolonies:spawns/army",
+  "soil": "earth",
   "diet": {
     "consumption": 1.2
   },

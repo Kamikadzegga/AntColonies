@@ -9,6 +9,7 @@
   },
   "climate": "temperate",
   "spawn_biomes": "antcolonies:spawns/stone",
+  "soil": "stone",
   "diet": {
     "consumption": 1.1
   },
@@ -17,11 +18,11 @@
     "outputs": [
       {
         "item": "minecraft:cobblestone",
-        "weight": 30
+        "weight": 10
       },
       {
         "item": "minecraft:gravel",
-        "weight": 14
+        "weight": 4.667
       },
       {
         "item": "minecraft:flint",
@@ -46,13 +47,13 @@
       },
       {
         "item": "minecraft:coal",
-        "weight": 5,
+        "weight": 10,
         "min_stage": 2,
         "special": true
       },
       {
         "item": "minecraft:raw_copper",
-        "weight": 2,
+        "weight": 4,
         "min_stage": 3,
         "special": true
       }

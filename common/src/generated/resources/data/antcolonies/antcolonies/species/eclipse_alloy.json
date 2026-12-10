@@ -19,7 +19,7 @@
     "outputs": [
       {
         "item": "minecraft:end_stone",
-        "weight": 50
+        "weight": 16.667
       },
       {
         "item": "minecraft:obsidian",
@@ -27,7 +27,7 @@
       },
       {
         "tag": "c:raw_materials/eclipsealloy",
-        "weight": 5,
+        "weight": 25,
         "min_stage": 3,
         "special": true
       }

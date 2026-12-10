@@ -7,7 +7,6 @@
     "frame": "minecraft:block/end_stone_bricks",
     "lump": "minecraft:block/end_stone",
     "lump2": "minecraft:block/chorus_plant",
-    "cap": "minecraft:block/end_portal_frame_eye",
     "soil": "minecraft:block/dirt"
   },
   "elements": [
@@ -154,30 +153,6 @@
         },
         "east": {
           "texture": "#frame"
-        }
-      }
-    },
-    {
-      "from": [7.0, 13.0, 3.5],
-      "to": [9.0, 14.0, 4.5],
-      "faces": {
-        "down": {
-          "texture": "#cap"
-        },
-        "up": {
-          "texture": "#cap"
-        },
-        "north": {
-          "texture": "#cap"
-        },
-        "south": {
-          "texture": "#cap"
-        },
-        "west": {
-          "texture": "#cap"
-        },
-        "east": {
-          "texture": "#cap"
         }
       }
     },

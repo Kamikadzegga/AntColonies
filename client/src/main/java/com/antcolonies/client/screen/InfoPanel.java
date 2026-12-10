@@ -1,10 +1,16 @@
 package com.antcolonies.client.screen;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
 
+import com.antcolonies.AntColonies;
 import com.antcolonies.client.ClientResearch;
 import com.antcolonies.client.ClientSpecies;
 import com.antcolonies.colony.breeding.Hybrid;
@@ -16,6 +22,10 @@ import com.antcolonies.colony.research.Research;
 import com.antcolonies.colony.research.Researches;
 import com.antcolonies.colony.research.SpeciesOrigin;
 import com.antcolonies.colony.species.Cost;
+import com.antcolonies.colony.model.StructureKind;
+import com.antcolonies.content.blockentity.WildNestBlockEntity;
+import com.antcolonies.core.registry.ModBlocks;
+import com.antcolonies.core.registry.ModDataMaps;
 import com.antcolonies.core.registry.ModItems;
 import com.antcolonies.colony.simulation.ColonySimulator;
 import com.antcolonies.colony.species.AntSpecies;
@@ -37,9 +47,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
@@ -97,7 +109,8 @@ public final class InfoPanel {
         }
     }
 
-    private record ItemLine(ItemStack stack, FormattedCharSequence text, int color, List<Component> tip) implements Row {
+    /** An item and a line beside it: a line too long is cut with "...", and its hover then starts with the whole line. */
+    private record ItemLine(ItemStack stack, Component text, int color, List<Component> tip) implements Row {
         @Override
         public int height() {
             return 17;
@@ -106,9 +119,89 @@ public final class InfoPanel {
         @Override
         public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, List<Hover> hovers) {
             graphics.item(stack, x, y);
-            graphics.text(font, text, x + 19, y + 4, color, false);
-            hovers.add(new Hover(x, y, w, 16, tip));
+            String full = text.getString();
+            String shown = AntScreen.cut(font, full, w - 19);
+            graphics.text(font, shown, x + 19, y + 4, color, false);
+            hovers.add(new Hover(x, y, w, 16, shown.equals(full) ? tip : withFirst(Component.literal(full), tip)));
         }
+    }
+
+    /** A line of text cut to the page's width with "...", the whole of it (wrapped) on hover. */
+    private static final class CutText implements Row {
+        private final String text;
+        private final int color;
+        /** The cut line and its hover lines, made again only when the width changes: a long line costs much to cut. */
+        private int cutWidth = Integer.MIN_VALUE;
+        private String shown = "";
+        private List<Component> lines = List.of();
+
+        CutText(String text, int color) {
+            this.text = text;
+            this.color = color;
+        }
+
+        @Override
+        public int height() {
+            return 10;
+        }
+
+        @Override
+        public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, List<Hover> hovers) {
+            if (w != cutWidth) {
+                cutWidth = w;
+                shown = AntScreen.cut(font, text, w);
+                List<Component> wrapped = new ArrayList<>();
+                if (!shown.equals(text)) {
+                    font.getSplitter().splitLines(text, 220, Style.EMPTY).forEach(part -> wrapped.add(Component.literal(part.getString())));
+                }
+                lines = wrapped;
+            }
+            graphics.text(font, shown, x, y, color, false);
+            if (!lines.isEmpty()) {
+                hovers.add(new Hover(x, y - 1, font.width(shown), 10, lines));
+            }
+        }
+    }
+
+    /** A wrapped line with a coloured mark on the first line of its entry: a colony's problem or note, coloured by how bad it is. */
+    private record Marked(FormattedCharSequence text, int color, boolean first) implements Row {
+        @Override
+        public int height() {
+            return 10;
+        }
+
+        @Override
+        public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, List<Hover> hovers) {
+            if (first) {
+                graphics.fill(x, y - 1, x + 2, y + 8, color);
+            }
+            graphics.text(font, text, x + 5, y, color, false);
+        }
+    }
+
+    /** A thin bar of how full something is, under the line it belongs to. */
+    private record Bar(double fill, int color) implements Row {
+        @Override
+        public int height() {
+            return 5;
+        }
+
+        @Override
+        public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, List<Hover> hovers) {
+            graphics.fill(x, y, x + w, y + 2, 0xFF06121A);
+            graphics.fill(x, y, x + (int) Math.round(w * Math.clamp(fill, 0, 1)), y + 2, color);
+        }
+    }
+
+    /** A tooltip with {@code first} on top, unless it already starts with that text. */
+    private static List<Component> withFirst(Component first, List<Component> tip) {
+        if (!tip.isEmpty() && tip.getFirst().getString().equals(first.getString())) {
+            return tip;
+        }
+        List<Component> lines = new ArrayList<>(tip.size() + 1);
+        lines.add(first);
+        lines.addAll(tip);
+        return lines;
     }
 
     private final List<Row> rows = new ArrayList<>();
@@ -145,6 +238,8 @@ public final class InfoPanel {
         }
     }
 
+    private static final Pattern BLOCK_SUFFIX = Pattern.compile("_blocks?$");
+
     /** A climate's floor blocks in families: a family is the last word of the blocks' names, after dropping "block". */
     static Map<String, List<ItemStack>> floorFamilies(Climate climate) {
         Map<String, List<ItemStack>> families = new LinkedHashMap<>();
@@ -153,7 +248,7 @@ public final class InfoPanel {
             if (stack.isEmpty()) {
                 continue;
             }
-            String name = BuiltInRegistries.BLOCK.getKey(block.value()).getPath().replaceAll("_blocks?$", "");
+            String name = BLOCK_SUFFIX.matcher(BuiltInRegistries.BLOCK.getKey(block.value()).getPath()).replaceAll("");
             families.computeIfAbsent(name.substring(name.lastIndexOf('_') + 1), key -> new ArrayList<>()).add(stack);
         }
         return families;
@@ -204,12 +299,22 @@ public final class InfoPanel {
                         Component.translatable("climate.antcolonies." + floor.getSerializedName())), DIM);
             }
         }
-        // Where it lives and what it eats.
+        // Where it lives, then what it eats.
         rows.add(new Gap(3));
-        text(font, where(id, data), DIM);
+        whereToFind(font, id, data);
+        rows.add(new Gap(3));
         String diet = data.needsSpecialFood() ? Component.translatable("book.antcolonies.diet_special", data.diet().specialKind()).getString()
                 : Component.translatable("book.antcolonies.diet").getString();
         text(font, Component.literal(diet + String.format(Locale.ROOT, " (x%.2f)", data.diet().consumption())), DIM);
+        if (data.needsSpecialFood()) {
+            // The items that give its special food, each with its name.
+            List<ItemStack> foods = specialFoodItems(data.diet().specialKind());
+            List<List<Component>> tips = new ArrayList<>();
+            for (ItemStack food : foods) {
+                tips.add(List.of(food.getHoverName(), Component.translatable("book.antcolonies.special_food").withStyle(ChatFormatting.GRAY)));
+            }
+            icons(foods, tips);
+        }
         // What its workers find, or what its farmers grow.
         rows.add(new Gap(3));
         if (data.makesLiquid()) {
@@ -229,7 +334,7 @@ public final class InfoPanel {
                 }
                 tip.add(Component.translatable("info.antcolonies.liquid.rate",
                         String.format(Locale.ROOT, "%.2f", liquid.rate())).withStyle(ChatFormatting.DARK_GRAY));
-                rows.add(new ItemLine(droplet, font.split(line, width - 20).getFirst(), ACCENT, tip));
+                rows.add(new ItemLine(droplet, line, ACCENT, tip));
             } else {
                 text(font, Component.translatable("status.antcolonies.no_droplet"), BAD);
             }
@@ -273,7 +378,7 @@ public final class InfoPanel {
                 if (research != null && !ClientResearch.view().knowsResearch(research.id())) {
                     // A species mutation nobody here has researched: it is there, but not named.
                     rows.add(new ItemLine(new ItemStack(ModItems.GENETIC_LAB.get()),
-                            font.split(Component.translatable("info.antcolonies.mutation.unknown"), width - 20).getFirst(), DIM,
+                            Component.translatable("info.antcolonies.mutation.unknown"), DIM,
                             List.of(Component.translatable("info.antcolonies.mutation.unknown"),
                                     ClientResearch.hint(research.id(), research.research()).copy().withStyle(ChatFormatting.GRAY),
                                     Component.translatable(research.research().tier().translationKey()).withStyle(ChatFormatting.DARK_AQUA))));
@@ -294,7 +399,7 @@ public final class InfoPanel {
                 evolution.dimension().ifPresent(dimension -> tip.add(Component.translatable(research != null
                         ? "info.antcolonies.mutation.dimension" : "tooltip.antcolonies.species.evolves_in",
                         Tooltips.dimension(dimension)).withStyle(ChatFormatting.RED)));
-                rows.add(new ItemLine(item, font.split(line, width - 20).getFirst(), ACCENT, tip));
+                rows.add(new ItemLine(item, line, ACCENT, tip));
             }
         }
     }
@@ -338,37 +443,84 @@ public final class InfoPanel {
         };
     }
 
-    /** Where a species is found: the biomes of its spawn tag by name, or that it is not out in the wild. */
-    private static Component where(Identifier id, AntSpecies data) {
+    /** The names of the biomes a species lives in, A to Z; empty when it is not wild or the tag is not known here. */
+    static List<String> biomeNames(AntSpecies data) {
         var registries = ClientSpecies.registries();
+        List<String> names = new ArrayList<>();
         if (data.spawn().isEmpty() || registries == null) {
-            return Component.translatable("book.antcolonies.not_wild");
+            return names;
         }
-        MutableComponent biomes = Component.empty();
-        int listed = 0;
-        int total = 0;
-        var tag = registries.lookupOrThrow(Registries.BIOME).get(data.spawn().get());
-        if (tag.isPresent()) {
-            for (Holder<Biome> biome : tag.get()) {
-                total++;
-                if (listed < 4 && biome.unwrapKey().isPresent()) {
-                    biomes.append(listed == 0 ? Component.empty() : Component.literal(", "))
-                            .append(Component.translatable(Util.makeDescriptionId("biome", biome.unwrapKey().get().identifier())));
-                    listed++;
-                }
+        registries.lookupOrThrow(Registries.BIOME).get(data.spawn().get()).ifPresent(tag -> {
+            for (Holder<Biome> biome : tag) {
+                biome.unwrapKey().ifPresent(key -> names.add(Component.translatable(Util.makeDescriptionId("biome", key.identifier())).getString()));
             }
-        }
-        if (listed == 0) {
-            return Component.translatable("book.antcolonies.wild", data.spawn().get().location().getPath().replace('_', ' '));
-        }
-        if (total > listed) {
-            biomes.append(Component.translatable("tooltip.antcolonies.species.more", total - listed));
-        }
-        return Component.translatable("book.antcolonies.wild", biomes);
+        });
+        names.sort(String.CASE_INSENSITIVE_ORDER);
+        return names;
     }
 
+    /** Where a species is found, in one line: the biomes of its spawn tag by name, or that it is not out in the wild. */
+    static String wildIn(AntSpecies data) {
+        if (data.spawn().isEmpty()) {
+            return Component.translatable("book.antcolonies.not_wild").getString();
+        }
+        List<String> names = biomeNames(data);
+        String biomes = names.isEmpty() ? data.spawn().get().location().getPath().replace('_', ' ') : String.join(", ", names);
+        return Component.translatable("book.antcolonies.wild", biomes).getString();
+    }
+
+    /** The nest block a species lives in, or empty: species with no nest of their own move into others (nest dwellers). */
+    static ItemStack nestBlock(Identifier species) {
+        if (!AntColonies.MODID.equals(species.getNamespace())) {
+            return ItemStack.EMPTY;
+        }
+        var nest = ModBlocks.NESTS.get(species.getPath());
+        return nest == null ? ItemStack.EMPTY : new ItemStack(nest.get());
+    }
+
+    /** A species that lives in any wild nest standing in its biomes. */
+    static boolean nestDweller(Identifier species) {
+        return ModRegistries.lookup(ClientSpecies.registries(), ModRegistries.SPECIES)
+                .flatMap(lookup -> lookup.get(WildNestBlockEntity.NEST_DWELLERS))
+                .map(set -> set.stream().anyMatch(holder -> holder.unwrapKey().map(key -> key.identifier().equals(species)).orElse(false)))
+                .orElse(false);
+    }
+
+    /** Where to find a wild species: its biomes (cut, whole on hover) and the nest it lives in; one line for any other. */
+    private void whereToFind(Font font, Identifier id, AntSpecies data) {
+        if (data.spawn().isEmpty()) {
+            text(font, Component.translatable("book.antcolonies.not_wild"), DIM);
+            return;
+        }
+        text(font, Component.translatable("book.antcolonies.where"), TEXT);
+        rows.add(new CutText(wildIn(data), DIM));
+        ItemStack nest = nestBlock(id);
+        if (!nest.isEmpty()) {
+            rows.add(new ItemLine(nest, Component.translatable("book.antcolonies.nest_block", nest.getHoverName()), DIM,
+                    List.of(nest.getHoverName(), Component.translatable("book.antcolonies.nest_block.hint").withStyle(ChatFormatting.GRAY))));
+        } else if (nestDweller(id)) {
+            text(font, Component.translatable("book.antcolonies.nest_dweller"), DIM);
+        }
+    }
+
+    /** The items that give a kind of special food ("mineral", "crystal", "nether"), found once per panel. */
+    List<ItemStack> specialFoodItems(String kind) {
+        return specialFoods.computeIfAbsent(kind, key -> {
+            List<ItemStack> list = new ArrayList<>();
+            for (Item item : BuiltInRegistries.ITEM) {
+                ModDataMaps.AntFood food = item.builtInRegistryHolder().getData(ModDataMaps.ANT_FOOD);
+                if (food != null && key.equals(food.specialKind()) && food.special() > 0) {
+                    list.add(new ItemStack(item));
+                }
+            }
+            return list;
+        });
+    }
+
+    private final Map<String, List<ItemStack>> specialFoods = new HashMap<>();
+
     private static Component speciesOrUnknown(Identifier species, Knowledge knowledge) {
-        return knowledge.knowsSpecies(species) ? Tooltips.species(species) : Component.translatable("book.antcolonies.unknown.name");
+        return knowledge.knowsSpecies(ClientSpecies.registries(), species) ? Tooltips.species(species) : Component.translatable("book.antcolonies.unknown.name");
     }
 
     /**
@@ -389,7 +541,7 @@ public final class InfoPanel {
             case NATURAL -> {
                 text(font, Component.translatable("book.antcolonies.unknown.natural"), TEXT);
                 rows.add(new Gap(2));
-                text(font, where(id, data), DIM);
+                whereToFind(font, id, data);
                 evolvesFrom(font, id, knowledge);
             }
             case HYBRID -> {
@@ -430,7 +582,7 @@ public final class InfoPanel {
                         Component.translatable("info.antcolonies.evolution.feed", item.getHoverName()).withStyle(ChatFormatting.GRAY)));
                 evolution.dimension().ifPresent(dimension -> tip.add(Component.translatable("tooltip.antcolonies.species.evolves_in",
                         Tooltips.dimension(dimension)).withStyle(ChatFormatting.RED)));
-                rows.add(new ItemLine(item, font.split(line, width - 20).getFirst(), DIM, tip));
+                rows.add(new ItemLine(item, line, DIM, tip));
             }
         }));
     }
@@ -453,7 +605,7 @@ public final class InfoPanel {
                     Tooltips.dimension(dimension)).withStyle(ChatFormatting.RED)));
             tip.add(Component.translatable(knowledge.hasAnalysed(evolution.from()) ? "book.antcolonies.compatibility.analysed"
                     : "book.antcolonies.compatibility.not_analysed").withStyle(ChatFormatting.DARK_AQUA));
-            rows.add(new ItemLine(item, font.split(line, width - 20).getFirst(), ACCENT, tip));
+            rows.add(new ItemLine(item, line, ACCENT, tip));
         }));
     }
 
@@ -505,10 +657,10 @@ public final class InfoPanel {
             for (Cost catalyst : research.catalysts()) {
                 ItemStack stack = catalyst.ingredient().items().findFirst().map(ItemStack::new).orElse(ItemStack.EMPTY);
                 Component line = Component.translatable("book.antcolonies.research.catalyst", catalyst.count() + "x " + stack.getHoverName().getString());
-                rows.add(new ItemLine(stack, font.split(line, width - 20).getFirst(), DIM, List.of(stack.getHoverName())));
+                rows.add(new ItemLine(stack, line, DIM, List.of(stack.getHoverName())));
             }
-            text(font, Component.translatable(knowledge.knowsSpecies(target) ? "book.antcolonies.research.complete"
-                    : "book.antcolonies.researched.make"), knowledge.knowsSpecies(target) ? GOOD : DIM);
+            text(font, Component.translatable(knowledge.knowsSpecies(ClientSpecies.registries(), target) ? "book.antcolonies.research.complete"
+                    : "book.antcolonies.researched.make"), knowledge.knowsSpecies(ClientSpecies.registries(), target) ? GOOD : DIM);
         } else {
             Identifier id = research.mutation().get();
             text(font, Component.translatable("book.antcolonies.research.gene", Component.translatable(Mutation.translationKey(id))), TEXT);
@@ -518,7 +670,7 @@ public final class InfoPanel {
                 Cost catalyst = mutation.catalyst().get();
                 ItemStack stack = catalyst.ingredient().items().findFirst().map(ItemStack::new).orElse(ItemStack.EMPTY);
                 Component line = Component.translatable("book.antcolonies.research.takes", catalyst.count() + "x " + stack.getHoverName().getString());
-                rows.add(new ItemLine(stack, font.split(line, width - 20).getFirst(), DIM, List.of(stack.getHoverName())));
+                rows.add(new ItemLine(stack, line, DIM, List.of(stack.getHoverName())));
             }
             rows.add(new Gap(2));
             text(font, Component.translatable("book.antcolonies.research.on_editing"), DIM);
@@ -545,7 +697,7 @@ public final class InfoPanel {
             boolean researched = knowledge.knowsResearch(option.research().id());
             if (!researched) {
                 rows.add(new ItemLine(new ItemStack(ModItems.GENETIC_LAB.get()),
-                        font.split(Component.translatable("info.antcolonies.mutation.unknown"), width - 20).getFirst(), DIM,
+                        Component.translatable("info.antcolonies.mutation.unknown"), DIM,
                         List.of(Component.translatable("book.antcolonies.research.not_researched").withStyle(ChatFormatting.RED),
                                 ClientResearch.hint(option.research().id(), option.research().research()).copy().withStyle(ChatFormatting.GRAY),
                                 Component.translatable(option.research().research().tier().translationKey()).withStyle(ChatFormatting.DARK_AQUA))));
@@ -567,7 +719,7 @@ public final class InfoPanel {
                     : Component.translatable("book.antcolonies.compatibility.scan").withStyle(ChatFormatting.DARK_GRAY));
             evolution.dimension().ifPresent(dimension -> tip.add(Component.translatable("info.antcolonies.mutation.dimension",
                     Tooltips.dimension(dimension)).withStyle(ChatFormatting.RED)));
-            rows.add(new ItemLine(item, font.split(line, width - 20).getFirst(), ACCENT, tip));
+            rows.add(new ItemLine(item, line, ACCENT, tip));
         }
         if (!natural.isEmpty()) {
             rows.add(new Gap(3));
@@ -583,7 +735,7 @@ public final class InfoPanel {
                             Math.round(evolution.chance() * 100), evolution.guaranteedAfter()).withStyle(ChatFormatting.GRAY)));
             evolution.dimension().ifPresent(dimension -> tip.add(Component.translatable("tooltip.antcolonies.species.evolves_in",
                     Tooltips.dimension(dimension)).withStyle(ChatFormatting.RED)));
-            rows.add(new ItemLine(item, font.split(line, width - 20).getFirst(), 0xFF7FD08A, tip));
+            rows.add(new ItemLine(item, line, 0xFF7FD08A, tip));
         }
         // The crosses it takes part in: the partner is named once it is known.
         boolean header = false;
@@ -620,7 +772,7 @@ public final class InfoPanel {
             if (liquid != null && liquid.available()) {
                 ItemStack droplet = new ItemStack(liquid.dropletItem().get());
                 Component line = Component.translatable("info.antcolonies.liquid.makes", droplet.getHoverName());
-                rows.add(new ItemLine(droplet, font.split(line, width - 20).getFirst(), ACCENT, List.of(droplet.getHoverName(),
+                rows.add(new ItemLine(droplet, line, ACCENT, List.of(droplet.getHoverName(),
                         Component.translatable("info.antcolonies.liquid.rate", String.format(Locale.ROOT, "%.2f", liquid.rate()))
                                 .withStyle(ChatFormatting.GRAY))));
             } else {
@@ -655,7 +807,7 @@ public final class InfoPanel {
             rows.add(new Gap(3));
             ItemStack signature = new ItemStack(data.signature().get());
             Component line = Component.translatable("book.antcolonies.production.upgrades");
-            rows.add(new ItemLine(signature, font.split(line, width - 20).getFirst(), TEXT, List.of(signature.getHoverName(),
+            rows.add(new ItemLine(signature, line, TEXT, List.of(signature.getHoverName(),
                     Component.translatable("book.antcolonies.production.signature").withStyle(ChatFormatting.GRAY))));
             for (String kind : List.of("extraction", "processing", "efficiency")) {
                 text(font, Component.literal(" ").append(Component.translatable("upgrade." + id.getNamespace() + "." + id.getPath() + "." + kind)), DIM);
@@ -667,6 +819,45 @@ public final class InfoPanel {
     public void note(Font font, String key, int width) {
         begin("note:" + key, width);
         text(font, Component.translatable(key), DIM);
+    }
+
+    // --- Free lists (the Formicarium's Detailed Overview) ---
+
+    /** Starts a list of the rows below; its scroll stays while {@code key} does. */
+    public void startList(Object key, int width) {
+        begin(key, width);
+    }
+
+    /** A heading, with a little room above it when rows come before. */
+    public void heading(Font font, Component text) {
+        if (!rows.isEmpty()) {
+            rows.add(new Gap(3));
+        }
+        text(font, text, TITLE);
+    }
+
+    /** A line of text, wrapped: nothing is cut. */
+    public void line(Font font, Component text, int color) {
+        text(font, text, color);
+    }
+
+    /** An entry with a coloured mark, wrapped and indented under its mark. */
+    public void marked(Font font, Component text, int color) {
+        boolean first = true;
+        for (FormattedCharSequence line : font.split(text, width - 5)) {
+            rows.add(new Marked(line, color, first));
+            first = false;
+        }
+    }
+
+    /** A thin bar of how full something is. */
+    public void bar(double fill, int color) {
+        rows.add(new Bar(fill, color));
+    }
+
+    /** Scrolls the list to a row (for the in-game showcase); it is kept within the list when drawn. */
+    public void scrollTo(int row) {
+        scroll = Math.max(0, row);
     }
 
     // --- How to play ---
@@ -687,6 +878,185 @@ public final class InfoPanel {
             text(font, Component.literal(paragraph), TEXT);
             rows.add(new Gap(4));
         }
+        if (page.equals(TREE_PAGE)) {
+            speciesTree(font);
+        }
+    }
+
+    // --- The Species Tree page ---
+
+    /** The guide page that draws the species tree under its text. */
+    static final String TREE_PAGE = "tree";
+    private static final int TREE_STEP = 9;
+    private static final int TREE_DEPTH = 8;
+    private static final int TREE_LINE = 0xFF33495A;
+
+    /** One way to a species: from what, how (feeding, the laboratory, a cross), the icon that says so and the hover. */
+    private record Branch(Identifier species, ItemStack how, List<Component> tip) {}
+
+    /** One species in the tree: its depth, the ancestors' lines running past it, how it is come by (an icon) and its name. */
+    private record TreeRow(int depth, boolean[] lines, boolean last, ItemStack how, int chip, boolean met, boolean named, String name,
+                           int color, List<Component> tip) implements Row {
+        @Override
+        public int height() {
+            return 10;
+        }
+
+        @Override
+        public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, List<Hover> hovers) {
+            // Plain grey lines, stopping short of the icons and the names.
+            for (int d = 0; d < depth - 1; d++) {
+                if (lines[d]) {
+                    graphics.fill(x + d * TREE_STEP + 3, y, x + d * TREE_STEP + 4, y + 10, TREE_LINE);
+                }
+            }
+            int cx = x + depth * TREE_STEP;
+            if (depth > 0) {
+                int lx = x + (depth - 1) * TREE_STEP + 3;
+                graphics.fill(lx, y, lx + 1, last ? y + 5 : y + 10, TREE_LINE);
+                graphics.fill(lx + 1, y + 4, cx - 1, y + 5, TREE_LINE);
+            }
+            if (!how.isEmpty()) {
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(cx, y);
+                graphics.pose().scale(0.5F, 0.5F);
+                graphics.item(how, 0, 0);
+                graphics.pose().popMatrix();
+                cx += 9;
+            }
+            if (met) {
+                graphics.fill(cx, y + 1, cx + 6, y + 7, chip);
+            } else {
+                // A silhouette, as in the book's list: an empty chip, lit at the edge once its mutation is researched.
+                graphics.fill(cx, y + 1, cx + 6, y + 7, named ? 0xFF4FE3FF : 0xFF2B4A5A);
+                graphics.fill(cx + 1, y + 2, cx + 5, y + 6, 0xFF0A1A24);
+            }
+            String shown = AntScreen.cut(font, name, x + w - (cx + 8));
+            graphics.text(font, shown, cx + 8, y, color, false);
+            hovers.add(new Hover(x + depth * TREE_STEP, y - 1, w - depth * TREE_STEP, 10, tip));
+        }
+    }
+
+    /** Whether the reader may see a species' name: met (or wild), or its mutation researched. */
+    private static boolean named(Identifier species, Knowledge knowledge) {
+        var registries = ClientSpecies.registries();
+        if (knowledge.knowsSpecies(registries, species)) {
+            return true;
+        }
+        Researches.Entry research = Researches.forSpecies(registries, species);
+        return research != null && knowledge.knowsResearch(research.id());
+    }
+
+    private static Component nameOf(Identifier species, Knowledge knowledge) {
+        return named(species, knowledge) ? Tooltips.species(species) : Component.translatable("book.antcolonies.unknown.name");
+    }
+
+    /** Wild species at the roots, A to Z, and under each what it becomes; a species' branches are shown once, the rest come last. */
+    private void speciesTree(Font font) {
+        var registries = ClientSpecies.registries();
+        Knowledge knowledge = ClientResearch.view();
+        Map<Identifier, List<Branch>> children = new HashMap<>();
+        ModRegistries.lookup(registries, ModRegistries.EVOLUTION).ifPresent(lookup -> lookup.listElements().forEach(holder -> {
+            Evolution evolution = holder.value();
+            if (ModRegistries.species(registries, evolution.to()) == null) {
+                return;
+            }
+            ItemStack item = evolution.item().items().findFirst().map(ItemStack::new).orElse(ItemStack.EMPTY);
+            Researches.Entry research = Researches.forSpecies(registries, evolution.to());
+            List<Component> tip = new ArrayList<>();
+            tip.add(nameOf(evolution.to(), knowledge));
+            tip.add(Component.translatable("info.antcolonies.evolves_from", nameOf(evolution.from(), knowledge)).withStyle(ChatFormatting.GRAY));
+            if (research == null) {
+                tip.add(Component.translatable("info.antcolonies.evolution.feed", item.getHoverName()).withStyle(ChatFormatting.GRAY));
+                tip.add(Component.translatable("info.antcolonies.evolution.needs", evolution.minStage(), evolution.minPopulation(),
+                        Math.round(evolution.chance() * 100), evolution.guaranteedAfter()).withStyle(ChatFormatting.DARK_GRAY));
+            } else if (knowledge.knowsResearch(research.id())) {
+                tip.add(Component.translatable("info.antcolonies.mutation.lab", evolution.labAmount(), item.getHoverName()).withStyle(ChatFormatting.GRAY));
+                tip.add(Component.translatable("info.antcolonies.mutation.needs", evolution.minStage()).withStyle(ChatFormatting.DARK_GRAY));
+            } else {
+                tip.add(Component.translatable("info.antcolonies.mutation.unknown").withStyle(ChatFormatting.GRAY));
+                tip.add(ClientResearch.hint(research.id(), research.research()).copy().withStyle(ChatFormatting.DARK_GRAY));
+            }
+            evolution.dimension().ifPresent(dimension -> tip.add(Component.translatable(research != null
+                    ? "info.antcolonies.mutation.dimension" : "tooltip.antcolonies.species.evolves_in", Tooltips.dimension(dimension))
+                    .withStyle(ChatFormatting.RED)));
+            ItemStack how = research == null ? item : new ItemStack(ModItems.GENETIC_LAB.get());
+            children.computeIfAbsent(evolution.from(), key -> new ArrayList<>()).add(new Branch(evolution.to(), how, tip));
+        }));
+        ItemStack chamber = new ItemStack(ModBlocks.STRUCTURES.get(StructureKind.QUEEN_CHAMBER).get());
+        ModRegistries.lookup(registries, ModRegistries.HYBRID).ifPresent(lookup -> lookup.listElements().forEach(holder -> {
+            Hybrid hybrid = holder.value();
+            if (ModRegistries.species(registries, hybrid.result()) == null) {
+                return;
+            }
+            List<Component> tip = List.of(nameOf(hybrid.result(), knowledge),
+                    Component.translatable("origin.antcolonies.hybrid").withStyle(ChatFormatting.GRAY),
+                    Component.translatable("book.antcolonies.unknown.cross", nameOf(hybrid.first(), knowledge), nameOf(hybrid.second(), knowledge))
+                            .withStyle(ChatFormatting.GRAY));
+            children.computeIfAbsent(hybrid.first(), key -> new ArrayList<>()).add(new Branch(hybrid.result(), chamber, tip));
+            if (!hybrid.second().equals(hybrid.first())) {
+                children.computeIfAbsent(hybrid.second(), key -> new ArrayList<>()).add(new Branch(hybrid.result(), chamber, tip));
+            }
+        }));
+        // Feeding first, then the laboratory, then crosses; in each, by id (an unknown species' place gives nothing away).
+        for (List<Branch> list : children.values()) {
+            list.sort(Comparator.<Branch, Integer>comparing(branch -> branch.how().is(chamber.getItem()) ? 2
+                    : branch.how().is(ModItems.GENETIC_LAB.get()) ? 1 : 0).thenComparing(branch -> branch.species().toString()));
+        }
+        List<Holder.Reference<AntSpecies>> all = new ArrayList<>(ClientSpecies.all());
+        all.sort(Comparator.comparing(entry -> Tooltips.species(entry.key().identifier()).getString(), String.CASE_INSENSITIVE_ORDER));
+        Set<Identifier> placed = new HashSet<>();
+        rows.add(new Gap(2));
+        for (Holder.Reference<AntSpecies> entry : all) {
+            if (entry.value().spawn().isPresent()) {
+                Identifier id = entry.key().identifier();
+                List<Component> tip = List.of(nameOf(id, knowledge), Component.literal(wildIn(entry.value())).withStyle(ChatFormatting.GRAY));
+                treeRow(id, ItemStack.EMPTY, tip, 0, new boolean[TREE_DEPTH], true, children, placed, knowledge);
+            }
+        }
+        boolean header = false;
+        for (Holder.Reference<AntSpecies> entry : all) {
+            Identifier id = entry.key().identifier();
+            if (placed.contains(id)) {
+                continue;
+            }
+            if (!header) {
+                rows.add(new Gap(4));
+                text(font, Component.translatable("book.antcolonies.tree.other"), DIM);
+                header = true;
+            }
+            List<Component> tip = List.of(nameOf(id, knowledge), Component.translatable(SpeciesOrigin.of(registries, id).translationKey())
+                    .withStyle(ChatFormatting.GRAY));
+            treeRow(id, ItemStack.EMPTY, tip, 0, new boolean[TREE_DEPTH], true, children, placed, knowledge);
+        }
+    }
+
+    private void treeRow(Identifier id, ItemStack how, List<Component> tip, int depth, boolean[] lines, boolean last,
+                         Map<Identifier, List<Branch>> children, Set<Identifier> placed, Knowledge knowledge) {
+        boolean again = !placed.add(id);
+        boolean named = named(id, knowledge);
+        boolean met = knowledge.knowsSpecies(ClientSpecies.registries(), id);
+        AntSpecies data = ClientSpecies.get(id);
+        int chip = data == null ? 0xFF2B4A5A : 0xFF000000 | data.look().gaster();
+        List<Branch> next = again || depth >= TREE_DEPTH - 1 ? List.of() : children.getOrDefault(id, List.of());
+        List<Component> hover = again && !children.getOrDefault(id, List.of()).isEmpty()
+                ? withLast(tip, Component.translatable("book.antcolonies.tree.again").withStyle(ChatFormatting.DARK_GRAY)) : tip;
+        rows.add(new TreeRow(depth, lines.clone(), last, how, chip, met, named, nameOf(id, knowledge).getString(),
+                !named ? DIM : met ? TEXT : TITLE, hover));
+        for (int i = 0; i < next.size(); i++) {
+            Branch branch = next.get(i);
+            boolean[] below = lines.clone();
+            if (depth > 0) {
+                below[depth - 1] = !last;
+            }
+            treeRow(branch.species(), branch.how(), branch.tip(), depth + 1, below, i == next.size() - 1, children, placed, knowledge);
+        }
+    }
+
+    private static List<Component> withLast(List<Component> tip, Component last) {
+        List<Component> lines = new ArrayList<>(tip);
+        lines.add(last);
+        return lines;
     }
 
     // --- Drawing ---
@@ -753,9 +1123,12 @@ public final class InfoPanel {
     }
 
 
+    /** Rows a notch of the mouse wheel moves the page: a few at a time, as long pages like the Species Tree need. */
+    private static final int ROWS_PER_NOTCH = 3;
+
     public boolean scroll(double amount) {
         int before = scroll;
-        scroll = Math.clamp(scroll - (int) Math.signum(amount), 0, maxScroll());
+        scroll = Math.clamp(scroll - (int) Math.signum(amount) * ROWS_PER_NOTCH, 0, maxScroll());
         return scroll != before;
     }
 

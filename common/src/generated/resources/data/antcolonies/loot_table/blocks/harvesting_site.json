@@ -10,6 +10,16 @@
       "entries": [
         {
           "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:copy_components",
+              "include": [
+                "antcolonies:glass_dye",
+                "antcolonies:frame_wood"
+              ],
+              "source": "block_entity"
+            }
+          ],
           "name": "antcolonies:harvesting_site"
         }
       ],

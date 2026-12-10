@@ -28,13 +28,19 @@ public final class ClientResearch {
     private static Knowledge personal = Knowledge.EMPTY;
     private static Optional<Knowledge> team = Optional.empty();
     private static Knowledge view = Knowledge.EMPTY;
+    /** Goes up each time what the player knows is replaced: screens that show it make their rows again. */
+    private static int version;
 
     public static void accept(KnowledgePayload payload) {
         personal = payload.personal();
         team = payload.team();
         view = team.map(personal::union).orElse(personal);
+        version++;
         for (KnowledgePayload.News news : payload.news()) {
-            announce(news);
+            // Species of the wild are known from the start: meeting one is no news.
+            if (news.kind() != Knowledge.Kind.SPECIES || !Knowledge.wild(ClientSpecies.registries(), news.id())) {
+                announce(news);
+            }
         }
     }
 
@@ -42,6 +48,16 @@ public final class ClientResearch {
         personal = Knowledge.EMPTY;
         team = Optional.empty();
         view = Knowledge.EMPTY;
+        version++;
+    }
+
+    public static int version() {
+        return version;
+    }
+
+    /** Whether the player knows a species: met by them or their team, or one of the wild ones everybody knows. */
+    public static boolean knowsSpecies(Identifier species) {
+        return view.knowsSpecies(ClientSpecies.registries(), species);
     }
 
     /** Everything the player can use: their own knowledge and their team's. */

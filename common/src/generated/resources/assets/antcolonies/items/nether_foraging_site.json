@@ -1,83 +1,2669 @@
 {
   "model": {
-    "type": "minecraft:composite",
-    "models": [
+    "type": "minecraft:select",
+    "property": "antcolonies:frame_wood",
+    "cases": [
       {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/nether_foraging_site"
+        "when": "spruce",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:display_context",
+          "cases": [
+            {
+              "when": "gui",
+              "model": {
+                "type": "minecraft:condition",
+                "property": "minecraft:has_component",
+                "component": "antcolonies:glass_dye",
+                "on_true": {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/nether_foraging_site_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/stain",
+                      "tints": [
+                        {
+                          "type": "antcolonies:glass_dye",
+                          "default": -1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "on_false": {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/case_icon/nether_foraging_site_spruce"
+                }
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:condition",
+            "property": "minecraft:has_component",
+            "component": "antcolonies:glass_dye",
+            "on_true": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_active"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_west_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_east_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_west_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_east_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_north_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_south_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_west_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_east_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_north_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_south_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_west_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_east_spruce"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_north"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_east"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_south"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_west"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_up"
+                    }
+                  ]
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/stain_case",
+                  "tints": [
+                    {
+                      "type": "antcolonies:glass_dye",
+                      "default": -1
+                    }
+                  ]
+                }
+              ]
+            },
+            "on_false": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_spruce"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_active"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_west_spruce"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_east_spruce"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_west_spruce"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_east_spruce"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_north_spruce"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_south_spruce"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_west_spruce"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_east_spruce"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_north_spruce"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_south_spruce"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_west_spruce"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_east_spruce"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_up"
+                }
+              ]
+            }
+          }
+        }
       },
       {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/nether_foraging_site_active"
+        "when": "birch",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:display_context",
+          "cases": [
+            {
+              "when": "gui",
+              "model": {
+                "type": "minecraft:condition",
+                "property": "minecraft:has_component",
+                "component": "antcolonies:glass_dye",
+                "on_true": {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/nether_foraging_site_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/stain",
+                      "tints": [
+                        {
+                          "type": "antcolonies:glass_dye",
+                          "default": -1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "on_false": {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/case_icon/nether_foraging_site_birch"
+                }
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:condition",
+            "property": "minecraft:has_component",
+            "component": "antcolonies:glass_dye",
+            "on_true": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_active"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_west_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_east_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_west_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_east_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_north_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_south_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_west_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_east_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_north_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_south_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_west_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_east_birch"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_north"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_east"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_south"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_west"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_up"
+                    }
+                  ]
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/stain_case",
+                  "tints": [
+                    {
+                      "type": "antcolonies:glass_dye",
+                      "default": -1
+                    }
+                  ]
+                }
+              ]
+            },
+            "on_false": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_birch"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_active"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_west_birch"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_east_birch"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_west_birch"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_east_birch"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_north_birch"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_south_birch"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_west_birch"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_east_birch"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_north_birch"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_south_birch"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_west_birch"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_east_birch"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_up"
+                }
+              ]
+            }
+          }
+        }
       },
       {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/north_west"
+        "when": "jungle",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:display_context",
+          "cases": [
+            {
+              "when": "gui",
+              "model": {
+                "type": "minecraft:condition",
+                "property": "minecraft:has_component",
+                "component": "antcolonies:glass_dye",
+                "on_true": {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/nether_foraging_site_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/stain",
+                      "tints": [
+                        {
+                          "type": "antcolonies:glass_dye",
+                          "default": -1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "on_false": {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/case_icon/nether_foraging_site_jungle"
+                }
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:condition",
+            "property": "minecraft:has_component",
+            "component": "antcolonies:glass_dye",
+            "on_true": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_active"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_west_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_east_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_west_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_east_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_north_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_south_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_west_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_east_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_north_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_south_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_west_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_east_jungle"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_north"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_east"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_south"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_west"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_up"
+                    }
+                  ]
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/stain_case",
+                  "tints": [
+                    {
+                      "type": "antcolonies:glass_dye",
+                      "default": -1
+                    }
+                  ]
+                }
+              ]
+            },
+            "on_false": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_jungle"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_active"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_west_jungle"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_east_jungle"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_west_jungle"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_east_jungle"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_north_jungle"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_south_jungle"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_west_jungle"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_east_jungle"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_north_jungle"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_south_jungle"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_west_jungle"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_east_jungle"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_up"
+                }
+              ]
+            }
+          }
+        }
       },
       {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/north_east"
+        "when": "acacia",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:display_context",
+          "cases": [
+            {
+              "when": "gui",
+              "model": {
+                "type": "minecraft:condition",
+                "property": "minecraft:has_component",
+                "component": "antcolonies:glass_dye",
+                "on_true": {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/nether_foraging_site_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/stain",
+                      "tints": [
+                        {
+                          "type": "antcolonies:glass_dye",
+                          "default": -1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "on_false": {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/case_icon/nether_foraging_site_acacia"
+                }
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:condition",
+            "property": "minecraft:has_component",
+            "component": "antcolonies:glass_dye",
+            "on_true": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_active"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_west_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_east_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_west_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_east_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_north_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_south_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_west_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_east_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_north_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_south_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_west_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_east_acacia"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_north"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_east"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_south"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_west"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_up"
+                    }
+                  ]
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/stain_case",
+                  "tints": [
+                    {
+                      "type": "antcolonies:glass_dye",
+                      "default": -1
+                    }
+                  ]
+                }
+              ]
+            },
+            "on_false": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_acacia"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_active"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_west_acacia"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_east_acacia"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_west_acacia"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_east_acacia"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_north_acacia"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_south_acacia"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_west_acacia"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_east_acacia"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_north_acacia"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_south_acacia"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_west_acacia"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_east_acacia"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_up"
+                }
+              ]
+            }
+          }
+        }
       },
       {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/south_west"
+        "when": "dark_oak",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:display_context",
+          "cases": [
+            {
+              "when": "gui",
+              "model": {
+                "type": "minecraft:condition",
+                "property": "minecraft:has_component",
+                "component": "antcolonies:glass_dye",
+                "on_true": {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/nether_foraging_site_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/stain",
+                      "tints": [
+                        {
+                          "type": "antcolonies:glass_dye",
+                          "default": -1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "on_false": {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/case_icon/nether_foraging_site_dark_oak"
+                }
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:condition",
+            "property": "minecraft:has_component",
+            "component": "antcolonies:glass_dye",
+            "on_true": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_active"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_west_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_east_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_west_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_east_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_north_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_south_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_west_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_east_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_north_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_south_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_west_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_east_dark_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_north"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_east"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_south"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_west"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_up"
+                    }
+                  ]
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/stain_case",
+                  "tints": [
+                    {
+                      "type": "antcolonies:glass_dye",
+                      "default": -1
+                    }
+                  ]
+                }
+              ]
+            },
+            "on_false": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_dark_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_active"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_west_dark_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_east_dark_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_west_dark_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_east_dark_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_north_dark_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_south_dark_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_west_dark_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_east_dark_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_north_dark_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_south_dark_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_west_dark_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_east_dark_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_up"
+                }
+              ]
+            }
+          }
+        }
       },
       {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/south_east"
+        "when": "mangrove",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:display_context",
+          "cases": [
+            {
+              "when": "gui",
+              "model": {
+                "type": "minecraft:condition",
+                "property": "minecraft:has_component",
+                "component": "antcolonies:glass_dye",
+                "on_true": {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/nether_foraging_site_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/stain",
+                      "tints": [
+                        {
+                          "type": "antcolonies:glass_dye",
+                          "default": -1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "on_false": {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/case_icon/nether_foraging_site_mangrove"
+                }
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:condition",
+            "property": "minecraft:has_component",
+            "component": "antcolonies:glass_dye",
+            "on_true": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_active"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_west_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_east_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_west_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_east_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_north_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_south_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_west_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_east_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_north_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_south_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_west_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_east_mangrove"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_north"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_east"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_south"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_west"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_up"
+                    }
+                  ]
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/stain_case",
+                  "tints": [
+                    {
+                      "type": "antcolonies:glass_dye",
+                      "default": -1
+                    }
+                  ]
+                }
+              ]
+            },
+            "on_false": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_mangrove"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_active"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_west_mangrove"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_east_mangrove"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_west_mangrove"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_east_mangrove"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_north_mangrove"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_south_mangrove"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_west_mangrove"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_east_mangrove"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_north_mangrove"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_south_mangrove"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_west_mangrove"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_east_mangrove"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_up"
+                }
+              ]
+            }
+          }
+        }
       },
       {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/up_north"
+        "when": "cherry",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:display_context",
+          "cases": [
+            {
+              "when": "gui",
+              "model": {
+                "type": "minecraft:condition",
+                "property": "minecraft:has_component",
+                "component": "antcolonies:glass_dye",
+                "on_true": {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/nether_foraging_site_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/stain",
+                      "tints": [
+                        {
+                          "type": "antcolonies:glass_dye",
+                          "default": -1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "on_false": {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/case_icon/nether_foraging_site_cherry"
+                }
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:condition",
+            "property": "minecraft:has_component",
+            "component": "antcolonies:glass_dye",
+            "on_true": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_active"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_west_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_east_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_west_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_east_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_north_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_south_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_west_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_east_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_north_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_south_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_west_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_east_cherry"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_north"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_east"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_south"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_west"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_up"
+                    }
+                  ]
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/stain_case",
+                  "tints": [
+                    {
+                      "type": "antcolonies:glass_dye",
+                      "default": -1
+                    }
+                  ]
+                }
+              ]
+            },
+            "on_false": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_cherry"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_active"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_west_cherry"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_east_cherry"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_west_cherry"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_east_cherry"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_north_cherry"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_south_cherry"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_west_cherry"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_east_cherry"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_north_cherry"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_south_cherry"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_west_cherry"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_east_cherry"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_up"
+                }
+              ]
+            }
+          }
+        }
       },
       {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/up_south"
+        "when": "pale_oak",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:display_context",
+          "cases": [
+            {
+              "when": "gui",
+              "model": {
+                "type": "minecraft:condition",
+                "property": "minecraft:has_component",
+                "component": "antcolonies:glass_dye",
+                "on_true": {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/nether_foraging_site_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/stain",
+                      "tints": [
+                        {
+                          "type": "antcolonies:glass_dye",
+                          "default": -1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "on_false": {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/case_icon/nether_foraging_site_pale_oak"
+                }
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:condition",
+            "property": "minecraft:has_component",
+            "component": "antcolonies:glass_dye",
+            "on_true": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_active"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_west_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_east_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_west_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_east_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_north_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_south_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_west_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_east_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_north_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_south_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_west_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_east_pale_oak"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_north"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_east"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_south"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_west"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_up"
+                    }
+                  ]
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/stain_case",
+                  "tints": [
+                    {
+                      "type": "antcolonies:glass_dye",
+                      "default": -1
+                    }
+                  ]
+                }
+              ]
+            },
+            "on_false": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_pale_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_active"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_west_pale_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_east_pale_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_west_pale_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_east_pale_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_north_pale_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_south_pale_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_west_pale_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_east_pale_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_north_pale_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_south_pale_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_west_pale_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_east_pale_oak"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_up"
+                }
+              ]
+            }
+          }
+        }
       },
       {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/up_west"
+        "when": "bamboo",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:display_context",
+          "cases": [
+            {
+              "when": "gui",
+              "model": {
+                "type": "minecraft:condition",
+                "property": "minecraft:has_component",
+                "component": "antcolonies:glass_dye",
+                "on_true": {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/nether_foraging_site_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/stain",
+                      "tints": [
+                        {
+                          "type": "antcolonies:glass_dye",
+                          "default": -1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "on_false": {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/case_icon/nether_foraging_site_bamboo"
+                }
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:condition",
+            "property": "minecraft:has_component",
+            "component": "antcolonies:glass_dye",
+            "on_true": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_active"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_west_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_east_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_west_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_east_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_north_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_south_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_west_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_east_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_north_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_south_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_west_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_east_bamboo"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_north"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_east"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_south"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_west"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_up"
+                    }
+                  ]
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/stain_case",
+                  "tints": [
+                    {
+                      "type": "antcolonies:glass_dye",
+                      "default": -1
+                    }
+                  ]
+                }
+              ]
+            },
+            "on_false": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_bamboo"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_active"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_west_bamboo"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_east_bamboo"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_west_bamboo"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_east_bamboo"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_north_bamboo"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_south_bamboo"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_west_bamboo"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_east_bamboo"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_north_bamboo"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_south_bamboo"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_west_bamboo"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_east_bamboo"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_up"
+                }
+              ]
+            }
+          }
+        }
       },
       {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/up_east"
+        "when": "crimson",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:display_context",
+          "cases": [
+            {
+              "when": "gui",
+              "model": {
+                "type": "minecraft:condition",
+                "property": "minecraft:has_component",
+                "component": "antcolonies:glass_dye",
+                "on_true": {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/nether_foraging_site_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/stain",
+                      "tints": [
+                        {
+                          "type": "antcolonies:glass_dye",
+                          "default": -1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "on_false": {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/case_icon/nether_foraging_site_crimson"
+                }
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:condition",
+            "property": "minecraft:has_component",
+            "component": "antcolonies:glass_dye",
+            "on_true": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_active"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_west_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_east_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_west_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_east_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_north_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_south_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_west_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_east_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_north_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_south_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_west_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_east_crimson"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_north"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_east"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_south"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_west"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_up"
+                    }
+                  ]
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/stain_case",
+                  "tints": [
+                    {
+                      "type": "antcolonies:glass_dye",
+                      "default": -1
+                    }
+                  ]
+                }
+              ]
+            },
+            "on_false": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_crimson"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_active"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_west_crimson"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_east_crimson"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_west_crimson"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_east_crimson"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_north_crimson"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_south_crimson"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_west_crimson"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_east_crimson"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_north_crimson"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_south_crimson"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_west_crimson"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_east_crimson"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_up"
+                }
+              ]
+            }
+          }
+        }
       },
       {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/down_north"
-      },
-      {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/down_south"
-      },
-      {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/down_west"
-      },
-      {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/down_east"
-      },
-      {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/glass_north"
-      },
-      {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/glass_east"
-      },
-      {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/glass_south"
-      },
-      {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/glass_west"
-      },
-      {
-        "type": "minecraft:model",
-        "model": "antcolonies:block/frame/glass_up"
+        "when": "warped",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:display_context",
+          "cases": [
+            {
+              "when": "gui",
+              "model": {
+                "type": "minecraft:condition",
+                "property": "minecraft:has_component",
+                "component": "antcolonies:glass_dye",
+                "on_true": {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/nether_foraging_site_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/case_icon/stain",
+                      "tints": [
+                        {
+                          "type": "antcolonies:glass_dye",
+                          "default": -1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "on_false": {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/case_icon/nether_foraging_site_warped"
+                }
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:condition",
+            "property": "minecraft:has_component",
+            "component": "antcolonies:glass_dye",
+            "on_true": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:composite",
+                  "models": [
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/nether_foraging_site_active"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_west_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/north_east_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_west_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/south_east_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_north_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_south_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_west_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/up_east_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_north_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_south_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_west_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/down_east_warped"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_north"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_east"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_south"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_west"
+                    },
+                    {
+                      "type": "minecraft:model",
+                      "model": "antcolonies:block/frame/glass_up"
+                    }
+                  ]
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/stain_case",
+                  "tints": [
+                    {
+                      "type": "antcolonies:glass_dye",
+                      "default": -1
+                    }
+                  ]
+                }
+              ]
+            },
+            "on_false": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_warped"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_active"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_west_warped"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_east_warped"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_west_warped"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_east_warped"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_north_warped"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_south_warped"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_west_warped"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_east_warped"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_north_warped"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_south_warped"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_west_warped"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_east_warped"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_up"
+                }
+              ]
+            }
+          }
+        }
       }
-    ]
+    ],
+    "fallback": {
+      "type": "minecraft:select",
+      "property": "minecraft:display_context",
+      "cases": [
+        {
+          "when": "gui",
+          "model": {
+            "type": "minecraft:condition",
+            "property": "minecraft:has_component",
+            "component": "antcolonies:glass_dye",
+            "on_true": {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/case_icon/nether_foraging_site"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/case_icon/stain",
+                  "tints": [
+                    {
+                      "type": "antcolonies:glass_dye",
+                      "default": -1
+                    }
+                  ]
+                }
+              ]
+            },
+            "on_false": {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/case_icon/nether_foraging_site"
+            }
+          }
+        }
+      ],
+      "fallback": {
+        "type": "minecraft:condition",
+        "property": "minecraft:has_component",
+        "component": "antcolonies:glass_dye",
+        "on_true": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:composite",
+              "models": [
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/nether_foraging_site_active"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/north_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/south_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/up_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/down_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_north"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_east"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_south"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_west"
+                },
+                {
+                  "type": "minecraft:model",
+                  "model": "antcolonies:block/frame/glass_up"
+                }
+              ]
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/stain_case",
+              "tints": [
+                {
+                  "type": "antcolonies:glass_dye",
+                  "default": -1
+                }
+              ]
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/nether_foraging_site"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/nether_foraging_site_active"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/north_west"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/north_east"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/south_west"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/south_east"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/up_north"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/up_south"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/up_west"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/up_east"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/down_north"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/down_south"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/down_west"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/down_east"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/glass_north"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/glass_east"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/glass_south"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/glass_west"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "antcolonies:block/frame/glass_up"
+            }
+          ]
+        }
+      }
+    }
   }
 }

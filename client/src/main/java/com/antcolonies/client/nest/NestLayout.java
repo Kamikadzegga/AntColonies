@@ -23,7 +23,9 @@ public final class NestLayout {
 
     public enum Kind {
         FORMICARIUM, NEST_CHAMBER, FORAGING_SITE, HUNTING_GROUND, HARVESTING_SITE, STORAGE, QUEEN_CHAMBER, NETHER_FORAGING_SITE,
-        END_FORAGING_SITE, COLONY_CONNECTOR, LIQUID_CHAMBER
+        END_FORAGING_SITE, COLONY_CONNECTOR, LIQUID_CHAMBER,
+        /** The colony decorations (DecorKind), named alike. */
+        TUNNEL_GALLERY, FUNGUS_GARDEN, SEED_LARDER, CRYSTAL_GROTTO
     }
 
     public enum Spot {
@@ -132,6 +134,11 @@ public final class NestLayout {
     //   f a fungus            b bones                    r a full Liquid Ant hangs here
     //   l the pool            o portal frame             p portal                   g the pheromone gland
     //   h a shaft going down
+    // The decorations':
+    //   v moss on the floor      u small pale mushrooms     n an ochre mushroom        U the big brown mushroom
+    //   y moss hanging from the ceiling                     a roots through the ceiling   t dug soil
+    //   d the great heap of seeds (about this cell)         D a heap of kernels        j a heap of pips
+    //   x, X a small or a big stand of crystals on the floor            z, Z the same from the ceiling
 
     private static final String[] QUEEN_SMALL = {
             "..####..",
@@ -222,7 +229,34 @@ public final class NestLayout {
              "#########",
              "#########",
              "#########",
-             ".lllllll."}};
+             ".lllllll."},
+            // Tunnel Gallery: three levels of tunnels joined by shafts, two of them with a nook; roots and dug soil.
+            {"...###a##...",
+             "..#t######..",
+             "..#......#..",
+             "#######t####",
+             "#....#....#.",
+             "#..a###...#.",
+             "###t#######."},
+            // Fungus Garden: a floor of moss with three kinds of mushroom in it, moss hanging from the ceiling.
+            {".####yy#y.",
+             "##########",
+             "##########",
+             "##########",
+             "vvUvvnvvuv"},
+            // Seed Larder: the great heap, and a smaller heap of other seeds at either side.
+            {"...######...",
+             ".##########.",
+             "############",
+             "############",
+             "#D###d####j#"},
+            // Crystal Grotto: stands of crystals on the floor and under the ceiling.
+            {"..#Z##z#..",
+             ".########.",
+             "##########",
+             "##########",
+             "##########",
+             "#x#x##X#x#"}};
 
     private NestLayout(Kind kind, long seed, int[] gates, int stage) {
         this.kind = kind;
@@ -392,7 +426,6 @@ public final class NestLayout {
             Node hub = nodes.get(main);
             int index = nodes.size();
             int[] cell = hub.cells.get(random.nextInt(hub.cells.size()));
-            features.add(new Feature('H', cell[0], cell[1], index));
             nodes.add(new Node(Spot.SOURCE, cell[0] + 0.5F, cell[1] + 0.5F, -1));
             edges.add(new Edge(index, main, List.of(new float[] {cell[0] + 0.5F, cell[1] + 0.5F}, new float[] {hub.u, hub.v})));
             return;
@@ -404,7 +437,6 @@ public final class NestLayout {
                 int cell = (bestY + dv) * N + bestX + du;
                 carved[cell] = true;
                 owner[cell] = -3;
-                features.add(new Feature('H', bestX + du, bestY + dv, index));
                 starts.add(new int[] {bestX + du, bestY + dv});
             }
         }

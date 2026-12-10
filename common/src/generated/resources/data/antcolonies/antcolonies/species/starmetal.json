@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "any",
+  "soil": "dark",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -24,11 +25,11 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 30
+        "weight": 10
       },
       {
         "tag": "c:ingots/starmetal",
-        "weight": 1,
+        "weight": 5,
         "min_stage": 3,
         "special": true
       }

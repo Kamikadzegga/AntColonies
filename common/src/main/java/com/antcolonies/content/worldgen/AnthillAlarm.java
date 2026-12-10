@@ -15,6 +15,7 @@ import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.jspecify.annotations.Nullable;
@@ -37,8 +38,9 @@ public final class AnthillAlarm {
 
     private AnthillAlarm() {}
 
+    /** Players an anthill never turns on: creative, spectators, and machines acting as a player (their ants could never find them). */
     public static boolean exempt(Player player) {
-        return player.isCreative() || player.isSpectator();
+        return player.isCreative() || player.isSpectator() || player instanceof FakePlayer;
     }
 
     /** Alarms every ant of the anthill at the player (and extends an alarm already on); returns how many were alarmed. */

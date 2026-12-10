@@ -12,6 +12,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.HugeMushroomBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -34,6 +35,8 @@ public class NestGround extends PlacementModifier {
     private static final int ROOFED_SCAN = 32;
     /** Kept clear of a roofed dimension's bottom and roof. */
     private static final int ROOFED_MARGIN = 8;
+    /** How far down through a huge mushroom (cap, the air under it, stem) the ground is looked for. */
+    private static final int MUSHROOM_SCAN = 32;
 
     /** The share of the spots it is offered that it takes: under 1 thins the nests out. */
     private final double chance;
@@ -56,6 +59,16 @@ public class NestGround extends PlacementModifier {
         DimensionType dimension = level.dimensionType();
         if (!dimension.hasCeiling()) {
             pos.setY(context.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, origin.getX(), origin.getZ()));
+            if (level.getBlockState(pos.below()).getBlock() instanceof HugeMushroomBlock) {
+                // A huge mushroom is looked through, as the heightmap looks through leaves: the nest stands on the ground.
+                for (int step = 0; step < MUSHROOM_SCAN && pos.getY() > context.getMinY(); step++) {
+                    BlockState under = level.getBlockState(pos.below());
+                    if (!(under.getBlock() instanceof HugeMushroomBlock) && !free(under)) {
+                        break;
+                    }
+                    pos.move(Direction.DOWN);
+                }
+            }
             return pos.getY() > context.getMinY() && fits(level, pos) ? Stream.of(pos.immutable()) : Stream.empty();
         }
         int low = dimension.minY() + ROOFED_MARGIN;

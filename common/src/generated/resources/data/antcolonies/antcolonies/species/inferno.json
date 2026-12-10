@@ -37,7 +37,12 @@
     "targets": [
       {
         "entity": "minecraft:blaze",
-        "weight": 35
+        "weight": 35,
+        "trophy": {
+          "item": "minecraft:blaze_rod",
+          "chance": 0.25,
+          "min_stage": 1
+        }
       },
       {
         "entity": "minecraft:magma_cube",
@@ -70,5 +75,5 @@
     "eggs": 0.9,
     "growth": 1.0
   },
-  "signature_item": "minecraft:blaze_powder"
+  "signature_item": "minecraft:magma_cream"
 }

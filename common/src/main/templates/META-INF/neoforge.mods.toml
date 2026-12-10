@@ -12,6 +12,8 @@ displayURL="https://github.com/Kamikadzegga/AntColonies"
 iconFile="icon.png"
 iconBlur=false
 bannerFile="logo.png"
+# Older NeoForge builds read only logoFile for the same picture.
+logoFile="logo.png"
 description='''
 Build a civilization, one ant at a time. Catch wild ants, raise Queens in living Formicariums,
 surround each with a ring of chambers, put workers to foraging, farming and hunting, evolve your

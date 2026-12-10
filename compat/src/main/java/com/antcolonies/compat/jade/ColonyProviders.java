@@ -1,12 +1,18 @@
 package com.antcolonies.compat.jade;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 import com.antcolonies.AntColonies;
+import com.antcolonies.colony.liquid.LiquidKind;
+import com.antcolonies.colony.liquid.LiquidKinds;
 import com.antcolonies.colony.model.ForagingMode;
 import com.antcolonies.colony.model.StructureKind;
 import com.antcolonies.colony.network.ConnectorNote;
 import com.antcolonies.content.blockentity.CentrifugeBlockEntity;
+import com.antcolonies.content.blockentity.DecorBlockEntity;
 import com.antcolonies.content.blockentity.GeneratorBlockEntity;
 import com.antcolonies.content.blockentity.GeneticLabBlockEntity;
 import com.antcolonies.content.blockentity.HomeNestBlockEntity;
@@ -19,6 +25,7 @@ import com.antcolonies.colony.genetics.Trait;
 import com.antcolonies.content.item.Tooltips;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -37,11 +44,10 @@ import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.IServerDataProvider;
 import snownee.jade.api.ITooltip;
 import snownee.jade.api.config.IPluginConfig;
+import org.jspecify.annotations.Nullable;
 
 /** The Jade providers: for each block a server half (the numbers) and a client half (the lines), sharing one id. */
 final class ColonyProviders {
-    private static final int MAX_STATUS_LINES = 3;
-
     static final Server TERRARIUM_DATA = new Server("terrarium") {
         @Override
         public void appendServerData(CompoundTag data, BlockAccessor accessor) {
@@ -56,7 +62,8 @@ final class ColonyProviders {
             data.putLong("housing", colony.stats().adultCapacity());
             double capacity = colony.stats().foodCapacity();
             data.putInt("food", capacity <= 0 ? 0 : (int) Math.round(Math.min(1, colony.food() / capacity) * 100));
-            data.putInt("status", colony.status());
+            // The feed slot's own note too, as the Formicarium's screen shows it.
+            data.putInt("status", colony.status() | terrarium.feedStatus());
         }
 
     };
@@ -82,7 +89,7 @@ final class ColonyProviders {
             int food = data.getIntOr("food", 0);
             tooltip.add(Component.translatable("jade.antcolonies.food", food)
                     .withStyle(food < 10 ? ChatFormatting.RED : food < 30 ? ChatFormatting.GOLD : ChatFormatting.GRAY));
-            statuses(tooltip, data.getIntOr("status", 0), true);
+            statuses(tooltip, data.getIntOr("status", 0), true, species);
         }
     };
 
@@ -134,7 +141,7 @@ final class ColonyProviders {
                 return;
             }
             if (!data.getBooleanOr("linked", false)) {
-                tooltip.add(Component.translatable(data.getBooleanOr("contested", false) ? "status.antcolonies.two_colonies"
+                tooltip.add(Component.translatable(data.getBooleanOr("contested", false) ? "gui.antcolonies.contested"
                         : "status.antcolonies.missing_connection").withStyle(ChatFormatting.RED));
                 return;
             }
@@ -146,11 +153,18 @@ final class ColonyProviders {
                 String[] itemModes = {"off", "send", "receive"};
                 int foodMode = Math.clamp(data.getIntOr("food_mode", 0), 0, 2);
                 int itemMode = Math.clamp(data.getIntOr("item_mode", 0), 0, 2);
+                // What moved a minute: a short line each for food and items (not one line as wide as the screen).
                 tooltip.add(connectorLine("food", foodModes[foodMode], foodMode, data.getIntOr("food_note", 0)));
+                if (foodMode != 0) {
+                    tooltip.add(Component.translatable("gui.antcolonies.network.flow", rate(data.getDoubleOr("food_in", 0)),
+                            rate(data.getDoubleOr("food_out", 0))).withStyle(ChatFormatting.GRAY));
+                }
                 tooltip.add(connectorLine("items", itemModes[itemMode], itemMode, data.getIntOr("item_note", 0)));
-                tooltip.add(Component.translatable("gui.antcolonies.connector.flow", data.getIntOr("members", 0),
-                        rate(data.getDoubleOr("food_in", 0)), rate(data.getDoubleOr("food_out", 0)),
-                        rate(data.getDoubleOr("items_in", 0)), rate(data.getDoubleOr("items_out", 0))).withStyle(ChatFormatting.GRAY));
+                if (itemMode != 0) {
+                    tooltip.add(Component.translatable("gui.antcolonies.network.item_flow", rate(data.getDoubleOr("items_in", 0)),
+                            rate(data.getDoubleOr("items_out", 0))).withStyle(ChatFormatting.GRAY));
+                }
+                tooltip.add(Component.translatable("gui.antcolonies.connector.colonies", data.getIntOr("members", 0)).withStyle(ChatFormatting.GRAY));
             }
             if (data.contains("mode")) {
                 tooltip.add(Component.translatable(ForagingMode.byId(data.getIntOr("mode", 0)).translationKey())
@@ -170,7 +184,39 @@ final class ColonyProviders {
                             : "gui.antcolonies.site.rate", rate(rate)).withStyle(ChatFormatting.GRAY));
                 }
             }
-            statuses(tooltip, data.getIntOr("status", 0), false);
+            statuses(tooltip, data.getIntOr("status", 0), false, null);
+        }
+    };
+
+    static final Server DECOR_DATA = new Server("decor") {
+        @Override
+        public void appendServerData(CompoundTag data, BlockAccessor accessor) {
+            if (!(accessor.getBlockEntity() instanceof DecorBlockEntity decor)) {
+                return;
+            }
+            BlockPos home = decor.terrarium();
+            data.putBoolean("linked", home != null);
+            if (home != null && accessor.getLevel().getBlockEntity(home) instanceof TerrariumBlockEntity terrarium && terrarium.colony().hasQueen()) {
+                data.putString("species", terrarium.colony().species().toString());
+            }
+        }
+    };
+
+    /** A decorative block: its colony, and nothing else (it does nothing else). */
+    static final Client DECOR = new Client("decor") {
+        @Override
+        public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
+            CompoundTag data = accessor.getServerData();
+            if (!data.contains("linked")) {
+                return;
+            }
+            if (!data.getBooleanOr("linked", false)) {
+                tooltip.add(Component.translatable("status.antcolonies.missing_connection").withStyle(ChatFormatting.RED));
+                return;
+            }
+            Identifier species = Identifier.tryParse(data.getStringOr("species", ""));
+            tooltip.add((species == null ? Component.translatable("jade.antcolonies.decor.colony")
+                    : Component.translatable("jade.antcolonies.decor.species", Tooltips.species(species))).withStyle(ChatFormatting.GRAY));
         }
     };
 
@@ -357,19 +403,25 @@ final class ColonyProviders {
         }
     }
 
-    /** Problems in red, notes in gold, "Working" in green (not shown for a Terrarium: its sites say it). */
-    private static void statuses(ITooltip tooltip, int flags, boolean hideWorking) {
-        int lines = 0;
-        for (ColonyStatus status : ColonyStatus.of(flags)) {
-            if (lines >= MAX_STATUS_LINES) {
-                break;
-            }
+    /**
+     * Problems in red first, then notes in gold, "Working" in green (not shown for a Terrarium: its sites say it): the
+     * Formicarium screen's order. Liquid Ants whose fluid is gone name the mod they need.
+     */
+    private static void statuses(ITooltip tooltip, int flags, boolean hideWorking, @Nullable Identifier species) {
+        List<ColonyStatus> list = new ArrayList<>(ColonyStatus.of(flags));
+        list.sort((a, b) -> Boolean.compare(b.problem(), a.problem()));
+        for (ColonyStatus status : list) {
             if (hideWorking && status == ColonyStatus.WORKING) {
                 continue;
             }
-            MutableComponent line = Component.translatable(status.translationKey()).withStyle(status.color());
-            tooltip.add(line);
-            lines++;
+            MutableComponent line = Component.translatable(status.translationKey());
+            LiquidKind kind = status == ColonyStatus.UNKNOWN_SPECIES && species != null ? LiquidKinds.bySpecies(species) : null;
+            if (kind != null) {
+                String mods = kind.sources().stream().map(source -> Component.translatable("mod.antcolonies." + source.mod()).getString())
+                        .distinct().collect(Collectors.joining(" / "));
+                line = Component.translatable("gui.antcolonies.liquid.missing", mods);
+            }
+            tooltip.add(line.withStyle(status.color()));
         }
     }
 
@@ -396,6 +448,9 @@ final class ColonyProviders {
     }
 
     private static String rate(double perMinute) {
+        if (perMinute < 0.0005) {
+            return "0"; // not "0.000"
+        }
         return perMinute >= 100 ? String.format(Locale.ROOT, "%.0f", perMinute)
                 : String.format(Locale.ROOT, perMinute >= 10 ? "%.1f" : perMinute >= 0.1 ? "%.2f" : "%.3f", perMinute);
     }

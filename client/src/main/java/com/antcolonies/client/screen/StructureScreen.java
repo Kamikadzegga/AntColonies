@@ -3,6 +3,7 @@ package com.antcolonies.client.screen;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 import com.antcolonies.colony.breeding.Hybrid;
 import com.antcolonies.colony.breeding.QueenRearing;
@@ -176,29 +177,44 @@ public class StructureScreen extends AntScreen<StructureMenu> {
                 y = lines(graphics, needs, x, y, StructureMenu.inventoryY(kind) - 20, BAD);
             }
         }
-        // Problems and work state: under the link line. Slotted structures have room for one line above their slots.
+        // Problems and work state: under the link line, problems first. Slotted structures have room for one line above their slots.
         int line = slotted ? 28 : y;
         int last = slotted ? 28 : StructureMenu.inventoryY(kind) - 20;
-        for (ColonyStatus flag : ColonyStatus.of(status)) {
-            if (line > last) {
-                break;
+        List<ColonyStatus> flags = new ArrayList<>(ColonyStatus.of(status));
+        if (kind.expedition()) {
+            flags.remove(ColonyStatus.INCOMPATIBLE_SPECIES); // said above, with the species it needs
+        }
+        flags.sort((a, b) -> Boolean.compare(b.problem(), a.problem()));
+        int room = line > last ? 0 : (last - line) / 9 + 1;
+        for (int i = 0; i < flags.size() && i < room; i++) {
+            ColonyStatus flag = flags.get(i);
+            int color = flag == ColonyStatus.WORKING ? GOOD : flag.problem() ? BAD : WARN;
+            if (i == room - 1 && flags.size() > room) {
+                // The last line that fits: this one cut short, how many more follow, and all of them whole on hover.
+                String more = " +" + (flags.size() - room);
+                String shown = cut(font, statusLine(flag), 170 - font.width(more));
+                label(graphics, shown, x, line, color);
+                label(graphics, more, x + font.width(shown), line, DIM);
+                hoverText(x, line - 1, 170, 10, flags.subList(i, flags.size()).stream().map(this::statusLine).collect(Collectors.joining("\n")));
+            } else {
+                label(graphics, fit(statusLine(flag), 170), x, line, color); // whole on hover
             }
-            if (kind.expedition() && flag == ColonyStatus.INCOMPATIBLE_SPECIES) {
-                continue; // said above, with the species it needs
-            }
-            String full = Component.translatable(flag.translationKey()).getString();
-            if (flag == ColonyStatus.INCOMPATIBLE_SPECIES) {
-                // Which ants: a Liquid Chamber takes only Liquid Ants, and Liquid Ants work only there.
-                AntSpecies species = colonySpecies();
-                if (kind == StructureKind.LIQUID_CHAMBER) {
-                    full = Component.translatable("gui.antcolonies.liquid.needs").getString();
-                } else if (species != null && species.liquidOnly()) {
-                    full = Component.translatable("gui.antcolonies.liquid.only").getString();
-                }
-            }
-            label(graphics, fit(full, 170), x, line, flag == ColonyStatus.WORKING ? GOOD : flag.problem() ? BAD : WARN); // whole on hover
             line += 9;
         }
+    }
+
+    /** A status as its line says it; for wrong ants, which ants: a Liquid Chamber takes only Liquid Ants, and they work only there. */
+    private String statusLine(ColonyStatus flag) {
+        if (flag == ColonyStatus.INCOMPATIBLE_SPECIES) {
+            AntSpecies species = colonySpecies();
+            if (kind == StructureKind.LIQUID_CHAMBER) {
+                return Component.translatable("gui.antcolonies.liquid.needs").getString();
+            }
+            if (species != null && species.liquidOnly()) {
+                return Component.translatable("gui.antcolonies.liquid.only").getString();
+            }
+        }
+        return Component.translatable(flag.translationKey()).getString();
     }
 
     private String linkLine(boolean linked) {
@@ -249,9 +265,12 @@ public class StructureScreen extends AntScreen<StructureMenu> {
         double rate = menu.data(StructureBlockEntity.DATA_RATE) / 10_000.0;
         String rateKey = hunting ? "gui.antcolonies.site.hunt_rate" : kind == StructureKind.HARVESTING_SITE ? "gui.antcolonies.site.food_rate"
                 : liquid ? "gui.antcolonies.site.droplet_rate" : "gui.antcolonies.site.rate";
-        label(graphics, Component.translatable(rateKey, rate(rate)), x, y, DIM);
+        // The rate keeps its whole text: the progress bar after it is narrower when the words are longer (at least 24 px).
+        String rateText = Component.translatable(rateKey, rate(rate)).getString();
+        int barX = Math.max(110, Math.min(font.width(rateText) + 4, 142));
+        label(graphics, fit(rateText, barX - 4), x, y, DIM);
         double progress = menu.data(StructureBlockEntity.DATA_PROGRESS) / 1000.0;
-        drawBar(graphics, leftPos + x + 110, topPos + y, 56, 8, progress, hunting ? 0xFFD05A3F : liquid ? liquidColor() : 0xFF3FD0A0);
+        drawBar(graphics, leftPos + x + barX, topPos + y, 166 - barX, 8, progress, hunting ? 0xFFD05A3F : liquid ? liquidColor() : 0xFF3FD0A0);
         return y + 11;
     }
 
@@ -417,7 +436,7 @@ public class StructureScreen extends AntScreen<StructureMenu> {
         for (int i = 0; i < length; i++) {
             // Shaft for the first 10 columns, then a head narrowing to a point.
             int half = i < 10 ? 1 : 4 - (i - 10);
-            int color = i < filled ? 0xFFE0B040 : 0xFF1E2E3A;
+            int color = i < filled ? 0xFFE0B040 : FAINT; // the empty arrow reads on the panel too
             graphics.fill(ax + i, ay - half, ax + i + 1, ay + half + 1, color);
         }
         label(graphics, fit(Component.translatable("gui.antcolonies.queen_chamber.slots").getString(), 170), x, 40, DIM);

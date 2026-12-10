@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "underground",
+  "soil": "dark",
   "diet": {
     "consumption": 1.4,
     "special_food": "crystal",
@@ -28,11 +29,11 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 12
+        "weight": 4
       },
       {
         "item": "minecraft:calcite",
-        "weight": 6,
+        "weight": 2,
         "min_stage": 2
       }
     ]

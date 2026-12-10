@@ -53,7 +53,7 @@ public record RosterPayload(List<Row> rows, int most) implements CustomPacketPay
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(TYPE, STREAM_CODEC, RosterPayload::handle);
+        event.registrar(AntColonies.NETWORK_VERSION).playToClient(TYPE, STREAM_CODEC, RosterPayload::handle);
     }
 
     private static void handle(RosterPayload payload, IPayloadContext context) {

@@ -23,7 +23,7 @@
       },
       {
         "item": "minecraft:netherrack",
-        "weight": 14
+        "weight": 4.667
       },
       {
         "item": "minecraft:magma_block",
@@ -31,7 +31,7 @@
       },
       {
         "item": "minecraft:basalt",
-        "weight": 6
+        "weight": 2
       },
       {
         "item": "minecraft:gunpowder",
@@ -40,7 +40,7 @@
       },
       {
         "tag": "antcolonies:foraging/sulfur_vents",
-        "weight": 0.5,
+        "weight": 2.5,
         "min_stage": 3,
         "special": true
       }

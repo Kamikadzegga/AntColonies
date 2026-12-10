@@ -28,11 +28,11 @@
       },
       {
         "item": "minecraft:netherrack",
-        "weight": 20
+        "weight": 6.667
       },
       {
         "item": "minecraft:netherite_scrap",
-        "weight": 2,
+        "weight": 10,
         "min_stage": 4,
         "special": true
       }

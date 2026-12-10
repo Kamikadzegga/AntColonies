@@ -23,11 +23,11 @@
       },
       {
         "item": "minecraft:sand",
-        "weight": 22
+        "weight": 7.333
       },
       {
         "item": "minecraft:gravel",
-        "weight": 12
+        "weight": 4
       }
     ]
   },

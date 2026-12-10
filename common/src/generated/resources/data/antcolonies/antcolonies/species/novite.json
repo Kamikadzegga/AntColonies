@@ -9,6 +9,7 @@
     "crystal": "#A88FA1"
   },
   "climate": "any",
+  "soil": "stone",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -23,11 +24,11 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 44
+        "weight": 14.667
       },
       {
         "tag": "c:ingots/novite",
-        "weight": 0.3,
+        "weight": 1.5,
         "min_stage": 3,
         "special": true
       }

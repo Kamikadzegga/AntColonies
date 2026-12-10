@@ -43,7 +43,7 @@ public record KnowledgePayload(Knowledge personal, Optional<Knowledge> team, Lis
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(TYPE, STREAM_CODEC, KnowledgePayload::handle);
+        event.registrar(AntColonies.NETWORK_VERSION).playToClient(TYPE, STREAM_CODEC, KnowledgePayload::handle);
     }
 
     private static void handle(KnowledgePayload payload, IPayloadContext context) {

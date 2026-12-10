@@ -22,7 +22,7 @@
     "outputs": [
       {
         "item": "minecraft:cobbled_deepslate",
-        "weight": 30
+        "weight": 10
       },
       {
         "item": "minecraft:gold_nugget",
@@ -30,17 +30,17 @@
       },
       {
         "item": "minecraft:tuff",
-        "weight": 20
+        "weight": 6.667
       },
       {
         "tag": "c:nuggets/allthemodium",
-        "weight": 165,
+        "weight": 363.3,
         "min_stage": 3,
         "special": true
       },
       {
         "tag": "c:raw_materials/allthemodium",
-        "weight": 3,
+        "weight": 9.1,
         "min_stage": 4,
         "special": true
       }

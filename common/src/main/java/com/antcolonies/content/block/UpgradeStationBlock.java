@@ -36,7 +36,7 @@ public class UpgradeStationBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof UpgradeStationBlockEntity station) {
-            player.openMenu(station, pos);
+            player.openMenu(station);
         }
         return InteractionResult.SUCCESS;
     }

@@ -35,7 +35,13 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.ai.control.MoveControl;
+import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -87,11 +93,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 import org.jspecify.annotations.Nullable;
 
 /** A wild ant, caught with Tweezers; its species comes from the biome it spawned in. */
-public class WildAnt extends PathfinderMob implements AntLike {
+public class WildAnt extends PathfinderMob implements AntLike, OwnableEntity {
     private static final EntityDataAccessor<String> DATA_SPECIES = SynchedEntityData.defineId(WildAnt.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Byte> DATA_CASTE = SynchedEntityData.defineId(WildAnt.class, EntityDataSerializers.BYTE);
 
@@ -110,15 +117,23 @@ public class WildAnt extends PathfinderMob implements AntLike {
     private final Map<UUID, Long> alarms = new HashMap<>();
     /** Whether any alarm is on (worked out once a tick, server side). */
     private boolean alarmed;
+    /** It left its anthill for another dimension: the anthill's hold that kept it in the world is gone. */
+    private boolean strayed;
 
     /** An anthill ant's rank: royal guards are bigger and stronger soldiers, the great Queen twice any Queen's size. */
     public enum Rank {
         NORMAL, ROYAL, GREAT_QUEEN;
 
+        /** One copy of values(), never changed: each call to values() makes a new array. */
+        private static final Rank[] BY_ID = values();
+
         static Rank byId(int id) {
-            return id >= 0 && id < values().length ? values()[id] : NORMAL;
+            return id >= 0 && id < BY_ID.length ? BY_ID[id] : NORMAL;
         }
     }
+
+    /** One copy of Caste.values() for {@link #caste()}, read many times a tick; never changed. */
+    private static final Caste[] CASTES = Caste.values();
 
     public static final int NEST_RANGE = 10;
     /** Crops and saplings an ant grows on one trip, like a bee's limit. */
@@ -144,7 +159,9 @@ public class WildAnt extends PathfinderMob implements AntLike {
                 .add(Attributes.MAX_HEALTH, 4.0)
                 .add(Attributes.MOVEMENT_SPEED, 0.28)
                 .add(Attributes.ATTACK_DAMAGE, 1.0)
-                .add(Attributes.FOLLOW_RANGE, 12.0);
+                .add(Attributes.FOLLOW_RANGE, 12.0)
+                // Only one with Ant Wings ever flies.
+                .add(Attributes.FLYING_SPEED, 0.5);
     }
 
     public static void registerSpawnPlacement(RegisterSpawnPlacementsEvent event) {
@@ -154,7 +171,9 @@ public class WildAnt extends PathfinderMob implements AntLike {
 
     public static boolean checkSpawnRules(EntityType<WildAnt> type, ServerLevelAccessor level, EntitySpawnReason reason, BlockPos pos,
                                           RandomSource random) {
-        if (reason == EntitySpawnReason.NATURAL && random.nextDouble() >= AntConfig.get(AntConfig.WILD_SPAWN_CHANCE)) {
+        // The chance thins out both the spawns of a new chunk and the later ones, so 0 turns wild ants off.
+        if ((reason == EntitySpawnReason.NATURAL || reason == EntitySpawnReason.CHUNK_GENERATION)
+                && random.nextDouble() >= AntConfig.get(AntConfig.WILD_SPAWN_CHANCE)) {
             return false;
         }
         BlockState below = level.getBlockState(pos.below());
@@ -179,11 +198,13 @@ public class WildAnt extends PathfinderMob implements AntLike {
         });
         goalSelector.addGoal(3, new ReturnToNestGoal());
         goalSelector.addGoal(3, new GuardPostGoal());
+        goalSelector.addGoal(3, new ReturnToRoomGoal());
         goalSelector.addGoal(4, new WorkLandGoal());
         goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.8) {
             @Override
             public boolean canUse() {
-                return !royalGuard() && super.canUse(); // a Royal Guard Ant keeps its post
+                // A Royal Guard Ant keeps its post, and one in the air stays up.
+                return !royalGuard() && !wings.airborne() && super.canUse();
             }
         });
         goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 4.0F));
@@ -191,7 +212,7 @@ public class WildAnt extends PathfinderMob implements AntLike {
         // An alarmed anthill goes for the players it is alarmed at, wherever they are in it.
         targetSelector.addGoal(0, new AlarmTargetGoal());
         // Hurting any ant of a group brings its soldiers.
-        targetSelector.addGoal(1, new HurtByTargetGoal(this).setAlertOthers(WildAnt.class));
+        targetSelector.addGoal(1, new AlertSoldiersGoal());
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
                 (target, level) -> guardian && caste() == Caste.SOLDIER && (!royalGuard() || atPost(target))));
     }
@@ -261,6 +282,50 @@ public class WildAnt extends PathfinderMob implements AntLike {
         }
     }
 
+    /**
+     * An anthill's ant outside its room with nothing to fight (after a chase, or carried off) walks straight back into
+     * it: a stroll alone only brings it back from near the room.
+     */
+    private class ReturnToRoomGoal extends Goal {
+        private int retry;
+
+        ReturnToRoomGoal() {
+            setFlags(EnumSet.of(Goal.Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            return anthill != null && hasHome() && !royalGuard() && !companion() && getTarget() == null && !isWithinHome();
+        }
+
+        /** It walks on a step into the room, so it doesn't stop on the very edge. */
+        @Override
+        public boolean canContinueToUse() {
+            double inside = Math.max(1, getHomeRadius() - 1);
+            return anthill != null && hasHome() && getTarget() == null
+                    && distanceToSqr(Vec3.atBottomCenterOf(getHomePosition())) > inside * inside;
+        }
+
+        @Override
+        public void start() {
+            retry = 0;
+        }
+
+        @Override
+        public void tick() {
+            if (--retry <= 0) {
+                retry = 20;
+                Vec3 at = Vec3.atBottomCenterOf(getHomePosition());
+                getNavigation().moveTo(at.x, at.y, at.z, 1.0);
+            }
+        }
+
+        @Override
+        public void stop() {
+            getNavigation().stop();
+        }
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
@@ -305,7 +370,7 @@ public class WildAnt extends PathfinderMob implements AntLike {
     @Override
     public Caste caste() {
         byte id = entityData.get(DATA_CASTE);
-        return id >= 0 && id < Caste.values().length ? Caste.values()[id] : Caste.WORKER;
+        return id >= 0 && id < CASTES.length ? CASTES[id] : Caste.WORKER;
     }
 
     public void setCaste(Caste caste) {
@@ -356,8 +421,11 @@ public class WildAnt extends PathfinderMob implements AntLike {
         if (reason != EntitySpawnReason.TRIGGERED && !companion()) {
             setSpecies(speciesFor(level, blockPosition(), getRandom()));
             double roll = getRandom().nextDouble();
-            setCaste(roll < AntConfig.get(AntConfig.WILD_QUEEN_CHANCE) ? Caste.QUEEN
-                    : roll < AntConfig.get(AntConfig.WILD_QUEEN_CHANCE) + AntConfig.get(AntConfig.WILD_SOLDIER_CHANCE) ? Caste.SOLDIER : Caste.WORKER);
+            // A spawner (a mob farm's too) makes workers and soldiers only, never a Queen.
+            double queen = EntitySpawnReason.isSpawner(reason) ? 0 : AntConfig.get(AntConfig.WILD_QUEEN_CHANCE);
+            setCaste(roll < queen ? Caste.QUEEN
+                    : roll < queen + AntConfig.get(AntConfig.WILD_SOLDIER_CHANCE) ? Caste.SOLDIER
+                    : Caste.WORKER);
         }
         return data;
     }
@@ -398,6 +466,12 @@ public class WildAnt extends PathfinderMob implements AntLike {
         output.putString("caste", caste().getSerializedName());
         output.putBoolean("guardian", guardian);
         output.putString("rank", rank().name().toLowerCase(Locale.ROOT));
+        if (guardian || anthill != null) {
+            output.store("anthill_level", Level.RESOURCE_KEY_CODEC, level().dimension());
+        }
+        if (strayed) {
+            output.putBoolean("strayed", true);
+        }
         if (anthill != null) {
             output.putLong("anthill", anthill.asLong());
         }
@@ -473,6 +547,44 @@ public class WildAnt extends PathfinderMob implements AntLike {
                 setRank(Rank.GREAT_QUEEN);
             }
         }
+        strayed = input.getBooleanOr("strayed", false);
+        // A copy in another dimension (it went through a portal) is no ant of that anthill any more; old saves name no dimension.
+        if (input.read("anthill_level", Level.RESOURCE_KEY_CODEC).filter(saved -> !saved.equals(level().dimension())).isPresent()) {
+            leaveAnthill();
+        }
+    }
+
+    /** Leaves its anthill for good: no guard, no alarm, no room to go back to, and it may despawn like any wild ant. */
+    private void leaveAnthill() {
+        boolean anthillAnt = guardian || anthill != null;
+        setGuardian(false);
+        anthill = null;
+        chamber = null;
+        alarms.clear();
+        alarmed = false;
+        if (rank() != Rank.NORMAL) {
+            // It left the Queen's guard; a new rank fills its health, which the trip did not.
+            float health = getHealth();
+            setRank(Rank.NORMAL);
+            setHealth(Math.min(health, getMaxHealth()));
+        }
+        if (anthillAnt && nest == null && wildNest == null) {
+            clearHome();
+            // Its anthill made it stay; nothing else does now.
+            strayed = true;
+        }
+    }
+
+    /** One that strayed from its anthill is kept only by what keeps any mob (a name tag, a lead, being recruited). */
+    @Override
+    public boolean isPersistenceRequired() {
+        return super.isPersistenceRequired() && !strayed;
+    }
+
+    @Override
+    public void setPersistenceRequired() {
+        strayed = false;
+        super.setPersistenceRequired();
     }
 
     public boolean guardian() {
@@ -487,7 +599,12 @@ public class WildAnt extends PathfinderMob implements AntLike {
 
     @Override
     public boolean canAttack(LivingEntity target) {
-        return hostileTo(target) && super.canAttack(target);
+        // The game lets no mob go for a ghast: a Guard Ant does, for the one its owner hit.
+        if (companion() && target instanceof Ghast) {
+            return target.canBeSeenAsEnemy();
+        }
+        // A Guard Ant bites back like a wolf, even at a player its wild kin leave alone.
+        return (companion() || hostileTo(target)) && super.canAttack(target);
     }
 
     /** Whether it would fight this one (whatever the difficulty): anyone not in a full Chitin set, or whom its anthill is alarmed at. */
@@ -529,15 +646,21 @@ public class WildAnt extends PathfinderMob implements AntLike {
         alarmed = true;
     }
 
+    /** An alarmed ant after a living intruder: only then may it leave its room. */
+    private boolean chasing() {
+        LivingEntity target = getTarget();
+        return alarmed && target != null && target.isAlive();
+    }
+
     @Override
     public boolean isWithinHome(BlockPos pos) {
-        // An alarmed ant chases an intruder anywhere; otherwise it keeps to its room.
-        return alarmed || super.isWithinHome(pos);
+        // An alarmed ant chases an intruder anywhere; otherwise (and once the chase is over) it keeps to its room.
+        return chasing() || super.isWithinHome(pos);
     }
 
     @Override
     public boolean isWithinHome(Vec3 pos) {
-        return alarmed || super.isWithinHome(pos);
+        return chasing() || super.isWithinHome(pos);
     }
 
     @Override
@@ -567,9 +690,10 @@ public class WildAnt extends PathfinderMob implements AntLike {
         }
     }
 
+    /** A wild ant despawns, a wild Queen too; an anthill's (its great Queen, its guards), a nest's and a companion stay. */
     @Override
     public boolean removeWhenFarAway(double distance) {
-        return caste() != Caste.QUEEN && !guardian && nest == null && wildNest == null && !companion();
+        return !guardian && nest == null && wildNest == null && !companion();
     }
 
     /** A nest's ant stays while it has its nest: a wild nest's until {@link #watchWildNest} lets it go, a home nest's until the nest is gone. */
@@ -677,6 +801,7 @@ public class WildAnt extends PathfinderMob implements AntLike {
     public void aiStep() {
         super.aiStep();
         if (level() instanceof ServerLevel server) {
+            wings.tick();
             Companions.rest(this);
             if (!alarms.isEmpty()) {
                 long now = server.getGameTime();
@@ -703,7 +828,7 @@ public class WildAnt extends PathfinderMob implements AntLike {
         }
         if (nest != null && !level().isClientSide() && !returning) {
             outTicks++;
-            if (outTicks > tripTicks || !HomeNestBlockEntity.foragingWeather(level())) {
+            if (outTicks > tripTicks || !HomeNestBlockEntity.foragingWeather(level(), nest)) {
                 returning = true;
             }
         }
@@ -723,12 +848,15 @@ public class WildAnt extends PathfinderMob implements AntLike {
         discard();
     }
 
-    /** Gone for good in any other way too (another mod took it, it left the dimension): its home nest is told all the same. */
+    /**
+     * Gone for good in any other way too (another mod took it, it left the dimension): its home nest is told all the same.
+     * A catcher's saved copy still carries its crops, so they are dropped only when it leaves the dimension (its copy there drops its nest and load).
+     */
     @Override
     public void onRemoval(Entity.RemovalReason reason) {
         super.onRemoval(reason);
         if (reason != Entity.RemovalReason.UNLOADED_TO_CHUNK && reason != Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
-            leaveHomeNest();
+            leaveHomeNest(reason == Entity.RemovalReason.CHANGED_DIMENSION);
         }
     }
 
@@ -736,6 +864,23 @@ public class WildAnt extends PathfinderMob implements AntLike {
 
     public boolean companion() {
         return Companions.isCompanion(this);
+    }
+
+    /** A Guard Ant's owner, as a pet's: the game and other mods can tell whose it is. A wild ant has none. */
+    @Override
+    public @Nullable EntityReference<LivingEntity> getOwnerReference() {
+        CompanionData data = Companions.get(this);
+        return data == null ? null : data.owner().map(owner -> EntityReference.<LivingEntity>of(owner.id())).orElse(null);
+    }
+
+    /** As a tamed wolf: its owner, and whoever its owner counts as an ally, is its ally too. */
+    @Override
+    protected boolean considersEntityAsAlly(Entity other) {
+        LivingEntity owner = getOwner();
+        if (owner != null && (other == owner || owner.isAlliedTo(other))) {
+            return true;
+        }
+        return super.considersEntityAsAlly(other);
     }
 
     @Override
@@ -763,11 +908,20 @@ public class WildAnt extends PathfinderMob implements AntLike {
 
     /** Tells its home nest it won't come back (the nest raises a new ant) and drops what it carried. */
     private void leaveHomeNest() {
+        leaveHomeNest(true);
+    }
+
+    private void leaveHomeNest(boolean dropCarried) {
         if (nest != null && level() instanceof ServerLevel server) {
-            if (server.getBlockEntity(nest) instanceof HomeNestBlockEntity home) {
+            // An unloaded nest is not loaded for this: it counts the ant off when it ticks again.
+            if (!server.isLoaded(nest)) {
+                HomeNestBlockEntity.lostWhileUnloaded(server, nest);
+            } else if (server.getBlockEntity(nest) instanceof HomeNestBlockEntity home) {
                 home.lost();
             }
-            carried.forEach(stack -> spawnAtLocation(server, stack));
+            if (dropCarried) {
+                carried.forEach(stack -> spawnAtLocation(server, stack));
+            }
             carried.clear();
             nest = null;
         }
@@ -854,8 +1008,13 @@ public class WildAnt extends PathfinderMob implements AntLike {
                 : state.is(Blocks.SWEET_BERRY_BUSH);
     }
 
+    /** Whether it may change crops at all: the mobGriefing rule, and any mod that guards land, can stop it. */
+    public boolean mayFarm(ServerLevel level) {
+        return EventHooks.canEntityGrief(level, this);
+    }
+
     public boolean harvest(ServerLevel level, BlockPos pos) {
-        if (!ripe(level, pos)) {
+        if (!ripe(level, pos) || !mayFarm(level)) {
             return false;
         }
         BlockState state = level.getBlockState(pos);
@@ -888,6 +1047,9 @@ public class WildAnt extends PathfinderMob implements AntLike {
 
     /** Grows the crop or sapling at {@code pos} one stage, as a bee does; true if it grew. */
     public boolean tend(ServerLevel level, BlockPos pos) {
+        if (!mayFarm(level)) {
+            return false;
+        }
         BlockState state = level.getBlockState(pos);
         BlockState grown = null;
         if (state.getBlock() instanceof CropBlock crop && !crop.isMaxAge(state)) {
@@ -909,6 +1071,29 @@ public class WildAnt extends PathfinderMob implements AntLike {
         level.levelEvent(2011, pos, 15);
         level.setBlockAndUpdate(pos, grown);
         return true;
+    }
+
+    /** Fights back when hurt, and brings the soldiers of its own species near it; a Guard Ant neither calls nor comes. */
+    private class AlertSoldiersGoal extends HurtByTargetGoal {
+        AlertSoldiersGoal() {
+            super(WildAnt.this);
+            setAlertOthers();
+        }
+
+        @Override
+        protected void alertOthers() {
+            if (!companion()) {
+                super.alertOthers();
+            }
+        }
+
+        @Override
+        protected void alertOther(Mob other, LivingEntity attacker) {
+            if (other instanceof WildAnt ant && ant.caste() == Caste.SOLDIER && !ant.companion() && ant.species().equals(species())
+                    && ant.canAttack(attacker)) {
+                super.alertOther(other, attacker);
+            }
+        }
     }
 
     /** Targets the nearest player its anthill is alarmed at and keeps after them while the alarm lasts. */
@@ -1078,7 +1263,8 @@ public class WildAnt extends PathfinderMob implements AntLike {
 
         /** A spot from the nest's own look at its land (one search for all its ants), or null: nothing to do. */
         private @Nullable BlockPos findWork() {
-            if (!(level() instanceof ServerLevel server) || !server.isLoaded(nest) || !(server.getBlockEntity(nest) instanceof HomeNestBlockEntity home)) {
+            if (!(level() instanceof ServerLevel server) || !server.isLoaded(nest) || !(server.getBlockEntity(nest) instanceof HomeNestBlockEntity home)
+                    || !mayFarm(server)) {
                 return null;
             }
             boolean harvest = AntConfig.get(AntConfig.NEST_HARVEST) && carried.isEmpty();
@@ -1130,5 +1316,44 @@ public class WildAnt extends PathfinderMob implements AntLike {
             playSound(ModSounds.SOLDIER_BITE.get(), 0.5F, 1.4F);
         }
         return hit;
+    }
+
+    // --- Wings ---
+
+    private final Wings wings = new Wings(this, this::flight);
+
+    @Override
+    public void setWinged(boolean winged) {
+        wings.wear(winged);
+    }
+
+    /** Swaps to the move control and navigation of the air or the ground. */
+    private void flight(boolean air) {
+        getNavigation().stop();
+        moveControl = air ? new WingedMoveControl(this) : new MoveControl(this);
+        navigation = air ? flyingNavigation() : groundNavigation();
+    }
+
+    private PathNavigation flyingNavigation() {
+        FlyingPathNavigation flight = new FlyingPathNavigation(this, level());
+        flight.setCanFloat(true);
+        return flight;
+    }
+
+    /** A new ground navigation swims at the top, as the first one does once FloatGoal has set it. */
+    private PathNavigation groundNavigation() {
+        PathNavigation ground = createNavigation(level());
+        ground.setCanFloat(true);
+        return ground;
+    }
+
+    @Override
+    public boolean winged() {
+        return wings.worn();
+    }
+
+    @Override
+    public boolean causeFallDamage(double fallDistance, float damageModifier, DamageSource damageSource) {
+        return !wings.worn() && super.causeFallDamage(fallDistance, damageModifier, damageSource);
     }
 }

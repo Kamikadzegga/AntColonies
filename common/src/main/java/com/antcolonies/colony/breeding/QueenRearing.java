@@ -116,7 +116,7 @@ public final class QueenRearing {
             status |= ColonyStatus.NO_QUEEN.bit();
         }
         if (colony.adults() < AntConfig.get(AntConfig.QUEEN_REARING_MIN_POPULATION)) {
-            status |= ColonyStatus.NO_WORKERS.bit();
+            status |= ColonyStatus.TOO_FEW_ADULTS.bit();
         }
         if (colony.food() <= 0) {
             status |= ColonyStatus.NO_FOOD.bit();

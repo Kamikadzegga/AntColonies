@@ -1,12 +1,14 @@
 package com.antcolonies.compat.jade;
 
 import com.antcolonies.content.block.CentrifugeBlock;
+import com.antcolonies.content.block.DecorBlock;
 import com.antcolonies.content.block.GeneratorBlock;
 import com.antcolonies.content.block.GeneticLabBlock;
 import com.antcolonies.content.block.StructureBlock;
 import com.antcolonies.content.block.TerrariumBlock;
 import com.antcolonies.content.block.WildNestBlock;
 import com.antcolonies.content.blockentity.CentrifugeBlockEntity;
+import com.antcolonies.content.blockentity.DecorBlockEntity;
 import com.antcolonies.content.blockentity.GeneratorBlockEntity;
 import com.antcolonies.content.blockentity.GeneticLabBlockEntity;
 import com.antcolonies.content.blockentity.HomeNestBlockEntity;
@@ -27,6 +29,7 @@ public class AntColoniesJadePlugin implements IWailaPlugin {
     public void register(IWailaCommonRegistration registration) {
         registration.registerBlockDataProvider(ColonyProviders.TERRARIUM_DATA, TerrariumBlockEntity.class);
         registration.registerBlockDataProvider(ColonyProviders.STRUCTURE_DATA, StructureBlockEntity.class);
+        registration.registerBlockDataProvider(ColonyProviders.DECOR_DATA, DecorBlockEntity.class);
         registration.registerBlockDataProvider(ColonyProviders.MACHINE_DATA, GeneratorBlockEntity.class);
         registration.registerBlockDataProvider(ColonyProviders.MACHINE_DATA, GeneticLabBlockEntity.class);
         registration.registerBlockDataProvider(ColonyProviders.MACHINE_DATA, CentrifugeBlockEntity.class);
@@ -38,6 +41,7 @@ public class AntColoniesJadePlugin implements IWailaPlugin {
     public void registerClient(IWailaClientRegistration registration) {
         registration.registerBlockComponent(ColonyProviders.TERRARIUM, TerrariumBlock.class);
         registration.registerBlockComponent(ColonyProviders.STRUCTURE, StructureBlock.class);
+        registration.registerBlockComponent(ColonyProviders.DECOR, DecorBlock.class);
         registration.registerBlockComponent(ColonyProviders.MACHINE, GeneratorBlock.class);
         registration.registerBlockComponent(ColonyProviders.MACHINE, GeneticLabBlock.class);
         registration.registerBlockComponent(ColonyProviders.MACHINE, CentrifugeBlock.class);

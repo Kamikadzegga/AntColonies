@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:bone",
+    "I": "minecraft:iron_nugget",
+    "G": "minecraft:gold_nugget"
+  },
+  "pattern": ["B B", "IGI"],
+  "result": {
+    "id": "antcolonies:ant_hat_viking"
+  }
+}

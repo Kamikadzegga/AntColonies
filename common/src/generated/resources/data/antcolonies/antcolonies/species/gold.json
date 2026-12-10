@@ -10,13 +10,14 @@
     "size": 1.05
   },
   "climate": "hot",
+  "soil": "red",
   "diet": {
     "consumption": 1.4,
     "special_food": "mineral",
     "special_per_egg": 0.6
   },
   "production": {
-    "rate": 0.5,
+    "rate": 0.4,
     "outputs": [
       {
         "item": "minecraft:gold_nugget",
@@ -30,7 +31,7 @@
       },
       {
         "item": "minecraft:gold_ingot",
-        "weight": 2,
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }

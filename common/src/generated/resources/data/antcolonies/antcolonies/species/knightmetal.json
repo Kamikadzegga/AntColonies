@@ -9,6 +9,7 @@
     "crystal": "#B3BDA6"
   },
   "climate": "any",
+  "soil": "earth",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -23,11 +24,11 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 10
+        "weight": 3.333
       },
       {
         "tag": "c:raw_materials/knightmetal",
-        "weight": 0.5,
+        "weight": 2.5,
         "min_stage": 3,
         "special": true
       }

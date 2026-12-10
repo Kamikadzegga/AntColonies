@@ -41,7 +41,7 @@
       },
       {
         "item": "minecraft:honey_block",
-        "weight": 1,
+        "weight": 5,
         "min_stage": 4,
         "special": true
       }

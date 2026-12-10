@@ -10,6 +10,7 @@
     "glow": true
   },
   "climate": "any",
+  "soil": "pale",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -24,7 +25,7 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 40
+        "weight": 13.333
       }
     ]
   },

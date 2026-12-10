@@ -30,7 +30,7 @@
       },
       {
         "item": "minecraft:phantom_membrane",
-        "weight": 0.3,
+        "weight": 0.54,
         "min_stage": 3,
         "special": true
       }
@@ -60,7 +60,7 @@
         "weight": 10,
         "trophy": {
           "item": "minecraft:phantom_membrane",
-          "chance": 0.25,
+          "chance": 0.225,
           "min_stage": 3
         }
       }

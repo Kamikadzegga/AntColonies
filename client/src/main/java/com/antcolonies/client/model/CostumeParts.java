@@ -14,11 +14,15 @@ import java.util.Set;
 public final class CostumeParts {
     /** The costumes, by the names of the species look's "costume". */
     public static final String[] NAMES = {"cow", "chicken", "sheep", "baker", "bookworm", "party", "pirate", "pig", "rabbit", "fisher",
-            "carpenter", "leafcutter", "weaver"};
+            "carpenter", "leafcutter", "weaver", "dye"};
 
     /** What a companion wears or turns into, each a set of parts like a costume's (and a texture of its own). */
     public static final String[] WEAR = {"wear_pirate", "wear_explorer", "wear_miner", "wear_crown", "wear_chef", "wear_flower", "wear_backpack",
-            "wear_party", "wear_plates", "wear_helm", "wear_bindle", "wear_jumping"};
+            "wear_party", "wear_plates", "wear_helm", "wear_bindle", "wear_jumping", "wear_wizard", "wear_cowboy", "wear_top_hat", "wear_viking",
+            "wear_winter", "wear_propeller", "wear_straw", "wear_detective", "wear_jester", "wear_halo", "wear_halo_glow"};
+
+    /** A suit of Ant Plates over the thorax and the gaster. */
+    public static final String PLATES = "wear_plates";
 
     /** The helm of a suit of plates: a hat, the ant's own or one it was given, is worn in its place. */
     public static final String HELM = "wear_helm";
@@ -29,6 +33,8 @@ public final class CostumeParts {
 
     /** How far a plate stands off the shell under it. */
     private static final float PLATE = 0.45F;
+    /** How far the dye tray stands over the back: its top is not level with the hump's. */
+    private static final float TRAY_LIFT = 0.1F;
     /** How far over the head a carried leaf's lower edge is. */
     private static final float LEAF_CLEAR = 0.7F;
 
@@ -233,6 +239,10 @@ public final class CostumeParts {
                             6.8F * g));
                 }
             }
+            case "dye" -> {
+                // A tray on the back with a cake of each of the sixteen dyes: four by four, a cake a texel, for every caste.
+                parts.add(box("dye_tray", Anchor.BODY, 0, -s.thoraxH() / 2 - TRAY_LIFT, -s.thoraxL() / 2 + 0.9F, 0, 0, 0, -2, -1, 0, 4, 1, 4));
+            }
             case "wear_pirate" -> {
                 parts.addAll(parts("pirate", s));
                 // A patch over the right eye.
@@ -356,9 +366,191 @@ public final class CostumeParts {
                     parts.add(box("palp", Anchor.HEAD, side * 0.9F, s.headH() / 2 - 1.2F, -s.headL(), 0.5F, 0, 0, -0.6F, 0, -0.9F, 1.2F, 1.6F, 1.1F));
                 }
             }
-            default -> throw new IllegalArgumentException("No such costume: " + costume);
+            default -> {
+                if (!moreHats(parts, costume, s)) {
+                    throw new IllegalArgumentException("No such costume: " + costume);
+                }
+            }
         }
         return pack(parts, costume);
+    }
+
+    // --- More hats ---
+
+    /** The second set of hats: none paints the ant, so each has its whole texture for its parts. */
+    public static final Set<String> MORE_HATS = Set.of("wear_wizard", "wear_cowboy", "wear_top_hat", "wear_viking", "wear_winter",
+            "wear_propeller", "wear_straw", "wear_detective", "wear_jester", "wear_halo", "wear_halo_glow");
+
+    /** The halo's ring, and the light round it: a wear of its own, drawn as a veil of light over the ring. */
+    public static final String HALO = "wear_halo";
+    public static final String HALO_GLOW = "wear_halo_glow";
+    /** The cap with a propeller, and the part of it that turns. */
+    public static final String PROPELLER_CAP = "wear_propeller";
+    public static final String PROPELLER = "propeller";
+
+    /** How far behind the face these hats start: the feelers rise in front of that line, whatever the ant does. */
+    private static final float FEELER_CLEAR = 1.5F;
+    /** How thick a brim is. */
+    private static final float BRIM = 0.6F;
+    /** How far the halo's light stands off its ring. */
+    private static final float HALO_LIGHT = 0.4F;
+
+    /** The parts of one of the second set of hats, or false for another costume. Boxes have whole sizes: a texel a unit. */
+    private static boolean moreHats(List<Part> parts, String costume, Dims s) {
+        float top = -s.headH() / 2 - 0.5F;
+        float k = Math.min(1.5F, s.headW() / 5.2F);
+        // The crown's width and depth, and the height of one of its steps.
+        int cw = Math.round(s.headW() * 0.8F);
+        int cd = Math.round(s.headL() - FEELER_CLEAR);
+        int tall = Math.round(2 * k);
+        float front = -s.headL() + FEELER_CLEAR;
+        float mid = front + cd / 2F;
+        // A bill, or the front of a brim, fits between the feelers' roots.
+        int gap = (int) Math.floor(2 * (s.headW() * 0.3F - 0.5F));
+        switch (costume) {
+            case "wear_wizard" -> {
+                // A brim, and a cone that leans back with its point drooping behind.
+                parts.add(seat("wiz_brim", top, mid, cw + tall + 1, BRIM, cd));
+                parts.add(seat("wiz_brim_front", top, front - 0.5F, gap, BRIM, 1));
+                int base = Math.min(cw, cd) - 1;
+                int middle = Math.max(1, Math.round(base * 0.67F));
+                int bend = Math.max(1, Math.round(base * 0.4F));
+                float y = top - BRIM;
+                parts.add(seat("wiz_cone", y, mid, base, tall, base));
+                parts.add(seat("wiz_cone_mid", y - tall, mid, middle, tall, middle));
+                float lean = -0.55F;
+                float sway = 0.2F;
+                float bendY = y - 2 * tall + 0.3F;
+                parts.add(box("wiz_bend", Anchor.HEAD, 0, bendY, mid, lean, 0, sway, -bend / 2F, -tall, -bend / 2F, bend, tall, bend));
+                float up = tall - 0.3F;
+                parts.add(box("wiz_tip", Anchor.HEAD, up * (float) (Math.cos(lean) * Math.sin(sway)), bendY - up * (float) (Math.cos(lean) * Math.cos(sway)),
+                        mid - up * (float) Math.sin(lean), -1.9F, 0, sway, -0.5F, -tall, -0.5F, 1, tall, 1));
+            }
+            case "wear_cowboy" -> {
+                // A brim rolled up at both sides and a crown pinched along its top.
+                parts.add(seat("cow_brim", top, mid, cw + 2, BRIM, cd));
+                parts.add(seat("cow_brim_front", top, front - 0.5F, gap, BRIM, 1));
+                parts.add(seat("cow_crown", top - BRIM, mid, cw - 1, tall, cd - 1));
+                int ridge = Math.max(1, (cw - 1) / 2);
+                for (int side = -1; side <= 1; side += 2) {
+                    parts.add(box("cow_curl", Anchor.HEAD, side * (cw + 2) / 2F, top, mid, 0, 0, -side * 0.7F, side > 0 ? 0 : -tall, -BRIM, -cd / 2F,
+                            tall, BRIM, cd));
+                    parts.add(box("cow_ridge", Anchor.HEAD, side * ((cw - 1) / 2F - ridge / 2F), top - BRIM - tall, mid, 0, 0, 0, -ridge / 2F, -1,
+                            -(cd - 1) / 2F, ridge, 1, cd - 1));
+                }
+            }
+            case "wear_top_hat" -> {
+                // A tall crown that widens to its lid, on a narrow brim.
+                parts.add(seat("top_brim", top, mid, cw + 1, BRIM, cd));
+                parts.add(seat("top_brim_front", top, front - 0.5F, gap, BRIM, 1));
+                parts.add(seat("top_crown", top - BRIM, mid, cw - 1, 2 * tall, cd - 1));
+                parts.add(seat("top_lid", top - BRIM - 2 * tall, mid, cw, 1, cd));
+            }
+            case "wear_viking" -> {
+                // An iron cap with a nose guard that comes forward between the feelers, and a horn at each side.
+                parts.add(seat("vik_cap", top, mid, cw + 1, tall, cd));
+                parts.add(seat("vik_dome", top - tall, mid, cw - 1, 1, cd - 2));
+                int bar = Math.round(k);
+                float face = -s.headL() - 0.5F;
+                parts.add(box("vik_bridge", Anchor.HEAD, 0, top, face, 0, 0, 0, -bar / 2F, -1, 0, bar, 1, 2));
+                parts.add(box("vik_nose", Anchor.HEAD, 0, top, face, 0, 0, 0, -bar / 2F, 0, 0, bar, Math.round(s.headH() * 0.4F), 0.5F));
+                int thick = Math.round(1.6F * k + 0.3F);
+                int horn = tall + 1;
+                float rise = 0.6F;
+                float hornY = top - tall * 0.5F;
+                float reach = horn - 0.5F;
+                for (int side = -1; side <= 1; side += 2) {
+                    float x = side * (cw + 1) / 2F;
+                    parts.add(box("vik_horn" + (side < 0 ? "_l" : "_r"), Anchor.HEAD, x, hornY, mid, 0, 0, -side * rise, side > 0 ? -0.5F : -reach, -thick / 2F, -thick / 2F,
+                            horn, thick, thick));
+                    parts.add(box("vik_horn_tip" + (side < 0 ? "_l" : "_r"), Anchor.HEAD, x + side * reach * (float) Math.cos(rise), hornY - reach * (float) Math.sin(rise), mid,
+                            0, 0, -side * 1.4F, side > 0 ? -0.5F : -horn + 0.5F, -(thick - 1) / 2F, -(thick - 1) / 2F, horn, thick - 1, thick - 1));
+                }
+            }
+            case "wear_winter" -> {
+                // A knitted cap with a thick turned-up cuff and a big pompom. Nothing hangs beside the head: the legs pass there.
+                parts.add(seat("win_cuff", top, mid, cw + 2, 1, cd));
+                parts.add(seat("win_cap", top - 1, mid, cw + 1, tall, cd - 1));
+                parts.add(seat("win_top", top - 1 - tall, mid, cw - 1, 1, cd - 2));
+                parts.add(box("win_pom", Anchor.HEAD, 0, top - 1.8F - tall, mid, 0, 0.6F, 0, -tall / 2F, -tall, -tall / 2F, tall, tall, tall));
+            }
+            case "wear_propeller" -> {
+                // A beanie of four coloured panels with a bill, and a propeller on a stalk.
+                parts.add(seat("prop_cap", top, mid, cw + 1, tall, cd));
+                parts.add(seat("prop_dome", top - tall, mid, cw - 1, 1, cd - 2));
+                parts.add(seat("prop_bill", top, front - 1, gap, BRIM, 2));
+                float stalk = 1.5F;
+                float hub = top - tall - 1 - stalk;
+                parts.add(seat("prop_stalk", top - tall - 1, mid, 1, stalk, 1));
+                int blades = 2 * Math.round(2.6F * k);
+                parts.add(box(PROPELLER, Anchor.HEAD, 0, hub, mid, 0, 0.5F, 0, -blades / 2F, -0.4F, -0.5F, blades, 0.4F, 1));
+                parts.add(box("prop_hub", Anchor.HEAD, 0, hub - 0.4F, mid, 0, 0.785F, 0, -0.5F, -0.6F, -0.5F, 1, 0.6F, 1));
+            }
+            case "wear_straw" -> {
+                // A wide, frayed brim and a low crown with a ribbon round it.
+                parts.add(seat("straw_brim", top, mid, cw + 2 * tall, 0.5F, cd));
+                parts.add(seat("straw_brim_front", top, front - 0.5F, gap, 0.5F, 1));
+                parts.add(seat("straw_crown", top - 0.5F, mid, cw - 1, tall, cd - 1));
+                parts.add(seat("straw_top", top - 0.5F - tall, mid, cw - 2, 0.6F, cd - 2));
+            }
+            case "wear_detective" -> {
+                // A deerstalker: a bill in front and one behind, the ear flaps tied up over the crown with a bow. The crystals of a
+                // mineral ant stand right behind the head, so the rear bill lies on it.
+                float capMid = mid - 0.5F;
+                parts.add(seat("deer_cap", top, capMid, cw + 1, tall, cd - 1));
+                parts.add(seat("deer_top", top - tall, capMid, cw - 1, 1, cd - 3));
+                parts.add(box("deer_bill", Anchor.HEAD, 0, top - 0.35F, front + 0.2F, 0.25F, 0, 0, -gap / 2F, -BRIM, -2, gap, BRIM, 2));
+                parts.add(seat("deer_bill_back", top, front + cd - 0.5F, cw - 1, BRIM, 1));
+                for (int side = -1; side <= 1; side += 2) {
+                    parts.add(box("deer_flap", Anchor.HEAD, side * (cw + 1) / 2F, top - 0.4F, capMid, 0, 0, 0, side > 0 ? 0 : -BRIM, -tall,
+                            -(cd - 2) / 2F, BRIM, tall, cd - 2));
+                }
+                parts.add(seat("deer_bow", top - tall - 1, capMid, cw - 2, 1, 1));
+            }
+            case "wear_jester" -> {
+                // Two horns that flop out to the sides, a bell at the end of each.
+                parts.add(seat("jest_band", top, mid, cw + 1, 1, cd));
+                parts.add(seat("jest_cap", top - 1, mid, cw - 1, 1, cd - 1));
+                float out = 0.6F;
+                float droop = 2.0F;
+                int horn = tall + 1;
+                for (int side = -1; side <= 1; side += 2) {
+                    String half = side < 0 ? "_l" : "_r";
+                    float x = side * ((cw + 1) / 2F - 1);
+                    float y = top - 1;
+                    parts.add(box("jest_horn" + half, Anchor.HEAD, x, y, mid, 0, 0, side * out, -tall / 2F, -horn, -tall / 2F, tall, horn, tall));
+                    x += side * (horn - 0.3F) * (float) Math.sin(out);
+                    y -= (horn - 0.3F) * (float) Math.cos(out);
+                    parts.add(box("jest_tail" + half, Anchor.HEAD, x, y, mid, 0, 0, side * droop, -(tall - 1) / 2F, -tall, -(tall - 1) / 2F,
+                            tall - 1, tall, tall - 1));
+                    x += side * tall * (float) Math.sin(droop);
+                    y -= tall * (float) Math.cos(droop);
+                    float bell = 1.5F * k;
+                    parts.add(box("jest_bell", Anchor.HEAD, x, y, mid, 0, 0.5F, 0, -bell / 2, -bell / 2, -bell / 2, bell, bell, bell));
+                }
+            }
+            case HALO, HALO_GLOW -> {
+                // A ring over the head: four bars with open corners. Its light is the same bars, a little bigger.
+                float grow = costume.equals(HALO_GLOW) ? HALO_LIGHT : 0;
+                int bar = 2 * Math.round(1.4F * k) + 1;
+                float y = top - 2 * k;
+                float thick = 1 + 2 * grow;
+                for (int end = -1; end <= 1; end += 2) {
+                    float off = end * (bar + 1) / 2F - 0.5F - grow;
+                    parts.add(box("halo_bar", Anchor.HEAD, 0, y, mid, 0, 0, 0, -bar / 2F - grow, -1 - grow, off, bar + 2 * grow, thick, thick));
+                    parts.add(box("halo_side", Anchor.HEAD, 0, y, mid, 0, 0, 0, off, -1 - grow, -bar / 2F - grow, thick, thick, bar + 2 * grow));
+                }
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** A box on the head that stands on height {@code y}, its middle over {@code z}. */
+    private static Part seat(String name, float y, float z, float w, float h, float d) {
+        return box(name, Anchor.HEAD, 0, y, z, 0, 0, 0, -w / 2, -h, -d / 2, w, h, d);
     }
 
     private static Part box(String name, Anchor anchor, float pivotX, float pivotY, float pivotZ, float pitch, float yaw, float roll,
@@ -376,7 +568,7 @@ public final class CostumeParts {
         List<Part> placed = new ArrayList<>();
         // Parts borrowed from another costume are placed afresh.
         parts.replaceAll(part -> part.grow() > 0 ? part : part.at(-1, -1));
-        int[][] regions = costume.equals("wear_plates") || costume.equals("wear_helm") ? WHOLE : REGIONS;
+        int[][] regions = costume.equals("wear_plates") || costume.equals("wear_helm") || MORE_HATS.contains(costume) ? WHOLE : REGIONS;
         int region = 0;
         int x = regions[0][0];
         int y = regions[0][1];

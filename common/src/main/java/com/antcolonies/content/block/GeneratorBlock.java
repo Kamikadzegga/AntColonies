@@ -67,7 +67,7 @@ public class GeneratorBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof GeneratorBlockEntity generator) {
-            player.openMenu(generator, pos);
+            player.openMenu(generator);
         }
         return InteractionResult.SUCCESS;
     }

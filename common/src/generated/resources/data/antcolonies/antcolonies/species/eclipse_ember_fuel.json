@@ -10,6 +10,7 @@
     "crop": "#2C2226"
   },
   "climate": "underground",
+  "soil": "dark",
   "diet": {
     "consumption": 2.2
   },

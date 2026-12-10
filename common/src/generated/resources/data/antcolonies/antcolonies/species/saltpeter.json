@@ -22,11 +22,11 @@
       },
       {
         "item": "minecraft:sand",
-        "weight": 20
+        "weight": 6.667
       },
       {
         "item": "minecraft:gravel",
-        "weight": 8
+        "weight": 2.667
       },
       {
         "tag": "c:dusts/sulfur",

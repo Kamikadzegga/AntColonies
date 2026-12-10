@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.antcolonies.colony.liquid.LiquidKind;
+import com.antcolonies.content.block.ColonySoil;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
@@ -24,10 +25,18 @@ import net.minecraft.world.level.material.Fluid;
  * @param tier     0 for the five base species and Farmer Ants, 1-3 for mineral species, 4 for the end game
  * @param spawn    where it lives in the wild, if anywhere
  * @param liquid   Liquid Ants only: the fluid they make droplets of
+ * @param soil     the soil their colony's blocks show inside (earth, sand, red, frost, stone, pale, dark, nether, end); none: by climate
  */
 public record AntSpecies(int tier, Category category, AntLook look, Climate climate, Optional<TagKey<Biome>> spawn, Diet diet,
                          Production production, Farming farming, Combat combat, Rearing rearing, Breeding breeding,
-                         Optional<Holder<Item>> signature, Optional<Liquid> liquid) {
+                         Optional<Holder<Item>> signature, Optional<Liquid> liquid, Optional<ColonySoil> soil) {
+
+    /** A species with no soil of its own: its climate picks it. */
+    public AntSpecies(int tier, Category category, AntLook look, Climate climate, Optional<TagKey<Biome>> spawn, Diet diet,
+                      Production production, Farming farming, Combat combat, Rearing rearing, Breeding breeding,
+                      Optional<Holder<Item>> signature, Optional<Liquid> liquid) {
+        this(tier, category, look, climate, spawn, diet, production, farming, combat, rearing, breeding, signature, liquid, Optional.empty());
+    }
 
     public static final Codec<AntSpecies> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.intRange(0, 10).optionalFieldOf("tier", 0).forGetter(AntSpecies::tier),
@@ -42,8 +51,14 @@ public record AntSpecies(int tier, Category category, AntLook look, Climate clim
             Rearing.CODEC.optionalFieldOf("rearing", Rearing.DEFAULT).forGetter(AntSpecies::rearing),
             Breeding.CODEC.optionalFieldOf("breeding", Breeding.DEFAULT).forGetter(AntSpecies::breeding),
             BuiltInRegistries.ITEM.holderByNameCodec().optionalFieldOf("signature_item").forGetter(AntSpecies::signature),
-            Liquid.CODEC.optionalFieldOf("liquid").forGetter(AntSpecies::liquid)
+            Liquid.CODEC.optionalFieldOf("liquid").forGetter(AntSpecies::liquid),
+            ColonySoil.CODEC.optionalFieldOf("soil").forGetter(AntSpecies::soil)
     ).apply(i, AntSpecies::new));
+
+    /** The soil its colony's blocks show inside: the one its data names, else its climate's. */
+    public ColonySoil soilLook() {
+        return soil.orElseGet(() -> ColonySoil.ofClimate(climate));
+    }
 
     public boolean canFarm() {
         return farming.foodPerMinute() > 0;

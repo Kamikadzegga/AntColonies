@@ -11,6 +11,7 @@
     "size": 1.05
   },
   "climate": "underground",
+  "soil": "dark",
   "diet": {
     "consumption": 1.6,
     "special_food": "nether",
@@ -33,7 +34,7 @@
       },
       {
         "item": "minecraft:cobbled_deepslate",
-        "weight": 10
+        "weight": 3.333
       },
       {
         "item": "minecraft:sculk_sensor",
@@ -42,13 +43,13 @@
       },
       {
         "item": "minecraft:sculk_catalyst",
-        "weight": 0.05,
+        "weight": 0.25,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:echo_shard",
-        "weight": 0.04,
+        "weight": 0.2,
         "min_stage": 4,
         "special": true
       }

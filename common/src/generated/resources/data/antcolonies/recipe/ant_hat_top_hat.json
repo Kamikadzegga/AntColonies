@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "W": "minecraft:black_wool",
+    "R": "minecraft:red_dye"
+  },
+  "pattern": [" W ", "WRW"],
+  "result": {
+    "id": "antcolonies:ant_hat_top_hat"
+  }
+}

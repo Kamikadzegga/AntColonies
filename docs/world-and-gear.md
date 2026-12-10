@@ -56,12 +56,15 @@ to Crimson and Soul Ants.
 | Queen's chamber | The great Queen, six Royal Guard Ants, eggs and larvae, a barrel of loot |
 | Antechamber | Four more Royal Guard Ants |
 | Nurseries, egg stores, larval chambers | Live Ant Egg Clusters and Larva Clusters |
-| Food stores | A barrel of food |
+| Food stores | A barrel of food: seeds, berries, mushrooms, fruit and vegetables, honey |
 | Middens | Suspicious gravel or sand to work with a Brush: chitin, resin, nuggets, sometimes fragments, Royal Jelly or an emerald |
 | Chitin stores | Chitin blocks and a chest |
-| Treasure chambers | A guarded chest: gold, fragments, Royal Jelly, sometimes a Chitin Shield or a Crystal Core |
+| Treasure chambers | A guarded chest: gold, fragments, Royal Jelly, honey and resin, sometimes a Chitin Shield, a Crystal Core or a golden apple |
 | Rare-find chambers | Ore, crystal or amber the ants dug into |
 | Fungus gardens, aphid farms, barracks, galleries | Decoration, and soldiers in the barracks |
+
+The other chests and barrels also hold what the ants carried home: bones, seeds, hides, feathers, mushrooms and fruit in the
+Overworld, nether wart, fungi and vines in the Nether, chorus and phantom membranes in the End.
 
 **Inside.** The rooms are furnished to what they are for. Royal chitin pillars and amber stand in the Queen's chamber,
 food stores are heaped with the land's harvest and have honeycomb packed into the ceiling, chitin stores hold stacked
@@ -89,7 +92,7 @@ Shore Ants in a dune. The plain soil cone of plains and forests holds whichever 
 
 ### Brood clusters
 
-The **Ant Egg Clusters** and **Larva Clusters** on an anthill's floors are alive. In about 10 minutes an egg cluster
+The **Ant Egg Clusters** and **Larva Clusters** on an anthill's floors are alive. In about an hour an egg cluster
 becomes a larva cluster, and a larva cluster becomes 1 to 3 workers of the anthill. They only grow while a player is
 near, and they wait while the anthill is crowded.
 
@@ -101,7 +104,9 @@ near, and they wait while the anthill is crowded.
 ## Home nests
 
 Pick up a wild Ant Nest with **Silk Touch** and place it anywhere. Three worker ants of its species move in, like bees
-in a beehive, and never attack you. In daylight and dry weather they come out and work the land within 10 blocks:
+in a beehive, and never attack you. In daylight and dry weather they come out and work the land within 10 blocks
+(in the Nether and the End, where the sun never moves, they always do; only rain falling on the nest itself keeps them
+in). The `mobGriefing` game rule and claim mods can stop them:
 
 - **Tending.** An ant standing by a growing crop, stem, berry bush, nether wart or sapling now and then grows it a
   stage.
@@ -117,7 +122,7 @@ Chitin is never crafted. It comes only from ants, and each kind opens the next p
 
 | Chitin | Comes from | Needed for |
 |---|---|---|
-| Chitin Plates | Wild ants (about one in three drops one) and every foraging colony (4% of its finds) | Chitin gear, building blocks |
+| Chitin Plates | Wild ants (about one in three drops one) and every foraging colony (about one find in 125) | Chitin gear, building blocks |
 | Hardened Chitin | Wild ants (5%) and colonies from stage 2 | Tier II upgrades, the Genetic Laboratory, Hardened gear |
 | Infernal Chitin | Only ants of the Nether: wild ants there (15%), colonies living there, and now and then Nether expeditions | Tier III upgrades, trait level 8, Infernal gear, Colony Connectors |
 | Void Chitin | Only ants of the End, the same way (wild ants 12%) | Tier IV upgrades, trait level 9, Void gear |
@@ -140,12 +145,12 @@ wild ants never attack you, anthill defenders included, until you raise an anthi
 - **Mixed sets** take the bonus of the lowest tier worn.
 - **Reinforcements** are the smithing templates, crafted two at a time. Each upgrade uses one, and enchantments stay.
   The Infernal Reinforcement takes 4 Infernal Chitin, 2 blaze rods, 2 magma cream and a ghast tear; the Void
-  Reinforcement 4 Void Chitin, 2 shulker shells, 2 popped chorus fruit and an eye of ender.
+  Reinforcement 4 Void Chitin, 2 shulker shells, 2 popped chorus fruit and a netherite upgrade template, one at a time.
 - **Repairs** use the tier's own chitin. Infernal and Void gear doesn't burn in fire or lava.
 - **Looks.** Every helmet is an ant's head with antennae and jaws. Hardened and Infernal chestplates have two spines on
   the back, and the Void chestplate a Queen's folded wings.
 
-The **Chitin Shield** (five Chitin Plates around a plank) is a lighter shield: it comes up in 0.15 seconds, not 0.25,
+The **Chitin Shield** (six Chitin Plates around a plank) is a lighter shield: it comes up in 0.15 seconds, not 0.25,
 an axe knocks it down for three quarters as long, and it lasts 450 blocks, not 336.
 
 ## Guard Ants
@@ -162,7 +167,7 @@ Craft a **Rally Pheromone** (Test Tube, Chitin Plate, sugar, redstone), then eit
 - **Use it on a Formicarium** with a Queen and at least 50 ants. The colony loses the ants and you get one soldier of
   its species in a tube, as strong as the Queen's Hunting Strength (1 to 10). Use the tube on a block to let it out.
 
-Guard Ants from before this update carry over, whether they are out in the world or in a tube: each keeps its species
+Guard Ants from before version 0.7.0 carry over, whether they are out in the world or in a tube: each keeps its species
 and strength.
 
 ### Looking after it
@@ -171,29 +176,43 @@ and strength.
 |---|---|
 | Right-click with an empty hand | Opens its screen (a Cart Ant: its cart) |
 | Sneak and right-click | Gives the next order: follow, stay, guard |
-| Use ant food | Heals it at once |
+| Use ant food | Heals it at once, at most once a second |
 | Leave it in peace | It mends by itself, a health point every 4 seconds |
-| Use plates, a costume or a cart | Puts it on |
-| Use an empty Test Tube, or Pick up on its screen | Puts it in a tube, with all it has |
+| Use plates, a hat or a piece of equipment | Puts it on |
+| Use an empty Test Tube, or Pick up on its screen | Puts it in a tube, with all it has. The tube does not burn |
 | Write a name on its screen, or use a name tag | Names it |
 
 **Finding them.** Use a Rally Pheromone in the air for the list of your Guard Ants: where each one is, and a Call
-button that brings it to you from anywhere for one pheromone. You can have 16 out at once; those in tubes do not
-count.
+button that brings it to you from anywhere for one pheromone. It comes once there is ground beside you. You can have
+8 out at once; those in tubes do not count.
 
 **Trading one.** Craft its tube with a name tag (the tag is used up). The tube then has no owner, and whoever opens it
 becomes the new one. Level, gear and name go along.
 
 - **Follow.** It stays near you, catches up when it falls behind, and goes with you through portals and teleports.
-  While you are away it waits where it is.
-- **Stay.** It waits, and fights only what is after it or you.
+  While you are away it waits where it is and only defends itself, against whatever hurts it within 14 blocks.
+- **Stay.** It waits, and fights only what is after it or you, and whatever hurts it within 14 blocks of its place.
+  Your blows and whoever hurt you do not send it.
 - **Guard.** It keeps the place clear of hostile mobs, 14 blocks round its post.
 
-It fights who hurts you, whom you hit, and hostile mobs near it. It leaves creepers, neutral mobs, your friends and
-other players' pets alone. Only its owner can touch it or open its tube.
+It fights who hurts you, whom you hit, and hostile mobs near it. Like a tamed wolf it bites back at anyone who hurts
+it, other players too, but never you or your team, and your other Guard Ants nearby join in. It leaves neutral mobs, your friends and
+other players' pets alone. Piglins, the Warden, bosses and named, leashed or riding mobs it fights only when they
+start it. Only its owner can touch it or open its tube.
+
+**Creepers and ghasts.** It leaves them alone until you hit one, then it fights that one (not on Stay). An explosion does a Guard
+Ant a quarter of its damage, and no single blast takes more than six tenths of its full health, so a healthy one
+outlives a creeper going off at its feet.
+
+**Your blows.** A hit by hand, an arrow or a trident sends it at any mob; a spell or potion only at hostile ones. A Staying ant ignores them.
+
+**Out of reach.** An enemy it cannot bite for ten seconds (too high, behind a wall, or one only players can hurt, like
+the Ender Dragon) it leaves be for a minute, unless that enemy hurts you or it.
 
 **It can die, and death is for good.** Anything can hurt it, its owner too, as with a wolf. It leaves its gear and
 its load on the ground.
+
+**Its kills count as yours,** as a wolf's do: while you are in its dimension they drop experience and the loot only a player's kill gives.
 
 ### Stats and levels
 
@@ -210,7 +229,7 @@ A kill's experience goes to the one ant that lands the last blow, and tougher mo
 From level 10 it wears a band round its gaster, one more every ten levels up to three. They turn gold at level 30 and
 shine from level 40.
 
-### Gear and costumes
+### Gear and hats
 
 | Gear | Made from | What it does |
 |---|---|---|
@@ -218,10 +237,22 @@ shine from level 40.
 | Hardened Chitin Ant Plates | Chitin Ant Plates, Hardened Chitin | 4 armor |
 | Infernal Chitin Ant Plates | Hardened Chitin Ant Plates, Infernal Chitin | 6 armor, 1 toughness |
 | Void Chitin Ant Plates | Infernal Chitin Ant Plates, Void Chitin | 7 armor, 2 toughness |
-| Ant Cart | Planks, iron nuggets, a stick | Makes it a Cart Ant with 9 slots |
 
-Costumes are only for looks and go with any armor: Pirate, Explorer, Miner, Chef and Party hats, a Royal Crown, a
-Flower Crown and a Backpack. A hat is worn in place of the plates' helm.
+Hats are only for looks and go with any armor: Pirate, Explorer, Miner, Chef, Party, Wizard, Cowboy, Straw and
+Detective hats, a Top Hat, a Viking Helmet, Winter, Propeller and Jester caps, a Royal Crown, a Flower Crown and a Halo.
+The Backpack goes in the hat slot too. A hat is worn in place of the plates' helm.
+
+### Equipment
+
+A Guard Ant has one equipment slot beside its armor and its hat. It wears one piece at a time; putting on another
+gives the first one back.
+
+| Equipment | Made from | What it does |
+|---|---|---|
+| Ant Cart | Planks, iron nuggets, a stick | Makes it a Cart Ant with 9 slots |
+| Ant Wings | An elytra, 6 phantom membranes, Void Chitin | It walks as any ant, but takes off for a fight and bites from the air, then lands again. It also flies beside you while you fly. It takes no fall damage |
+| Ant Laser | A nether star, 2 redstone blocks, an amethyst shard, an end rod, 2 Void Chitin | A beam every 2 seconds at enemies up to 16 blocks away, as strong as its bite. It shoots first, however near, and bites only an enemy right beside it |
+| Diamond Jaws | 2 diamond blocks, 2 diamonds, a netherite ingot, Infernal Chitin | Its bite is half as strong again |
 
 A loaded cart stays on, and its ant does not fit in a tube until the cart is empty.
 

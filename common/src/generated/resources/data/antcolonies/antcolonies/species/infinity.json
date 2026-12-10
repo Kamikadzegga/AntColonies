@@ -19,7 +19,7 @@
     "outputs": [
       {
         "item": "minecraft:cobbled_deepslate",
-        "weight": 30
+        "weight": 10
       },
       {
         "tag": "c:dusts/grains_of_infinity",

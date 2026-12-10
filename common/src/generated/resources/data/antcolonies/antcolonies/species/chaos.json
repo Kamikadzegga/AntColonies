@@ -24,11 +24,11 @@
       },
       {
         "item": "minecraft:cobbled_deepslate",
-        "weight": 16
+        "weight": 5.333
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 10
+        "weight": 3.333
       }
     ]
   },

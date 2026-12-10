@@ -10,6 +10,7 @@
   },
   "climate": "cold",
   "spawn_biomes": "antcolonies:spawns/snow",
+  "soil": "frost",
   "diet": {
     "consumption": 0.9
   },
@@ -36,7 +37,7 @@
       },
       {
         "item": "minecraft:blue_ice",
-        "weight": 1,
+        "weight": 2,
         "min_stage": 4,
         "special": true
       }

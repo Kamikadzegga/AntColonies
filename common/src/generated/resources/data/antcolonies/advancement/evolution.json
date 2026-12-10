@@ -1,5 +1,5 @@
 {
-  "parent": "antcolonies:first_colony",
+  "parent": "antcolonies:lab",
   "criteria": {
     "evolution": {
       "trigger": "antcolonies:colony",

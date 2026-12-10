@@ -12,6 +12,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 
 import javax.imageio.ImageIO;
 import javax.tools.ToolProvider;
@@ -336,34 +338,51 @@ public class TexGen {
         carry.save("entity/ant/carry");
     }
 
-    /** The gaster patterns, each a grey layer over the gaster's faces (tinted with the species' accent color). */
+    /**
+     * The gaster patterns, each a grey layer over the gaster's faces (tinted with the species' accent color). The
+     * pattern part has all five boxes of AntModel.gasterBoxes: the main box, tip, front and the two crossed rounding boxes.
+     */
     static void patterns(String caste) {
-        Box gaster = boxes(caste)[10];
-        int[][] faces = faces(gaster);
+        Shape s = shape(caste);
+        double w = s.gasterW(), h = s.gasterH(), l = s.gasterL();
+        Box[] boxes = {
+                new Box("gaster", 0, 20, w, h, l),
+                new Box("tip", 52, 20, w - 2.4, h - 2.4, 1.5),
+                new Box("tip", 52, 28, w - 2.4, h - 2.4, 1.2),
+                new Box("round", 64, 36, w - 1.6, h + 0.8, l - 2),
+                new Box("round", 64, 36, w + 0.8, h - 1.6, l - 2),
+        };
+        // Where each box runs along the gaster (z from the petiole).
+        double[][] spans = {{0, l}, {l, l + 1.5}, {-1.2, 0}, {1, l - 1}, {1, l - 1}};
+        // The two rounding boxes share their texture corner: the faces that show (the narrow box's top and bottom, the
+        // wide box's sides) are painted last, so their texels win.
+        int[][] order = {{0, 0}, {0, 1}, {0, 2}, {0, 3}, {0, 4}, {0, 5}, {1, 0}, {1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 5},
+                {2, 0}, {2, 1}, {2, 2}, {2, 3}, {2, 4}, {2, 5}, {3, 2}, {3, 3}, {3, 4}, {3, 5}, {4, 0}, {4, 1}, {4, 3}, {4, 5},
+                {3, 0}, {3, 1}, {4, 2}, {4, 4}};
         for (String pattern : new String[] {"striped", "banded", "speckled", "faceted", "metallic"}) {
             Img img = new Img(128, 64);
             Random random = new Random(pattern.hashCode() ^ caste.hashCode());
-            for (int f = 0; f < 6; f++) {
-                int[] r = faces[f];
+            for (int[] step : order) {
+                int b = step[0];
+                int f = step[1];
+                int[] r = faces(boxes[b])[f];
                 for (int y = r[1]; y < r[3]; y++) {
                     for (int x = r[0]; x < r[2]; x++) {
                         int lx = x - r[0];
                         int ly = y - r[1];
-                        int w = r[2] - r[0];
-                        // Along the gaster runs the face's u (sides) or v (top and bottom).
-                        int along = f == 0 || f == 1 ? ly : lx;
-                        int length = f == 0 || f == 1 ? r[3] - r[1] : w;
+                        int span = r[2] - r[0];
+                        // z of the texel's middle: the top, bottom and west faces count from the rear, the east face from the front.
+                        double z = f == 4 ? spans[b][0] + lx + 0.5 : spans[b][1] - (f == 2 ? lx : ly) - 0.5;
+                        boolean cap = f == 3 || f == 5;
                         boolean on = switch (pattern) {
-                            case "striped" -> f != 3 && along % 3 == 0;
-                            case "banded" -> f != 3 && f != 5 && (along * 6 / Math.max(1, length)) % 3 == 1;
+                            case "striped" -> !cap && Math.floorMod((int) Math.floor(z), 3) == 0;
+                            case "banded" -> !cap && Math.floorMod((int) Math.floor(z * 6 / l), 3) == 1;
                             case "speckled" -> random.nextInt(5) == 0;
                             case "faceted" -> (lx + ly) % 4 == 0 || (lx - ly + 64) % 4 == 0;
-                            default -> f == 0 && Math.abs(lx - w / 2) <= 1 || random.nextInt(9) == 0;
+                            default -> f == 0 && Math.abs(lx - span / 2) <= 1 || random.nextInt(9) == 0;
                         };
-                        if (on) {
-                            int alpha = pattern.equals("metallic") ? 150 : 235;
-                            img.set(x, y, argb(alpha, 240, 240, 240));
-                        }
+                        int alpha = pattern.equals("metallic") ? 150 : 235;
+                        img.set(x, y, on ? argb(alpha, 240, 240, 240) : 0);
                     }
                 }
             }
@@ -375,7 +394,131 @@ public class TexGen {
 
     /** The costumes, in the order of the game's Costume enum (and CostumeParts.NAMES). */
     static final String[] COSTUMES = {"cow", "chicken", "sheep", "baker", "bookworm", "party", "pirate", "pig", "rabbit", "fisher", "carpenter",
-            "leafcutter", "weaver"};
+            "leafcutter", "weaver", "dye"};
+
+    /** The dyes the Dye Ant is splashed with, by letter: red, orange, yellow, lime, light blue (s), blue, magenta. */
+    static final String DYE_LETTERS = "roylsbm";
+    static final int[] DYE_SPLASHES = {0xB02E26, 0xF9801D, 0xFED83D, 0x80C71F, 0x3AB3DA, 0x3C44AA, 0xC74EBD};
+    /** The splashes on the head, the thorax and the gaster: a dye each (DYE_ON_*_DYES) and its ovals, see splash. */
+    static final String DYE_ON_HEAD_DYES = "ms";
+    static final double[][][] DYE_ON_HEAD = {
+            {{0.43, 0.26, 0.12, 0.24}, {0.28, 0.15, 0.10, 0.13}, {0.13, 0.10, 0.12, 0.08}, {0.60, 0.10, 0.03, 0.06}},
+            {{0.64, 0.80, 0.07, 0.15}, {0.74, 0.90, 0.07, 0.08}}};
+    static final String DYE_ON_THORAX_DYES = "borl";
+    static final double[][][] DYE_ON_THORAX = {
+            {{0.47, 0.15, 0.14, 0.16}, {0.27, 0.21, 0.15, 0.10}, {0.11, 0.24, 0.11, 0.06}, {0.62, 0.33, 0.04, 0.05}},
+            {{0.76, 0.62, 0.10, 0.17}, {0.91, 0.56, 0.09, 0.06}, {0.72, 0.36, 0.04, 0.05}},
+            {{0.20, 0.80, 0.08, 0.11}, {0.07, 0.84, 0.07, 0.05}},
+            {{0.86, 0.14, 0.07, 0.10}}};
+    static final String DYE_ON_GASTER_DYES = "rsomlb";
+    static final double[][][] DYE_ON_GASTER = {
+            {{0.41, 0.27, 0.12, 0.20}, {0.28, 0.37, 0.09, 0.13}, {0.14, 0.41, 0.13, 0.05}, {0.56, 0.08, 0.03, 0.05}},
+            {{0.60, 0.70, 0.11, 0.16}, {0.74, 0.64, 0.08, 0.11}, {0.86, 0.60, 0.11, 0.05}, {0.45, 0.54, 0.03, 0.05}},
+            {{0.87, 0.22, 0.08, 0.13}, {0.78, 0.36, 0.03, 0.05}},
+            {{0.12, 0.80, 0.08, 0.12}, {0.23, 0.68, 0.03, 0.05}},
+            {{0.41, 0.86, 0.07, 0.09}},
+            {{0.63, 0.22, 0.06, 0.10}, {0.71, 0.12, 0.05, 0.06}}};
+    /**
+     * The side view's splashes and tray, a caste a block of rows: a letter of DYE_LETTERS is a dye (a capital its dark
+     * lower edge, a digit its wet top: the dye's place in DYE_LETTERS), w the tray's wood.
+     */
+    static final String[][] DYE_SIDE = {{
+            "........................",
+            "........................",
+            "........................",
+            "........................",
+            "............ryls........",
+            "...0rr......www..6m.....",
+            "..rrrR..3l..w..o.mm.....",
+            "..Rr..4s.L....1o.M......",
+            "...R..SS.......O........",
+            "........................",
+            "........................",
+            "........................"}, {
+            "........................",
+            "........................",
+            "........................",
+            "........................",
+            "............ryls.6m.....",
+            "...0rr......www..mmm....",
+            "..rrrR..3l..w..o.mmM....",
+            "..Rr..4s.L....1o..M.....",
+            "...R..SS.......O........",
+            "........................",
+            "........................",
+            "........................"}, {
+            "........................",
+            "........................",
+            "........................",
+            "............ryls........",
+            "..0rrr...3..www.........",
+            ".rrrrR..lll.w.....6m....",
+            ".rrR....lL..bb..o.mm....",
+            ".Rr..4ss.....B.1oo.M....",
+            "..R..sssS.......O.......",
+            "......SS................",
+            "........................",
+            "........................"}};
+    /** The sixteen dyes, white to pink: the cakes on the Dye Ant's tray. */
+    static final int[] DYE_CAKES = {0xF9FFFE, 0x9D9D97, 0x474F52, 0x1D1D21, 0x835432, 0xB02E26, 0xF9801D, 0xFED83D, 0x80C71F, 0x5E7C16,
+            0x169C9C, 0x3AB3DA, 0x3C44AA, 0x8932B8, 0xC74EBD, 0xF38BAA};
+    static final int DYE_TRAY_WOOD = 0x5A3C20;
+
+    /** A texel of dye by its letter in DYE_SIDE: plain, the dark lower edge (capital) or the wet top (digit). */
+    static int dye(char letter) {
+        if (Character.isDigit(letter)) {
+            return mix(hex(DYE_SPLASHES[letter - '0']), hex(0xFFFFFF), 0.34);
+        }
+        return shade(hex(DYE_SPLASHES[DYE_LETTERS.indexOf(Character.toLowerCase(letter))]), Character.isUpperCase(letter) ? 0.74 : 1);
+    }
+
+    /** Whether the point (s, a) is under one of a splash's ovals: each the middle's s and a, half its width and length. */
+    static boolean wet(double[][] ovals, double s, double a) {
+        for (double[] o : ovals) {
+            double u = (s - o[0]) / o[2];
+            double v = (a - o[1]) / o[3];
+            if (u * u + v * v <= 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** How a box lies on the strip that runs from the foot of its west side over the top to the foot of its east side: see splash. */
+    static double[] lay(Box b) {
+        return new double[] {2 * b.h() + b.w(), b.d(), b.h(), b.h(), b.h() + b.w(), 0};
+    }
+
+    /**
+     * A splash of one dye thrown over a box's back: ovals in parts of the strip (see lay) and of the length from the back.
+     * {@code lay}: the strip's width and length in texels, where this box's west side, top and east side begin on it, how
+     * far from the back the box begins. Darker where a run ends on a side, a wet glint, {@code plates}: the gaster's seams.
+     */
+    static void splash(Img img, int[][] f, double[] lay, boolean plates, char dye, double[][] ovals) {
+        double[][] o = new double[ovals.length][];
+        for (int i = 0; i < o.length; i++) {
+            o[i] = new double[] {ovals[i][0] * lay[0], ovals[i][1] * lay[1], Math.max(0.5, ovals[i][2] * lay[0]), Math.max(0.5, ovals[i][3] * lay[1])};
+        }
+        for (int face : new int[] {2, 0, 4}) {
+            int[] r = f[face];
+            for (int y = r[1]; y < r[3]; y++) {
+                for (int x = r[0]; x < r[2]; x++) {
+                    int lx = x - r[0];
+                    int ly = y - r[1];
+                    double s = face == 2 ? lay[2] - ly - 0.5 : face == 0 ? lay[3] + lx + 0.5 : lay[4] + ly + 0.5;
+                    double a = lay[5] + (face == 2 ? lx : face == 0 ? ly : r[2] - 1 - x) + 0.5;
+                    if (!wet(o, s, a)) {
+                        continue;
+                    }
+                    boolean foot = face != 0 && !wet(o, face == 2 ? s - 1 : s + 1, a);
+                    boolean glint = Math.abs(s - o[0][0] + o[0][2] * 0.4) <= 0.5 && Math.abs(a - o[0][1] + o[0][3] * 0.4) <= 0.5;
+                    boolean seam = plates && (face == 0 ? ly : lx) % 3 == 2;
+                    int color = hex(DYE_SPLASHES[DYE_LETTERS.indexOf(dye)]);
+                    img.set(x, y, glint ? mix(color, hex(0xFFFFFF), 0.34) : shade(color, foot ? 0.74 : seam ? 0.86 : face == 0 ? 1 : 0.93));
+                }
+            }
+        }
+    }
 
     /** One box of a costume, as the client's CostumeParts places it in the texture. */
     record Prop(String name, int u, int v, double w, double h, double d, double grow) {}
@@ -762,6 +905,23 @@ public class TexGen {
                         band(img, tibia, 7, 10, hex(0xF4EFE2));
                         band(img, tibia, 7, 8, hex(0x3AA89A));
                     }
+                    case "dye" -> {
+                        // Splashes of dye thrown over the back, each one colour, running down a side; the eyes and the tray's place stay clear.
+                        for (int i = 0; i < DYE_ON_HEAD.length; i++) {
+                            splash(img, head, lay(boxes[3]), false, DYE_ON_HEAD_DYES.charAt(i), DYE_ON_HEAD[i]);
+                        }
+                        for (int i = 0; i < DYE_ON_THORAX.length; i++) {
+                            splash(img, thorax, lay(boxes[0]), false, DYE_ON_THORAX_DYES.charAt(i), DYE_ON_THORAX[i]);
+                        }
+                        splash(img, hump, lay(boxes[2]), false, 'y', new double[][] {{0.5, 0.55, 0.22, 0.3}});
+                        // The crossed boxes that round the gaster stand 0.8 in from its corners and 1 from its ends (AntModel.gasterBoxes).
+                        double[] main = lay(boxes[10]);
+                        double[] crossed = {main[0], main[1], main[2] - 0.8, main[3] + 0.8, main[4] + 0.8, 1};
+                        for (int i = 0; i < DYE_ON_GASTER.length; i++) {
+                            splash(img, gaster[0], main, true, DYE_ON_GASTER_DYES.charAt(i), DYE_ON_GASTER[i]);
+                            splash(img, gaster[1], crossed, true, DYE_ON_GASTER_DYES.charAt(i), DYE_ON_GASTER[i]);
+                        }
+                    }
                     default -> throw new IllegalStateException(costume);
 
                 }
@@ -805,6 +965,16 @@ public class TexGen {
                 for (int side = 2; side < 6; side++) {
                     img.fill(f[side][0], f[side][3] - 1, f[side][2], f[side][3], hex(0xC8961A));
                     img.set(f[side][0], f[side][1], hex(0xFFF6C0));
+                }
+            }
+            case "dye_tray" -> {
+                // A wooden tray with a cake of each dye on it.
+                solid(img, f, hex(0x6B4A2A), hex(DYE_TRAY_WOOD), hex(0x3E2914));
+                int[] r = f[0];
+                for (int y = r[1]; y < r[3]; y++) {
+                    for (int x = r[0]; x < r[2]; x++) {
+                        img.set(x, y, hex(DYE_CAKES[((y - r[1]) * 4 + x - r[0]) % DYE_CAKES.length]));
+                    }
                 }
             }
             case "comb", "wattle" -> {
@@ -1103,7 +1273,12 @@ public class TexGen {
             marks(caste, thorax, head, gaster, round);
         }
         cart();
+        wings();
+        laser();
+        jaws();
+        moreHats();
         wearIcons();
+        moreHatIcons();
     }
 
     /** The plates' parts. The spines and the fins are painted for some tiers only: the others leave them clear. */
@@ -1678,46 +1853,250 @@ public class TexGen {
         }
     }
 
+    // --- Equipment worn by Guard Ants ---
+
+    static final int[] VOID_SHELL = ramp(0x10081A, 0x281442, 0x46286E, 0x7850AA, 0xD6AAFF);
+    static final int[] MEMBRANE = ramp(0x8E86C6, 0xAEBBDF, 0xCBD6EE, 0xE6ECF8, 0xFBFDFF);
+    static final int[] DIAMOND = ramp(0x0E4F5C, 0x1A8793, 0x30BDC4, 0x74E4E0, 0xC6FAF4, 0xFFFFFF);
+    static final int[] NETHERITE = ramp(0x1B1516, 0x31292A, 0x443A3B, 0x5A545A, 0x77737A);
+    static final int[] END_ROD = ramp(0x8E8478, 0xB8AFA4, 0xDCD3C4, 0xF6EFE0, 0xFFFFFF);
+    static final int[] REDSTONE = ramp(0x5A0A04, 0xAA0F01, 0xE01E0E, 0xFF5A3C, 0xFFC0A8);
+    /** The orange of an ember in infernal chitin. */
+    static final int EMBER = 0xFFEC7828;
+
+    /** The six faces of a box with whole sizes, in the order of {@link #faces}. */
+    static int[][] boxFaces(int u, int v, int w, int h, int d) {
+        return faces(new Box("box", u, v, w, h, d));
+    }
+
+    /** Paints rows of letters into one face of a box, from its top left texel. */
+    static void face(Img img, int[] rect, String[] rows, Object... pairs) {
+        paint(img, rect[0], rect[1], rows, pairs);
+    }
+
+    /**
+     * entity/ant/wings: two sheets of membrane on spars of void chitin, and the clamp and post that hold them
+     * (WingsModel's layout). A sheet's first row is its hinge edge, its last the spar; its underside is its top again.
+     */
+    static void wings() {
+        Img img = new Img(64, 16);
+        Object[] colors = {'O', VOID_SHELL[0], 'S', VOID_SHELL[1], 's', VOID_SHELL[2], 'p', VOID_SHELL[3], 'P', VOID_SHELL[4],
+                'v', MEMBRANE[0], 'c', MEMBRANE[1], 'b', MEMBRANE[2], 'a', MEMBRANE[3], 'w', MEMBRANE[4],
+                'd', hex(0xA6D2DC), 'e', hex(0x9F96D2)};
+        // One vein runs the length of each sheet, with a pale band between it and the spar; the ragged rear greens.
+        String[] fore = {
+                ".bc.cb.cd.....",
+                "Sbbbcbbbcbbe..",
+                "Svvvvvvvvvvbe.",
+                ".SSaaaawaaaaab",
+                "...SSSssssppp."};
+        String[] hind = {
+                ".bc.cd...",
+                "Svvvvce..",
+                "Saawaabe.",
+                ".SSsspp.."};
+        // Top, then the underside beside it.
+        paint(img, 5, 0, fore, colors);
+        paint(img, 19, 0, fore, colors);
+        paint(img, 4, 8, hind, colors);
+        paint(img, 13, 8, hind, colors);
+        int[][] clamp = boxFaces(38, 0, 2, 1, 2);
+        face(img, clamp[0], new String[] {"sp", "ss"}, colors);
+        face(img, clamp[1], new String[] {"OO", "OO"}, colors);
+        for (int side = 2; side < 6; side++) {
+            face(img, clamp[side], new String[] {"sS"}, colors);
+        }
+        // A pale rivet on the outer end.
+        face(img, clamp[4], new String[] {"SP"}, colors);
+        int[][] post = boxFaces(46, 0, 1, 2, 1);
+        face(img, post[0], new String[] {"p"}, colors);
+        face(img, post[1], new String[] {"O"}, colors);
+        for (int side = 2; side < 6; side++) {
+            face(img, post[side], new String[] {"s", "S"}, colors);
+        }
+        img.save("entity/ant/wings");
+    }
+
+    /**
+     * entity/ant/laser and laser_glow: a saddle and a gun body of void chitin, an end rod for a barrel, and a red cell
+     * and emitter that shine (LaserModel's layout). Faces that lie against another box stay empty.
+     */
+    static void laser() {
+        Img img = new Img(64, 16);
+        Img glow = new Img(64, 16);
+        Object[] colors = {'O', VOID_SHELL[0], 'S', VOID_SHELL[1], 's', VOID_SHELL[2], 'p', VOID_SHELL[3], 'P', VOID_SHELL[4],
+                'q', END_ROD[0], 'r', END_ROD[1], 'R', END_ROD[2], 'W', END_ROD[3], 'w', END_ROD[4],
+                'd', REDSTONE[1], 'D', REDSTONE[2], 'F', REDSTONE[3], 'f', REDSTONE[4]};
+        // A top face's last row is its front; a left side reads rear to front, a right side front to rear.
+        int[][] saddle = boxFaces(0, 0, 5, 2, 5);
+        face(img, saddle[0], new String[] {"SssSS", "sppsS", "spsps", "sPpps", "SsssS"}, colors);
+        face(img, saddle[1], new String[] {"OOOOO", "OSSSO", "OSSSO", "OSSSO", "OOOOO"}, colors);
+        face(img, saddle[2], new String[] {"sppPs", "OSsSO"}, colors);
+        face(img, saddle[4], new String[] {"sPpps", "OSsSO"}, colors);
+        face(img, saddle[3], new String[] {"spPps", "OSSSO"}, colors);
+        face(img, saddle[5], new String[] {"SsssS", "OSSSO"}, colors);
+        int[][] neck = boxFaces(0, 7, 2, 1, 2);
+        for (int side = 2; side < 6; side++) {
+            face(img, neck[side], new String[] {"SO"}, colors);
+        }
+        // The body: a pale back, a seam before its front ring, a light at its rear.
+        int[][] body = boxFaces(20, 0, 3, 3, 6);
+        face(img, body[0], new String[] {"sps", "pSp", "pSs", "sSp", "pSs", "SsS"}, colors);
+        face(img, body[1], new String[] {"OOO", "OSO", "OSO", "OSO", "OSO", "OOO"}, colors);
+        face(img, body[2], new String[] {"spPpSp", "SspsOs", "OSSSOS"}, colors);
+        face(img, body[4], new String[] {"pSpPps", "sOspsS", "SOSSSO"}, colors);
+        face(img, body[3], new String[] {"sps", "sOs", "SSS"}, colors);
+        face(img, body[5], new String[] {"sps", "SFS", "OSO"}, colors);
+        int[][] cell = boxFaces(8, 7, 1, 1, 4);
+        face(img, cell[0], new String[] {"D", "F", "f", "F"}, colors);
+        face(img, cell[2], new String[] {"dDFD"}, colors);
+        face(img, cell[4], new String[] {"DFDd"}, colors);
+        face(img, cell[3], new String[] {"F"}, colors);
+        face(img, cell[5], new String[] {"d"}, colors);
+        // The barrel: lit above, grey below, one joint along it.
+        int[][] barrel = boxFaces(38, 0, 2, 2, 4);
+        face(img, barrel[0], new String[] {"wW", "RR", "wW", "wW"}, colors);
+        face(img, barrel[1], new String[] {"rr", "qq", "rr", "rr"}, colors);
+        face(img, barrel[2], new String[] {"WrWW", "RqRR"}, colors);
+        face(img, barrel[4], new String[] {"WWrW", "RRqR"}, colors);
+        int[][] collar = boxFaces(52, 0, 3, 3, 1);
+        face(img, collar[0], new String[] {"pPp"}, colors);
+        face(img, collar[1], new String[] {"OSO"}, colors);
+        face(img, collar[2], new String[] {"p", "s", "S"}, colors);
+        face(img, collar[4], new String[] {"p", "s", "S"}, colors);
+        face(img, collar[3], new String[] {"sps", "pOs", "SsS"}, colors);
+        face(img, collar[5], new String[] {"sps", "sOs", "SSS"}, colors);
+        int[][] tip = boxFaces(52, 4, 2, 2, 1);
+        face(img, tip[0], new String[] {"FF"}, colors);
+        face(img, tip[1], new String[] {"dD"}, colors);
+        face(img, tip[2], new String[] {"F", "D"}, colors);
+        face(img, tip[4], new String[] {"F", "D"}, colors);
+        face(img, tip[3], new String[] {"fF", "FD"}, colors);
+        img.save("entity/ant/laser");
+        // What shines: the cell, the emitter and the light at the body's rear. Deeper reds, so the glow adds up to red, not white.
+        face(glow, cell[0], new String[] {"D", "D", "F", "D"}, colors);
+        face(glow, cell[2], new String[] {"dDDD"}, colors);
+        face(glow, cell[4], new String[] {"DDDd"}, colors);
+        face(glow, cell[3], new String[] {"D"}, colors);
+        face(glow, cell[5], new String[] {"d"}, colors);
+        face(glow, tip[0], new String[] {"DF"}, colors);
+        face(glow, tip[1], new String[] {"dd"}, colors);
+        face(glow, tip[2], new String[] {"D", "d"}, colors);
+        face(glow, tip[4], new String[] {"D", "d"}, colors);
+        face(glow, tip[3], new String[] {"FD", "Dd"}, colors);
+        face(glow, body[5], new String[] {"...", ".D."}, colors);
+        glow.save("entity/ant/laser_glow");
+    }
+
+    /** entity/ant/jaws: a netherite cuff with an ember in it, and a diamond arm, hook and tooth (JawsModel's layout). */
+    static void jaws() {
+        Img img = new Img(32, 8);
+        Object[] colors = {'k', NETHERITE[0], 'n', NETHERITE[1], 'N', NETHERITE[2], 'm', NETHERITE[3], 'M', NETHERITE[4],
+                '0', DIAMOND[0], '1', DIAMOND[1], '2', DIAMOND[2], '3', DIAMOND[3], '4', DIAMOND[4], 'W', DIAMOND[5], 'e', EMBER};
+        int[][] cuff = boxFaces(0, 0, 2, 2, 2);
+        face(img, cuff[0], new String[] {"Nm", "mM"}, colors);
+        face(img, cuff[1], new String[] {"kk", "kn"}, colors);
+        for (int side = 2; side < 6; side++) {
+            face(img, cuff[side], new String[] {"mN", "nk"}, colors);
+        }
+        face(img, cuff[3], new String[] {"Me", "nk"}, colors);
+        // The diamond brightens from the cuff to the point.
+        int[][] arm = boxFaces(8, 0, 1, 1, 2);
+        face(img, arm[0], new String[] {"3", "4"}, colors);
+        face(img, arm[1], new String[] {"0", "1"}, colors);
+        face(img, arm[2], new String[] {"12"}, colors);
+        face(img, arm[4], new String[] {"21"}, colors);
+        face(img, arm[3], new String[] {"2"}, colors);
+        face(img, arm[5], new String[] {"1"}, colors);
+        int[][] hook = boxFaces(16, 0, 1, 1, 3);
+        face(img, hook[0], new String[] {"3", "4", "W"}, colors);
+        face(img, hook[1], new String[] {"1", "1", "2"}, colors);
+        face(img, hook[2], new String[] {"223"}, colors);
+        face(img, hook[4], new String[] {"322"}, colors);
+        face(img, hook[3], new String[] {"4"}, colors);
+        face(img, hook[5], new String[] {"1"}, colors);
+        int[][] tooth = boxFaces(24, 0, 1, 1, 1);
+        face(img, tooth[0], new String[] {"4"}, colors);
+        face(img, tooth[1], new String[] {"1"}, colors);
+        for (int side = 2; side < 6; side++) {
+            face(img, tooth[side], new String[] {"3"}, colors);
+        }
+        img.save("entity/ant/jaws");
+    }
+
     /** The companion gear's icons: lit from the top left, a dark outline of each thing's own colour. */
     static void wearIcons() {
-        // Ant plates: the thorax lames and the brow, seen from above, hung on two straps. One drawing per chitin tier.
-        Img plates = sprite("................",
-                "................",
-                "......OOOO......",
-                "....OOWLLCOO....",
-                "...OLWLCCCCDO...",
-                "...OLLCOOCCDO...",
-                "....OOO..OOO....",
-                "...OWWLLLLCCO...",
-                "..OLWLLCCCCCDO..",
-                "..ODDDDDDDDDDO..",
-                "..OWWLLLLCCCCO..",
-                "..OLLCCCCCCDDO..",
-                "...ODDDDDDDDO...",
-                "...OLLCCCCDDO...",
-                "....OOOOOOOO....",
+        // Ant plates: the armor laid out as the ant wears it, seen from above: head, thorax and gaster plates on two straps,
+        // feelers and legs showing. Each tier in the shapes of its gear.
+        gear("chitin_ant_plates", GEAR_CHITIN,
+                "...a........a...",
+                "....a.5544.a....",
+                ".....5W5443.....",
+                "......5443......",
+                "..a....Bb....a..",
+                "...a.554433.a...",
+                ".aaa5W544332aaa.",
+                ".....443322.....",
+                "...a...Bb...a...",
+                "..a.55544433.a..",
+                ".a.5W54444332.a.",
+                ".a.1111111111.a.",
+                "...5544433322...",
+                "....11111111....",
+                "....54433221....",
                 "................");
-        plates.save("item/ant_plates_base");
-        Object[][] tiers = {{"chitin_ant_plates", "chitin"}, {"hardened_chitin_ant_plates", "hardened"}, {"infernal_chitin_ant_plates", "infernal"},
-                {"void_chitin_ant_plates", "void"}};
-        for (Object[] tier : tiers) {
-            int[] ramp = chitinRamp((String) tier[1]);
-            Img icon = recolor(plates, ramp[0], ramp[1], ramp[2], ramp[3], ramp[4]);
-            if (tier[1].equals("infernal") || tier[1].equals("void")) {
-                // The spines of the upper tiers.
-                for (int x : new int[] {5, 10}) {
-                    icon.set(x, 2, ramp[0]);
-                    icon.set(x, 1, ramp[4]);
-                    icon.set(x, 0, ramp[0]);
-                }
-                icon.set(6, 2, ramp[3]);
-                icon.set(9, 2, ramp[3]);
-            }
-            icon.save("item/" + tier[0]);
-        }
-        TEX.resolve("item/ant_plates_base.png").toFile().delete();
-        written--;
-        icon("ant_costume_pirate", new String[] {
+        gear("hardened_chitin_ant_plates", GEAR_HARDENED,
+                "...a........a...",
+                "....a.5544.a....",
+                ".....5B54B3.....",
+                ".....544332.....",
+                "..a....Bb....a..",
+                "...a55544433a...",
+                ".aaa5B5443B2aaa.",
+                "....44433322....",
+                "...a...Bb...a...",
+                "..a5555444433a..",
+                ".a.5B544433B2.a.",
+                ".a.1111111111.a.",
+                "...5B544433B2...",
+                "...1111111111...",
+                "...5544433322...",
+                "................");
+        gear("infernal_chitin_ant_plates", GEAR_INFERNAL,
+                "...a.5....3.a...",
+                "....a555443a....",
+                ".....5W5443.....",
+                "......5443......",
+                "..a....Bb....a..",
+                "...a.554433.a...",
+                ".aaa5W544332aaa.",
+                ".....44YG22.....",
+                "...a...Bb...a...",
+                "..a.55544433.a..",
+                ".a55W544443322a.",
+                ".a.1gG1YG1Gg1.a.",
+                "...5544433322...",
+                "....1gGYGg11....",
+                "....54433221....",
+                "................");
+        gear("void_chitin_ant_plates", GEAR_VOID,
+                "...+........+...",
+                "....a.5544.a....",
+                ".....5WGY43.....",
+                "......5443......",
+                "..a....Bb....a..",
+                "5..a.554433.a..3",
+                "54aa5W544332aa32",
+                ".....443322.....",
+                "...a...Bb...a...",
+                "..a.55544433.a..",
+                ".a.5W54444332.a.",
+                ".a.1144433211.a.",
+                "...5511gG1122...",
+                "....55411322....",
+                "......4332......",
+                "................");
+        icon("ant_hat_pirate", new String[] {
                 "................",
                 "................",
                 "......gggg......",
@@ -1736,7 +2115,7 @@ public class TexGen {
                 "................"},
                 'k', hex(0x0F0F12), 'a', hex(0x3A3A44), 'b', hex(0x28282F), 'c', hex(0x1C1C21), 'w', hex(0xF2F0E6), 'g', hex(0xB98A22),
                 'y', hex(0xE8C030));
-        icon("ant_costume_explorer", new String[] {
+        icon("ant_hat_explorer", new String[] {
                 "................",
                 "................",
                 ".......oo.......",
@@ -1755,7 +2134,7 @@ public class TexGen {
                 "................"},
                 'o', hex(0x5E4C2A), 'w', hex(0xF4E8C4), 'l', hex(0xE4D3A2), 'm', hex(0xCDB982), 'd', hex(0xA8945F), 's', hex(0x6E4A2A),
                 't', hex(0x4E3319));
-        icon("ant_costume_miner", new String[] {
+        icon("ant_hat_miner", new String[] {
                 "................",
                 "................",
                 "......oooo......",
@@ -1774,7 +2153,7 @@ public class TexGen {
                 "................"},
                 'o', hex(0x5E450C), 'w', hex(0xFFF0A8), 'l', hex(0xFAD95A), 'm', hex(0xEDBE2E), 'd', hex(0xC79620), 'g', hex(0x5E666E),
                 'y', hex(0xFFE890), 'Y', hex(0xE8B83A));
-        icon("ant_costume_crown", new String[] {
+        icon("ant_hat_crown", new String[] {
                 "................",
                 "................",
                 "................",
@@ -1793,12 +2172,12 @@ public class TexGen {
                 "................"},
                 'o', hex(0x4A330A), 'w', hex(0xFFF4BE), 'l', GOLD[4], 'm', GOLD[3], 'd', GOLD[2], 'n', GOLD[1], 'v', hex(0xA8283C), 'r', hex(0x861E30),
                 'j', hex(0x8EA8F0), 'i', hex(0x5F78D0), 't', hex(0x3FC9BC));
-        icon("ant_costume_chef", new String[] {
+        icon("ant_hat_chef", new String[] {
                 "................",
                 ".....ooo.ooo....",
-                "...oowwwowwwo...",
-                "..owwwwwwwwllo..",
-                ".owwwwwlwwwlllo.",
+                "...oowWwowwwo...",
+                "..owWWwwwwwllo..",
+                ".owWwwwlwwwlllo.",
                 ".owwlwwlwwllwlo.",
                 ".owwlwwlwwllldo.",
                 "..owlwwlwwlldo..",
@@ -1806,12 +2185,12 @@ public class TexGen {
                 "...owwwlwlldo...",
                 "...owwwlwlldo...",
                 "...odddddddno...",
-                "...owwwwlllldo..",
-                "...owwwwllllo...",
+                "...owWwwlllldo..",
+                "...owwwwllldo...",
                 "....oooooooo....",
                 "................"},
-                'o', hex(0x8C887C), 'w', hex(0xFFFFFF), 'l', hex(0xECEAE0), 'd', hex(0xCFCDC3), 'n', hex(0xB5B3A8));
-        icon("ant_costume_flower", new String[] {
+                'o', hex(0x6A7280), 'W', hex(0xFFFFFF), 'w', hex(0xF4F6F6), 'l', hex(0xE0E5EA), 'd', hex(0xC2C9D2), 'n', hex(0x9AA3B0));
+        icon("ant_hat_flower", new String[] {
                 "................",
                 "................",
                 "......pp........",
@@ -1830,7 +2209,7 @@ public class TexGen {
                 ".....www........"},
                 'g', hex(0x4C8A34), 'G', hex(0x6FB24A), 'p', hex(0xF59AB8), 'q', hex(0xD96A92), 'y', hex(0xF2C230), 'w', hex(0xFFFFFF), 'b', hex(0x8EA8F0),
                 'c', hex(0x5F78D0));
-        icon("ant_costume_backpack", new String[] {
+        icon("ant_backpack", new String[] {
                 "................",
                 "..oooooooooooo..",
                 ".oGggtgggtgGGGo.",
@@ -1850,49 +2229,873 @@ public class TexGen {
                 'o', hex(0x3A2410), 'G', hex(0x8FB27A), 'g', hex(0x7FA06A), 'e', hex(0x55753F), 't', hex(0x6A4426), 'w', hex(0xC89658), 'l', hex(0xB07E48),
                 'm', hex(0x9A6A3A), 'd', hex(0x85572E), 'n', hex(0x6E4825), 's', hex(0x5A3A1E), 'b', hex(0x8E5E33), 'c', hex(0x6E4825), 'k', hex(0xD8B45A),
                 'y', hex(0xD8B45A));
-        icon("ant_costume_party", new String[] {
-                ".......yy.......",
-                "......yYYy......",
-                "......yYyy......",
-                ".......oo.......",
-                "......obbo......",
-                "......obpo......",
-                ".....oybbpo.....",
-                ".....obbppo.....",
-                "....obbppyyo....",
-                "....obppyybo....",
-                "...opppyybbpo...",
-                "...oppyybbppo...",
-                "..opyyybbbpppo..",
-                "..oyyybbbppppo..",
+        icon("ant_hat_party", new String[] {
+                ".......YY.......",
+                ".....OYWYyO.....",
+                ".....OyYyqO.....",
+                "......OooO......",
+                "......oBpo......",
+                "......oPro......",
+                ".....oPppqo.....",
+                ".....oPpyqo.....",
+                "....oPpyyqco....",
+                "....oPYyybco....",
+                "...oPYyybbcro...",
+                "...oYYybbbpro...",
+                "..oYYybbbpprqo..",
+                "..oYybbbpppqqo..",
                 "...oooooooooo...",
                 "................"},
-                'o', hex(0x6E1448), 'y', hex(0xFFE040), 'Y', hex(0xFFF7A8), 'b', hex(0x34C0E8), 'p', hex(0xE0349A));
+                'o', hex(0x6E1448), 'O', hex(0x8E6A1A), 'W', hex(0xFFF7A8), 'Y', hex(0xFFE86A), 'y', hex(0xF4C430), 'q', hex(0xC8901E),
+                'B', hex(0x7CDCF4), 'b', hex(0x34C0E8), 'c', hex(0x1E8EC0), 'P', hex(0xF472BC), 'p', hex(0xE0349A), 'r', hex(0xA81E72));
+        // The cart: a plank box open at the top, one iron-rimmed wheel in front, the drawbar to the right.
         icon("ant_cart", new String[] {
                 "................",
                 "................",
-                ".oo.........oo..",
-                ".owo.......owo..",
-                ".owooooooooolo..",
-                ".owLLlLLllLLmo..",
-                ".omllmllmmlldo..",
-                ".odddddddddddo..",
-                ".owLLLlllLllmooo",
-                ".omllmmlggggdLlo",
-                ".ooooooggIigggoo",
-                ".......gIkIIg...",
-                ".......giykig...",
-                ".......gIIkIg...",
-                ".......ggiIgg...",
-                "........gggg...."},
-                'o', hex(0x3E2812), 'w', hex(0xC09659), 'L', hex(0xB48A50), 'l', hex(0xA67B45), 'm', hex(0x8A6233), 'd', hex(0x5A3C1C), 'g', hex(0x434A51),
-                'i', hex(0x9AA3AB), 'I', hex(0x7A5830), 'k', hex(0xC9A04A), 'y', hex(0x8E6A2A));
+                "..ooooooooooo...",
+                ".owWLLlLLlLlmo..",
+                ".oLdddddddddmo..",
+                ".owWLLlLLllLmo..",
+                ".olLllmllmlLdo..",
+                ".odddddddddddooo",
+                ".owLlOGGgOLlmLlo",
+                ".omlOGdLdgOlmooo",
+                ".oooGddLddgooo..",
+                "...OGLLkLLxO....",
+                "...OgddLddxO....",
+                "....OgdLdxO.....",
+                ".....OgxxO......",
+                "......OOO......."},
+                'o', hex(0x3E2812), 'O', hex(0x2E3238), 'w', hex(0xC09659), 'W', hex(0xD8B070), 'L', hex(0xB48A50), 'l', hex(0xA67B45), 'm', hex(0x8A6233),
+                'd', hex(0x5A3C1C), 'G', hex(0xC4CCD4), 'g', hex(0x8E98A2), 'x', hex(0x5A636C), 'k', hex(0xC9A04A));
+        equipmentIcons();
+    }
+
+    /** item/ant_wings, item/ant_laser and item/diamond_jaws: each as the ant wears it, in the colours of its worn texture. */
+    static void equipmentIcons() {
+        // The pair from behind, raised: long fore wings, short hind wings, one vein from each root, and the clamp that holds them.
+        icon("ant_wings", new String[] {
+                "................",
+                "oo............oo",
+                "oawo........oabo",
+                "owaao......oaabo",
+                "oaavao....oavabo",
+                ".oavabo..obavbo.",
+                ".obaVao..oaVaco.",
+                "..oaVaboobaVbo..",
+                "...obVVooVVco...",
+                "....ooVsSVoo....",
+                "..oooosPsSoooo..",
+                ".oaavVSsSKVvabo.",
+                ".obaacoSKocaaco.",
+                "..obdo.KK.odco..",
+                "...oo..OO..oo...",
+                "................"},
+                'o', hex(0x3F3E78), 'O', hex(0x1A0E2C), 'K', VOID_SHELL[1], 'S', VOID_SHELL[2], 's', VOID_SHELL[3], 'P', VOID_SHELL[4],
+                'a', MEMBRANE[3], 'w', MEMBRANE[4], 'b', MEMBRANE[2], 'c', MEMBRANE[1], 'v', MEMBRANE[0], 'V', hex(0x6C68B0), 'd', hex(0xA6D2DC));
+        // The gun from its side: saddle and neck, the body with its cell on top, the barrel, and the collar and emitter at its end.
+        icon("ant_laser", new String[] {
+                "................",
+                "..xxxx..........",
+                ".xDFfFx.........",
+                ".oooooo.....oo..",
+                "opPpSpo....oPpx.",
+                "oppsSsokkkkkpsFx",
+                "opssSsowWWRWssfx",
+                "ossSOSoRRrqRsSDx",
+                "oSSSOSokkkkkSSx.",
+                ".oooooo....ooo..",
+                "..oPso..........",
+                "ooosSoooo.......",
+                "opPpppssSo......",
+                "osSooooSOo......",
+                ".oo....oo.......",
+                "................"},
+                'o', hex(0x1A0E2C), 'O', VOID_SHELL[0], 'S', VOID_SHELL[1], 's', VOID_SHELL[2], 'p', VOID_SHELL[3], 'P', VOID_SHELL[4],
+                'k', hex(0x5E564C), 'q', END_ROD[0], 'r', END_ROD[1], 'R', END_ROD[2], 'W', END_ROD[3], 'w', END_ROD[4],
+                'x', REDSTONE[0], 'D', REDSTONE[2], 'F', REDSTONE[3], 'f', REDSTONE[4]);
+        // The pincers from above, points up: netherite cuffs, a diamond arm out and a hook back in, a tooth inside each.
+        icon("diamond_jaws", new String[] {
+                "................",
+                ".....o....o.....",
+                "....oWo..o3o....",
+                "...o44o..o32o...",
+                ".o443o....o321o.",
+                "o443o......o321o",
+                "o43o........o21o",
+                "o4332o....o2221o",
+                "o43oo......oo21o",
+                "o433o......o221o",
+                ".o432o....o321o.",
+                ".o4322o..o2221o.",
+                "..o332kkkk221o..",
+                "...okMmNmNnko...",
+                "...okmNeenNko...",
+                "....okkkkkko...."},
+                'o', DIAMOND[0], '1', DIAMOND[1], '2', DIAMOND[2], '3', DIAMOND[3], '4', DIAMOND[4], 'W', DIAMOND[5],
+                'k', NETHERITE[0], 'n', NETHERITE[1], 'N', NETHERITE[2], 'm', NETHERITE[3], 'M', NETHERITE[4], 'e', EMBER);
     }
 
     static void icon(String name, String[] rows, Object... colors) {
         Img img = item();
         paint(img, 0, 0, rows, colors);
         img.save("item/" + name);
+    }
+
+    // --- Companions: the second set of hats, wizard to halo ---
+
+    /** The second set of hats a Guard Ant can wear: the wear's parts (CostumeParts.MORE_HATS) and the texture's name. */
+    static final String[][] MORE_HATS = {{"wear_wizard", "wizard"}, {"wear_cowboy", "cowboy"}, {"wear_top_hat", "top_hat"}, {"wear_viking", "viking"},
+            {"wear_winter", "winter"}, {"wear_propeller", "propeller"}, {"wear_straw", "straw"}, {"wear_detective", "detective"},
+            {"wear_jester", "jester"}, {"wear_halo", "halo"}, {"wear_halo_glow", "halo_glow"}};
+
+    static final int[] HAT_INDIGO = ramp(0x17123E, 0x272068, 0x3B3398, 0x554EC2, 0x8680E8);
+    static final int[] HAT_LEATHER = ramp(0x47290F, 0x6B411D, 0x905E2D, 0xB37E44, 0xD5A869);
+    static final int[] HAT_SILK = ramp(0x07070B, 0x15151D, 0x252531, 0x3B3B4E, 0x6C6C88);
+    static final int[] HAT_CRIMSON = ramp(0x520B18, 0x851626, 0xB42537, 0xD64558, 0xF28A92);
+    static final int[] HAT_IRON = ramp(0x282D34, 0x474F59, 0x6B7581, 0x95A0AC, 0xC9D1D9);
+    static final int[] HAT_BRASS = ramp(0x55380E, 0x86601E, 0xB5872E, 0xDAB24E, 0xF4DC8C);
+    static final int[] HAT_HORN = ramp(0x6A5638, 0x97815D, 0xC2AE88, 0xE3D5B3, 0xF8F0DC);
+    static final int[] HAT_RED = ramp(0x5C0D12, 0x8E191D, 0xBA2829, 0xDB4B3F, 0xF28068);
+    static final int[] HAT_CREAM = ramp(0x8C846F, 0xB7AD96, 0xDBD3BE, 0xF3EDDF, 0xFFFFFF);
+    static final int[] HAT_BLUE = ramp(0x0E2466, 0x1A40A2, 0x2E64D4, 0x5890EE, 0x9AC4FF);
+    static final int[] HAT_YELLOW = ramp(0x86660A, 0xBC9612, 0xE9C522, 0xFFE352, 0xFFF4A4);
+    static final int[] HAT_GREEN = ramp(0x0C4A22, 0x187A38, 0x2AA852, 0x56D078, 0x9CECAA);
+    static final int[] HAT_STRAW = ramp(0x866620, 0xB58E36, 0xD6B354, 0xEFD27C, 0xFCEEB0);
+    static final int[] HAT_TWEED = ramp(0x3A291A, 0x5B432E, 0x7E6248, 0xA18569, 0xC5AD91);
+    static final int[] HAT_RIBBON = ramp(0x1E120A, 0x382212, 0x56361E, 0x7A5230, 0xA2764C);
+    static final int[] HAT_RUST = ramp(0x4A1A0C, 0x742A14, 0x9C4020, 0xC25E34, 0xE08A58);
+    static final int[] HAT_PURPLE = ramp(0x2A0D4A, 0x461A7A, 0x682AAC, 0x914ED6, 0xBE8AF2);
+    static final int[] HAT_HALO = ramp(0xB07C1E, 0xDCA830, 0xF4CC48, 0xFFE87C, 0xFFFAD2);
+    static final int[] HAT_TAN = ramp(0x70501F, 0x987336, 0xBC9650, 0xD9B872, 0xEFD9A2);
+    /** The halo's light: a pale veil you see through, the whole of the light's texture. */
+    static final int HALO_LIGHT = 0x48FFE98A;
+
+    /** entity/ant/wear/<hat>_<caste> for the second set of hats: a texture each, all of it the hat's own parts. */
+    static void moreHats() {
+        for (String caste : new String[] {"worker", "soldier", "queen"}) {
+            for (String[] hat : MORE_HATS) {
+                Img img = new Img(128, 64);
+                for (Prop prop : costumeProps(hat[0], caste)) {
+                    int[][] f = faces(new Box(prop.name(), prop.u(), prop.v(), prop.w(), prop.h(), prop.d()));
+                    if (hat[0].equals("wear_halo_glow")) {
+                        for (int[] face : f) {
+                            img.fill(face[0], face[1], face[2], face[3], HALO_LIGHT);
+                        }
+                    } else {
+                        hatPart(img, prop.name(), f, hat[1].hashCode());
+                    }
+                }
+                img.save("entity/ant/wear/" + hat[1] + "_" + caste);
+            }
+        }
+    }
+
+    /** One texel of a hat: tone {@code t} of its ramp (0 dark to 4 light), a little uneven. */
+    static void hatTone(Img img, int x, int y, int[] ramp, double t, int salt) {
+        img.set(x, y, shell(ramp, t + grain(x, y, salt)));
+    }
+
+    /**
+     * Shades a box of a hat as cloth: its top paler in the middle, its sides paler up than down and darker at their
+     * ends, its underside dark. {@code lift} moves every tone.
+     */
+    static void felt(Img img, int[][] f, int[] ramp, double lift, int salt) {
+        for (int face = 0; face < 6; face++) {
+            int[] r = f[face];
+            int w = r[2] - r[0];
+            int h = r[3] - r[1];
+            for (int y = r[1]; y < r[3]; y++) {
+                for (int x = r[0]; x < r[2]; x++) {
+                    double t;
+                    if (face == 0) {
+                        double dx = w <= 2 ? 0 : Math.abs(x - r[0] - (w - 1) / 2.0) / ((w - 1) / 2.0);
+                        double dy = h <= 2 ? 0 : Math.abs(y - r[1] - (h - 1) / 2.0) / ((h - 1) / 2.0);
+                        t = 3.4 - 0.8 * Math.max(dx, dy);
+                    } else if (face == 1) {
+                        t = 0.8;
+                    } else {
+                        double down = h <= 1 ? 0.45 : (y - r[1]) / (double) (h - 1);
+                        t = 3.1 - 1.6 * down;
+                        if (w > 2 && (x == r[0] || x == r[2] - 1)) {
+                            t -= 0.45;
+                        }
+                    }
+                    hatTone(img, x, y, ramp, t + lift, salt);
+                }
+            }
+        }
+    }
+
+    /** A row round a box's four sides, counted up from their lower edge: a band or a rim. */
+    static void hatBand(Img img, int[][] f, int up, int[] ramp, double t, int salt) {
+        for (int side = 2; side < 6; side++) {
+            int[] r = f[side];
+            int y = r[3] - 1 - up;
+            if (y < r[1]) {
+                continue;
+            }
+            for (int x = r[0]; x < r[2]; x++) {
+                boolean end = r[2] - r[0] > 2 && (x == r[0] || x == r[2] - 1);
+                hatTone(img, x, y, ramp, t - (end ? 0.5 : 0), salt);
+            }
+        }
+    }
+
+    /** Knitting: each stitch a column, every other one a shade deeper. */
+    static void knit(Img img, int[][] f, int[] ramp, double lift, int salt) {
+        felt(img, f, ramp, lift, salt);
+        for (int face = 0; face < 6; face++) {
+            int[] r = f[face];
+            for (int y = r[1]; y < r[3]; y++) {
+                for (int x = r[0]; x < r[2]; x++) {
+                    if ((x - r[0]) % 2 == 1) {
+                        img.set(x, y, lerp(img.get(x, y), ramp[0], 0.22));
+                    }
+                }
+            }
+        }
+    }
+
+    /** Paints one part of a hat of the second set, by its name. Rows of a top face run from the rear to the front. */
+    static void hatPart(Img img, String name, int[][] f, int salt) {
+        int[] top = f[0];
+        int[] front = f[3];
+        int w = top[2] - top[0];
+        int d = top[3] - top[1];
+        switch (name) {
+            // --- Wizard: indigo felt, a gold band with a buckle, stars up the cone and one at its point ---
+            case "wiz_brim", "wiz_brim_front" -> {
+                felt(img, f, HAT_INDIGO, -0.3, salt);
+                if (name.equals("wiz_brim")) {
+                    // The rim catches the light.
+                    for (int x = top[0]; x < top[2]; x++) {
+                        hatTone(img, x, top[1], HAT_INDIGO, 3.4, salt);
+                        hatTone(img, x, top[3] - 1, HAT_INDIGO, 3.4, salt);
+                    }
+                    for (int y = top[1]; y < top[3]; y++) {
+                        hatTone(img, top[0], y, HAT_INDIGO, 3.4, salt);
+                        hatTone(img, top[2] - 1, y, HAT_INDIGO, 3.4, salt);
+                    }
+                    roundBrim(img, f, 1);
+                }
+            }
+            case "wiz_cone", "wiz_cone_mid", "wiz_bend", "wiz_tip" -> {
+                felt(img, f, HAT_INDIGO, name.equals("wiz_cone") ? 0 : name.equals("wiz_cone_mid") ? 0.2 : 0.45, salt);
+                if (name.equals("wiz_cone")) {
+                    hatBand(img, f, 0, GOLD, 2.6, salt);
+                    img.set((front[0] + front[2] - 1) / 2, front[3] - 1, GOLD[4]);
+                    if ((front[2] - front[0]) % 2 == 0) {
+                        img.set((front[0] + front[2]) / 2, front[3] - 1, GOLD[4]);
+                    }
+                }
+                if (name.equals("wiz_tip")) {
+                    // A gold star at the very point.
+                    img.fill(top[0], top[1], top[2], top[3], GOLD[4]);
+                    hatBand(img, f, f[2][3] - f[2][1] - 1, GOLD, 3.4, salt);
+                } else {
+                    // Stars: one to a side, each at its own height.
+                    double[][] spots = {{0.75, 0.2}, {0.2, 0.0}, {0.3, 0.5}, {0.8, 0.0}};
+                    for (int side = 2; side < 6; side++) {
+                        int[] r = f[side];
+                        int rows = r[3] - r[1] - (name.equals("wiz_cone") ? 1 : 0);
+                        double[] spot = spots[(side + name.length()) % 4];
+                        if (rows > 0 && r[2] - r[0] > 1) {
+                            img.set(r[0] + (int) Math.round(spot[0] * (r[2] - r[0] - 1)), r[1] + (int) Math.round(spot[1] * (rows - 1)), GOLD[4]);
+                        }
+                    }
+                }
+            }
+            // --- Cowboy: tan leather, a dark band with studs and a silver star ---
+            case "cow_brim", "cow_brim_front", "cow_curl" -> {
+                felt(img, f, HAT_LEATHER, name.equals("cow_curl") ? 0.2 : -0.2, salt);
+                if (!name.equals("cow_brim_front")) {
+                    // A line of stitches inside the outer edge, and the edge itself worn pale.
+                    for (int y = top[1]; y < top[3]; y++) {
+                        for (int x = top[0]; x < top[2]; x++) {
+                            boolean edge = x == top[0] || x == top[2] - 1 || y == top[1] || y == top[3] - 1;
+                            boolean inner = !edge && (x == top[0] + 1 || x == top[2] - 2 || y == top[1] + 1 || y == top[3] - 2);
+                            if (edge) {
+                                hatTone(img, x, y, HAT_LEATHER, 3.5, salt);
+                            } else if (inner && (x + y) % 2 == 0 && w > 4 && d > 3) {
+                                hatTone(img, x, y, HAT_LEATHER, 1.2, salt);
+                            }
+                        }
+                    }
+                }
+            }
+            case "cow_crown", "cow_ridge" -> {
+                felt(img, f, HAT_LEATHER, name.equals("cow_ridge") ? 0.5 : 0.1, salt);
+                if (name.equals("cow_crown")) {
+                    hatBand(img, f, 0, HAT_RIBBON, 1.2, salt);
+                    for (int side = 2; side < 6; side++) {
+                        for (int x = f[side][0] + 1; x < f[side][2]; x += 2) {
+                            img.set(x, f[side][3] - 1, HAT_BRASS[3]);
+                        }
+                    }
+                    img.set((front[0] + front[2] - 1) / 2, front[3] - 1, hex(0xE8EEF2));
+                    // The pinch between the two ridges is in shadow.
+                    for (int y = top[1]; y < top[3]; y++) {
+                        for (int x = top[0] + 1; x < top[2] - 1; x++) {
+                            hatTone(img, x, y, HAT_LEATHER, 1.6, salt);
+                        }
+                    }
+                }
+            }
+            // --- Top hat: black silk with a sheen down one side of the front, a crimson band ---
+            case "top_brim", "top_brim_front", "top_crown", "top_lid" -> {
+                felt(img, f, HAT_SILK, name.equals("top_lid") ? 0.3 : 0, salt);
+                if (name.equals("top_crown")) {
+                    for (int side = 2; side < 6; side++) {
+                        int[] r = f[side];
+                        int sheen = r[0] + (r[2] - r[0]) / 3;
+                        for (int y = r[1]; y < r[3]; y++) {
+                            hatTone(img, sheen, y, HAT_SILK, 3.9 - 1.2 * (y - r[1]) / Math.max(1.0, r[3] - r[1] - 1), salt);
+                        }
+                    }
+                    int rows = Math.max(1, (front[3] - front[1]) / 4);
+                    for (int up = 0; up < rows; up++) {
+                        hatBand(img, f, up, HAT_CRIMSON, up == rows - 1 ? 2.8 : 1.8, salt);
+                    }
+                } else if (name.equals("top_lid")) {
+                    // The lid's rim is bright; its middle sinks.
+                    for (int y = top[1] + 1; y < top[3] - 1; y++) {
+                        for (int x = top[0] + 1; x < top[2] - 1; x++) {
+                            hatTone(img, x, y, HAT_SILK, 1.8, salt);
+                        }
+                    }
+                } else if (name.equals("top_brim")) {
+                    for (int x = top[0]; x < top[2]; x++) {
+                        hatTone(img, x, top[1], HAT_SILK, 3.6, salt);
+                        hatTone(img, x, top[3] - 1, HAT_SILK, 3.6, salt);
+                    }
+                    for (int y = top[1]; y < top[3]; y++) {
+                        hatTone(img, top[0], y, HAT_SILK, 3.6, salt);
+                        hatTone(img, top[2] - 1, y, HAT_SILK, 3.6, salt);
+                    }
+                    roundBrim(img, f, 1);
+                }
+            }
+            // --- Viking: an iron cap with a brass rim, crest and nose guard, horns of pale bone ---
+            case "vik_cap", "vik_dome" -> {
+                felt(img, f, HAT_IRON, name.equals("vik_dome") ? 0.4 : 0, salt);
+                // The crest runs from front to rear over the top.
+                int mid = (top[0] + top[2] - 1) / 2;
+                for (int y = top[1]; y < top[3]; y++) {
+                    hatTone(img, mid, y, HAT_BRASS, 3.3, salt);
+                    if (w % 2 == 0) {
+                        hatTone(img, mid + 1, y, HAT_BRASS, 2.7, salt);
+                    }
+                }
+                for (int side : new int[] {3, 5}) {
+                    int[] r = f[side];
+                    int x = (r[0] + r[2] - 1) / 2;
+                    for (int y = r[1]; y < r[3]; y++) {
+                        hatTone(img, x, y, HAT_BRASS, 3.0 - (y - r[1]) * 0.5, salt);
+                        if ((r[2] - r[0]) % 2 == 0) {
+                            hatTone(img, x + 1, y, HAT_BRASS, 2.5 - (y - r[1]) * 0.5, salt);
+                        }
+                    }
+                }
+                if (name.equals("vik_cap")) {
+                    hatBand(img, f, 0, HAT_BRASS, 2.2, salt);
+                    // Rivets along the rim.
+                    for (int side = 2; side < 6; side++) {
+                        for (int x = f[side][0] + 1; x < f[side][2]; x += 2) {
+                            img.set(x, f[side][3] - 1, HAT_BRASS[4]);
+                        }
+                    }
+                }
+            }
+            case "vik_bridge", "vik_nose" -> {
+                felt(img, f, HAT_BRASS, 0, salt);
+                if (name.equals("vik_nose")) {
+                    img.set(front[0], front[1], HAT_BRASS[4]);
+                }
+            }
+            case "vik_horn_l", "vik_horn_r", "vik_horn_tip_l", "vik_horn_tip_r" -> {
+                boolean tip = name.contains("tip");
+                // Bone that pales to its point; a brass ring where the horn leaves the cap. The cap's side is the left end
+                // of the right horn's front and top, and the right end of the left horn's.
+                boolean right = name.endsWith("_r");
+                felt(img, f, HAT_HORN, tip ? 0.3 : -0.3, salt);
+                for (int face : new int[] {0, 1, 3, 5}) {
+                    int[] r = f[face];
+                    int len = r[2] - r[0];
+                    for (int y = r[1]; y < r[3]; y++) {
+                        for (int x = r[0]; x < r[2]; x++) {
+                            // The back face runs the other way.
+                            int along = right == (face != 5) ? x - r[0] : r[2] - 1 - x;
+                            if (!tip && along == 0) {
+                                hatTone(img, x, y, HAT_BRASS, face == 1 ? 1.0 : 2.8, salt);
+                            } else if (tip && along == len - 1) {
+                                hatTone(img, x, y, HAT_HORN, face == 1 ? 2.6 : 4.0, salt);
+                            } else if (!tip && along == 1 && len > 2) {
+                                hatTone(img, x, y, HAT_HORN, face == 1 ? 0.2 : 1.2, salt);
+                            }
+                        }
+                    }
+                }
+            }
+            // --- Winter: red knitting with a pale zigzag, a pale cuff, a white pompom and bobbles ---
+            case "win_cuff" -> {
+                knit(img, f, HAT_CREAM, 0, salt);
+                hatBand(img, f, 0, HAT_CREAM, 1.3, salt);
+            }
+            case "win_cap", "win_top" -> {
+                knit(img, f, HAT_RED, name.equals("win_top") ? 0.3 : 0, salt);
+                if (name.equals("win_cap")) {
+                    // The zigzag: the lowest rows of each side, stitch by stitch.
+                    for (int side = 2; side < 6; side++) {
+                        int[] r = f[side];
+                        int rows = r[3] - r[1];
+                        for (int x = r[0]; x < r[2]; x++) {
+                            int step = (x - r[0]) % 2;
+                            if (rows >= 3) {
+                                hatTone(img, x, r[3] - 1 - step, HAT_CREAM, 3.2, salt);
+                            } else if (step == 0) {
+                                hatTone(img, x, r[3] - 1, HAT_CREAM, 3.2, salt);
+                            }
+                        }
+                    }
+                }
+            }
+            case "win_pom" -> {
+                felt(img, f, HAT_CREAM, 0.6, salt);
+                // Tufts: darker flecks, never two together.
+                for (int face = 0; face < 6; face++) {
+                    int[] r = f[face];
+                    for (int y = r[1]; y < r[3]; y++) {
+                        for (int x = r[0]; x < r[2]; x++) {
+                            if ((x + y) % 2 == 0 && hash(x, y, salt) % 3 == 0) {
+                                hatTone(img, x, y, HAT_CREAM, 1.6, salt);
+                            }
+                        }
+                    }
+                }
+            }
+            // --- Propeller cap: four panels, a red bill, a red propeller on a yellow stalk ---
+            case "prop_cap", "prop_dome" -> {
+                // Front left red, front right blue, rear right yellow, rear left green, seen from above.
+                int[][] panel = {HAT_RED, HAT_BLUE, HAT_YELLOW, HAT_GREEN};
+                felt(img, f, HAT_RED, name.equals("prop_dome") ? 0.3 : 0, salt);
+                for (int face = 0; face < 6; face++) {
+                    int[] r = f[face];
+                    int fw = r[2] - r[0];
+                    int fh = r[3] - r[1];
+                    for (int y = r[1]; y < r[3]; y++) {
+                        for (int x = r[0]; x < r[2]; x++) {
+                            boolean leftHalf = x - r[0] < (fw + 1) / 2;
+                            int[] colour = switch (face) {
+                                case 0, 1 -> y - r[1] >= fh / 2 ? (leftHalf ? panel[0] : panel[1]) : (leftHalf ? panel[3] : panel[2]);
+                                case 3 -> leftHalf ? panel[0] : panel[1];
+                                case 4 -> leftHalf ? panel[1] : panel[2];
+                                case 5 -> leftHalf ? panel[2] : panel[3];
+                                default -> leftHalf ? panel[3] : panel[0];
+                            };
+                            double t;
+                            if (face == 0) {
+                                t = name.equals("prop_dome") ? 3.5 : 3.0;
+                            } else if (face == 1) {
+                                t = 0.8;
+                            } else {
+                                t = 3.0 - 1.5 * (fh <= 1 ? 0.4 : (y - r[1]) / (double) (fh - 1));
+                            }
+                            hatTone(img, x, y, colour, t, salt);
+                        }
+                    }
+                }
+            }
+            case "prop_bill" -> felt(img, f, HAT_RED, 0.1, salt);
+            case "prop_stalk", "prop_hub" -> felt(img, f, HAT_YELLOW, name.equals("prop_hub") ? 0.6 : -0.2, salt);
+            case "propeller" -> {
+                felt(img, f, HAT_RED, 0.2, salt);
+                // Each blade pales to its tip; the middle is the dark of the hub's shadow.
+                for (int face : new int[] {0, 1, 3, 5}) {
+                    int[] r = f[face];
+                    int len = r[2] - r[0];
+                    for (int y = r[1]; y < r[3]; y++) {
+                        for (int x = r[0]; x < r[2]; x++) {
+                            double out = Math.abs(x - r[0] - (len - 1) / 2.0) / ((len - 1) / 2.0);
+                            hatTone(img, x, y, HAT_RED, (face == 1 ? 0.6 : 1.6) + 2.4 * out, salt);
+                        }
+                    }
+                }
+            }
+            // --- Straw hat: rings of plaited straw, a frayed rim, a blue ribbon ---
+            case "straw_brim", "straw_brim_front" -> {
+                felt(img, f, HAT_STRAW, 0, salt);
+                for (int face = 0; face < 2; face++) {
+                    int[] r = f[face];
+                    for (int y = r[1]; y < r[3]; y++) {
+                        for (int x = r[0]; x < r[2]; x++) {
+                            // The plait goes round the crown: ring after ring, pale and deep.
+                            int ring = Math.min(Math.min(x - r[0], r[2] - 1 - x), Math.min(y - r[1], r[3] - 1 - y));
+                            double t = (face == 0 ? 3.0 : 1.2) - (ring % 2 == 0 ? 0 : 0.9);
+                            if (ring == 0) {
+                                // Loose ends along the rim.
+                                t = (face == 0 ? 3.8 : 1.6) - ((x + y) % 2 == 0 ? 0 : 1.5);
+                            }
+                            hatTone(img, x, y, HAT_STRAW, t, salt);
+                        }
+                    }
+                }
+                if (name.equals("straw_brim")) {
+                    roundBrim(img, f, 2);
+                }
+            }
+            case "straw_crown", "straw_top" -> {
+                felt(img, f, HAT_STRAW, name.equals("straw_top") ? 0.4 : 0.1, salt);
+                if (name.equals("straw_crown")) {
+                    // Plaits lie in rows; the ribbon is the lowest of them.
+                    for (int side = 2; side < 6; side++) {
+                        int[] r = f[side];
+                        for (int y = r[1]; y < r[3]; y++) {
+                            for (int x = r[0]; x < r[2]; x++) {
+                                if ((x + y) % 2 == 0) {
+                                    img.set(x, y, lerp(img.get(x, y), HAT_STRAW[0], 0.25));
+                                }
+                            }
+                        }
+                    }
+                    hatBand(img, f, 0, HAT_BLUE, 2.2, salt);
+                    if (front[3] - front[1] >= 3) {
+                        hatBand(img, f, 1, HAT_BLUE, 3.2, salt);
+                    }
+                }
+            }
+            // --- Detective: a deerstalker of brown check, its flaps tied up with a dark bow ---
+            case "deer_cap", "deer_top", "deer_bill", "deer_bill_back", "deer_flap" -> {
+                boolean flap = name.equals("deer_flap");
+                int[] cloth = HAT_TAN;
+                felt(img, f, cloth, flap ? 0.5 : name.equals("deer_top") ? 0.3 : 0, salt);
+                for (int face = 0; face < 6; face++) {
+                    if (face == 1) {
+                        continue;
+                    }
+                    int[] r = f[face];
+                    for (int y = r[1]; y < r[3]; y++) {
+                        for (int x = r[0]; x < r[2]; x++) {
+                            // The check: squares of two texels, every other one brown.
+                            if (((x - r[0]) / 2 + (y - r[1]) / 2 + (flap ? 1 : 0)) % 2 == 1) {
+                                img.set(x, y, lerp(img.get(x, y), HAT_TWEED[0], 0.7));
+                            }
+                        }
+                    }
+                }
+                if (flap) {
+                    // The flap's edge is bound.
+                    hatBand(img, f, 0, HAT_TWEED, 0.4, salt);
+                }
+            }
+            case "deer_bow" -> {
+                felt(img, f, HAT_RUST, 0.4, salt);
+                // The knot in the middle, a loop to each side.
+                for (int face : new int[] {0, 3, 5}) {
+                    int[] r = f[face];
+                    int mid = (r[0] + r[2] - 1) / 2;
+                    for (int y = r[1]; y < r[3]; y++) {
+                        hatTone(img, mid, y, HAT_RUST, 1.0, salt);
+                        if ((r[2] - r[0]) % 2 == 0) {
+                            hatTone(img, mid + 1, y, HAT_RUST, 1.0, salt);
+                        }
+                    }
+                }
+            }
+            // --- Jester: one half purple and one green, gold trim and bells ---
+            case "jest_band" -> {
+                felt(img, f, GOLD, 0, salt);
+                // Points of the two halves' colours hang into the gold: purple on the left, green on the right.
+                for (int side = 2; side < 6; side++) {
+                    int[] r = f[side];
+                    int fw = r[2] - r[0];
+                    for (int x = r[0]; x < r[2]; x++) {
+                        boolean right = side == 4 || side == 3 && x - r[0] >= (fw + 1) / 2 || side == 5 && x - r[0] < fw / 2;
+                        if ((x - r[0]) % 2 == 1) {
+                            hatTone(img, x, r[3] - 1, right ? HAT_GREEN : HAT_PURPLE, 2.6, salt);
+                        } else {
+                            hatTone(img, x, r[3] - 1, GOLD, 3.4, salt);
+                        }
+                    }
+                }
+            }
+            case "jest_cap" -> {
+                felt(img, f, HAT_PURPLE, 0, salt);
+                for (int face : new int[] {0, 3, 5}) {
+                    int[] r = f[face];
+                    int fw = r[2] - r[0];
+                    for (int y = r[1]; y < r[3]; y++) {
+                        for (int x = r[0]; x < r[2]; x++) {
+                            // The right half, which is the back face's left.
+                            boolean right = face == 5 ? x - r[0] < fw / 2 : x - r[0] >= (fw + 1) / 2;
+                            if (right) {
+                                img.set(x, y, shell(HAT_GREEN, face == 0 ? 3.0 : 2.4));
+                            }
+                        }
+                    }
+                }
+                felt(img, new int[][] {f[4], f[4], f[4], f[4], f[4], f[4]}, HAT_GREEN, 0, salt);
+            }
+            case "jest_horn_l", "jest_tail_l" -> {
+                felt(img, f, HAT_PURPLE, name.startsWith("jest_tail") ? 0.3 : 0, salt);
+                hatBand(img, f, 0, GOLD, 2.8, salt);
+            }
+            case "jest_horn_r", "jest_tail_r" -> {
+                felt(img, f, HAT_GREEN, name.startsWith("jest_tail") ? 0.3 : 0, salt);
+                hatBand(img, f, 0, GOLD, 2.8, salt);
+            }
+            case "jest_bell" -> {
+                felt(img, f, GOLD, 0.1, salt);
+                for (int side = 2; side < 6; side++) {
+                    int[] r = f[side];
+                    // A glint above, the slit below.
+                    img.set(r[0], r[1], hex(0xFFF8D0));
+                    img.set((r[0] + r[2] - 1) / 2, r[3] - 1, GOLD[0]);
+                }
+                img.set(top[0], top[1], hex(0xFFF8D0));
+            }
+            // --- Halo: a ring of pale gold ---
+            case "halo_bar", "halo_side" -> {
+                for (int face = 0; face < 6; face++) {
+                    int[] r = f[face];
+                    for (int y = r[1]; y < r[3]; y++) {
+                        for (int x = r[0]; x < r[2]; x++) {
+                            hatTone(img, x, y, HAT_HALO, face == 0 ? 3.2 : face == 1 ? 1.2 : 2.2, salt);
+                        }
+                    }
+                }
+                // A white glint on each bar.
+                img.set(top[0] + (top[2] - top[0]) / 3, top[1], HAT_HALO[4]);
+            }
+            default -> throw new IllegalStateException("No paint for the hat part " + name);
+        }
+    }
+
+    /**
+     * Rounds a brim: the texels nearest each corner are cut away, on top, underneath and at the ends of the rim. The cut
+     * counts from each corner, so it is the same whichever way a face runs.
+     */
+    static void roundBrim(Img img, int[][] f, int cut) {
+        for (int face = 0; face < 2; face++) {
+            int[] r = f[face];
+            for (int y = r[1]; y < r[3]; y++) {
+                for (int x = r[0]; x < r[2]; x++) {
+                    if (Math.min(x - r[0], r[2] - 1 - x) + Math.min(y - r[1], r[3] - 1 - y) < cut) {
+                        img.set(x, y, 0);
+                    }
+                }
+            }
+        }
+        for (int side = 2; side < 6; side++) {
+            int[] r = f[side];
+            img.fill(r[0], r[1], r[0] + cut, r[3], 0);
+            img.fill(r[2] - cut, r[1], r[2], r[3], 0);
+        }
+    }
+
+    /** The second set of hats' icons: each hat as it sits on a head, lit from the top left, outlined in its own dark. */
+    static void moreHatIcons() {
+        // A cone that bends over to a gold star, stars up its side, a buckled band, a round brim.
+        icon("ant_hat_wizard", new String[] {
+                "................",
+                ".........ooo....",
+                ".......oo432o...",
+                "......o4332o1o..",
+                "......o432o.oYo.",
+                ".....o4Y32o..o..",
+                ".....o43321o....",
+                "....o433Y21o....",
+                "....o4332221o...",
+                "...ogGYYGGggo...",
+                ".o443333222211o.",
+                "o43332222221111o",
+                ".oo2221111111oo.",
+                "...oooooooooo...",
+                "................",
+                "................"},
+                'o', HAT_INDIGO[0], '1', HAT_INDIGO[1], '2', HAT_INDIGO[2], '3', HAT_INDIGO[3], '4', HAT_INDIGO[4], 'g', GOLD[1], 'G', GOLD[2],
+                'Y', GOLD[4]);
+        // Two ridges with the pinch between them, a studded band with a silver star, a brim rolled up at both ends.
+        icon("ant_hat_cowboy", new String[] {
+                "................",
+                "................",
+                "................",
+                "....ooo..ooo....",
+                "...o443oo432o...",
+                "...o43312332o...",
+                "...o43322221o...",
+                "oo.o43322221o.oo",
+                "o4ookkbksbkkoo2o",
+                "o34433332222221o",
+                ".o333322222211o.",
+                "..oo22221111oo..",
+                "....oooooooo....",
+                "................",
+                "................",
+                "................"},
+                'o', HAT_LEATHER[0], '1', HAT_LEATHER[1], '2', HAT_LEATHER[2], '3', HAT_LEATHER[3], '4', HAT_LEATHER[4], 'k', HAT_RIBBON[1],
+                'b', HAT_BRASS[3], 's', hex(0xE8EEF2));
+        // A tall crown wider at its lid, a sheen down its left, a crimson band, a narrow brim.
+        icon("ant_hat_top_hat", new String[] {
+                "................",
+                "...oooooooooo...",
+                "..o4433332221o..",
+                "..oo33222211oo..",
+                "...o34322211o...",
+                "...o34322211o...",
+                "...o34322211o...",
+                "...o24322111o...",
+                "...o24322111o...",
+                "...oRpRRRRrro...",
+                "...oRpRRRrrro...",
+                ".oo3332222111oo.",
+                "o44333222221111o",
+                ".oo2221111111oo.",
+                "...oooooooooo...",
+                "................"},
+                'o', HAT_SILK[0], '1', HAT_SILK[1], '2', HAT_SILK[2], '3', HAT_SILK[3], '4', HAT_SILK[4], 'r', HAT_CRIMSON[1], 'R', HAT_CRIMSON[2],
+                'p', HAT_CRIMSON[3]);
+        // An iron dome, a brass crest that runs down into the nose guard, a riveted rim, a horn up from each side.
+        icon("ant_hat_viking", new String[] {
+                "................",
+                ".mm..........mm.",
+                "mwWm........mWHm",
+                "mWHm..nnnn..mHhm",
+                ".mWHmo4YB3omHhm.",
+                ".mHHo43YB32oHhm.",
+                ".mho433YB221ohm.",
+                "...o433YB221o...",
+                "..nYyYBYYBYybn..",
+                "..nBBBBYBBBbbn..",
+                "..nnnnnYBnnnnn..",
+                "......nYBn......",
+                "......nBbn......",
+                ".......nn.......",
+                "................",
+                "................"},
+                'o', HAT_IRON[0], '1', HAT_IRON[1], '2', HAT_IRON[2], '3', HAT_IRON[3], '4', HAT_IRON[4], 'n', HAT_BRASS[0], 'b', HAT_BRASS[1],
+                'B', HAT_BRASS[2], 'Y', HAT_BRASS[3], 'y', HAT_BRASS[4], 'm', HAT_HORN[0], 'h', HAT_HORN[1], 'H', HAT_HORN[2], 'W', HAT_HORN[3],
+                'w', HAT_HORN[4]);
+        // Red knitting with a pale zigzag, a ribbed cuff turned up, a pompom.
+        icon("ant_hat_winter", new String[] {
+                "................",
+                "......cccc......",
+                ".....cwwfec.....",
+                ".....cffedc.....",
+                "....oocddcoo....",
+                "...o44332221o...",
+                "..o4433322221o..",
+                "..o4333222211o..",
+                "..o3f322f221fo..",
+                "..of3f2f2f1f1o..",
+                "..o3322221111o..",
+                ".cwfwfwfefefedc.",
+                ".cfefefeeededdc.",
+                ".cededededddddc.",
+                "..cccccccccccc..",
+                "................"},
+                'o', HAT_RED[0], '1', HAT_RED[1], '2', HAT_RED[2], '3', HAT_RED[3], '4', HAT_RED[4], 'c', HAT_CREAM[0], 'd', HAT_CREAM[1],
+                'e', HAT_CREAM[2], 'f', HAT_CREAM[3], 'w', HAT_CREAM[4]);
+        // Three of the four panels, a red bill, and the propeller on its stalk.
+        icon("ant_hat_propeller", new String[] {
+                "................",
+                ".oooooommoooooo.",
+                "oPppRRmWwmRRrrro",
+                ".ooooomwYmooooo.",
+                "......mwYm......",
+                "....oommmmnn....",
+                "...oPpWwwYcBn...",
+                "..oPpRWwYYcBbn..",
+                "..oppRwwYYcBbn..",
+                "..opRRwYYyBBbn..",
+                "..oRRrYYyyBbbn..",
+                "..orrryyyybbbn..",
+                ".oPPppRRRronnn..",
+                ".opppRRRrro.....",
+                "..oooooooo......",
+                "................"},
+                'o', HAT_RED[0], 'r', HAT_RED[1], 'R', HAT_RED[2], 'p', HAT_RED[3], 'P', HAT_RED[4], 'm', HAT_YELLOW[0], 'y', HAT_YELLOW[1],
+                'Y', HAT_YELLOW[2], 'w', HAT_YELLOW[3], 'W', HAT_YELLOW[4], 'n', HAT_BLUE[0], 'b', HAT_BLUE[1], 'B', HAT_BLUE[2], 'c', HAT_BLUE[3]);
+        // A low crown with a blue ribbon on a wide brim: the plait goes round in rings, its ends loose at the rim.
+        icon("ant_hat_straw", new String[] {
+                "................",
+                "................",
+                "....kkkkkkkk....",
+                "...k44443332k...",
+                "...k33332221k...",
+                "...k43434232k...",
+                "...kCccccBBbk...",
+                ".kkkcccBBBbbkkk.",
+                "k443kkkkkkkk322k",
+                "k43344443333222k",
+                "k32233332222111k",
+                ".k443333322221k.",
+                "..k3232322121k..",
+                "...kkkkkkkkkk...",
+                "................",
+                "................"},
+                'k', hex(0x5E4412), '1', HAT_STRAW[0], '2', HAT_STRAW[1], '3', HAT_STRAW[2], '4', HAT_STRAW[4], 'b', HAT_BLUE[0], 'B', HAT_BLUE[1],
+                'c', HAT_BLUE[2], 'C', HAT_BLUE[3]);
+        // A deerstalker from its side: a bill at each end, the check of its cloth, the bow that ties its flaps on top.
+        icon("ant_hat_detective", new String[] {
+                "................",
+                "................",
+                "...ooo....ooo...",
+                "..opRRo..oRRro..",
+                "..oRRrroorRrro..",
+                "...ooooRRoooo...",
+                "..o44KK33KK22o..",
+                "..o43KK33Kk22o..",
+                "..oKK33KK22kko..",
+                "..oKK33Kk22kko..",
+                ".oo33KK22kk21oo.",
+                "o4433Kk22kk1121o",
+                ".oooooooooooooo.",
+                "................",
+                "................",
+                "................"},
+                'o', HAT_TWEED[0], 'k', HAT_TWEED[1], 'K', HAT_TWEED[2], '1', HAT_TAN[1], '2', HAT_TAN[2], '3', HAT_TAN[3], '4', HAT_TAN[4],
+                'r', HAT_RUST[1], 'R', HAT_RUST[2], 'p', HAT_RUST[3]);
+        // Two horns, purple and green, that flop over to a gold bell each; a gold band.
+        icon("ant_hat_jester", new String[] {
+                "................",
+                "..oooo....nnnn..",
+                ".o4433o..ndccbn.",
+                "o43o332oondcnban",
+                "o32oo322ccbnnban",
+                "gwyg.o32cbn.gyYg",
+                "gyYg.o32cbn.gYGg",
+                ".gg.o332cbbn.gg.",
+                "...o4332ccban...",
+                "...o3322cbban...",
+                "..gwyyYyYYyYGg..",
+                "..gYYGYYGYGGGg..",
+                "..gggggggggggg..",
+                "................",
+                "................",
+                "................"},
+                'o', HAT_PURPLE[0], '1', HAT_PURPLE[1], '2', HAT_PURPLE[2], '3', HAT_PURPLE[3], '4', HAT_PURPLE[4], 'n', HAT_GREEN[0],
+                'a', HAT_GREEN[1], 'b', HAT_GREEN[2], 'c', HAT_GREEN[3], 'd', HAT_GREEN[4], 'g', GOLD[0], 'G', GOLD[1], 'Y', GOLD[2], 'y', GOLD[3],
+                'w', GOLD[4]);
+        // A ring of gold seen from a little above, the near side thicker, and the sparks of its light.
+        icon("ant_hat_halo", new String[] {
+                "................",
+                ".......w........",
+                "......www.......",
+                ".......w.....w..",
+                "....oooooooo....",
+                "..oo55444433oo..",
+                ".o5544oooo3322o.",
+                "o544oo....oo322o",
+                "o443o......o221o",
+                "o44333oooo22211o",
+                ".o333322222111o.",
+                "..oo22221111oo..",
+                "....oooooooo....",
+                "..w.............",
+                "................",
+                "................"},
+                'o', hex(0x8A5A10), '1', HAT_HALO[0], '2', HAT_HALO[1], '3', HAT_HALO[2], '4', HAT_HALO[3], '5', HAT_HALO[4], 'w', hex(0xFFF6C0));
     }
 
     /**
@@ -1941,21 +3144,22 @@ public class TexGen {
                             img.set(ox + hx, row + headTop - 2, hex(0xF0503C));
                             img.set(ox + hx, row + headTop - 1, hex(0xD8281E));
                             img.set(ox + hx + 1, row + headTop - 1, hex(0xD8281E));
-                            img.set(ox + hx + hr + 1, row + (int) hcy, hex(0xF2B21E));
-                            img.set(ox + hx + hr, row + (int) hcy, hex(0xF8C83A));
-                            img.set(ox + hx + hr, row + (int) hcy + 1, hex(0xD8281E));
-                            int tx = (int) Math.round(gcx - grx);
+                            int bx = Math.min(hx + hr, SIDE_CELL_W - 3);
+                            img.set(ox + bx + 1, row + (int) hcy, hex(0xF2B21E));
+                            img.set(ox + bx, row + (int) hcy, hex(0xF8C83A));
+                            img.set(ox + bx, row + (int) hcy + 1, hex(0xD8281E));
+                            int tx = Math.max(1, (int) Math.round(gcx - grx));
                             int ty = (int) Math.round(gcy - gry);
                             img.set(ox + tx, row + ty, hex(0xFFFFFF));
                             img.set(ox + tx, row + ty - 1, hex(0xF6F4EE));
-                            img.set(ox + Math.max(0, tx - 1), row + ty - 2, hex(0xFFFFFF));
+                            img.set(ox + Math.max(1, tx - 1), row + ty - 2, hex(0xFFFFFF));
                             img.set(ox + tx + 1, row + ty - 2, hex(0xBDB8AC));
                             img.set(ox + tx + 1, row + ty - 1, hex(0xFFFFFF));
                         }
                         case "sheep" -> {
-                            // The fleece: over the gaster and the thorax, a tuft on the head.
-                            for (int y = 0; y < SIDE_CELL_H; y++) {
-                                for (int x = 0; x < SIDE_CELL_W; x++) {
+                            // The fleece: over the gaster and the thorax, a tuft on the head; off the cell's edges.
+                            for (int y = 1; y < SIDE_CELL_H; y++) {
+                                for (int x = 1; x < SIDE_CELL_W - 1; x++) {
                                     double dx = (x + 0.5 - gcx) / (grx + 0.6);
                                     double dy = (y + 0.5 - (gcy - 0.4)) / (gry + 0.7);
                                     boolean onGaster = dx * dx + dy * dy <= 1;
@@ -2010,7 +3214,8 @@ public class TexGen {
                             img.set(ox + hx - 1, row + headTop - 2, hex(0x34C0E8));
                             img.set(ox + hx, row + headTop - 2, hex(0xFFE040));
                             img.set(ox + hx, row + headTop - 3, hex(0xE0349A));
-                            img.set(ox + hx, row + headTop - 4, hex(0xFFF7A8));
+                            // A soldier's head sits high: its pompom takes the tip's place, off the cell's top row.
+                            img.set(ox + hx, row + Math.max(1, headTop - 4), hex(0xFFF7A8));
                             img.set(ox + x0 + 2, row + top, hex(0xFFE040));
                             img.set(ox + x0 + 4, row + top + 1, hex(0x34C0E8));
                             img.set(ox + (int) gcx - 2, row + (int) (gcy - gry) + 1, hex(0xE0349A));
@@ -2042,15 +3247,17 @@ public class TexGen {
                         }
                         case "pig" -> {
                             // The snout out in front, a flop ear, the curl of a tail, mud under the belly.
-                            img.set(ox + hx + hr + 1, row + (int) hcy, hex(0xF6B6BA));
-                            img.set(ox + hx + hr + 1, row + (int) hcy + 1, hex(0xE58E98));
+                            int sx = Math.min(hx + hr + 1, SIDE_CELL_W - 2);
+                            img.set(ox + sx, row + (int) hcy, hex(0xF6B6BA));
+                            img.set(ox + sx, row + (int) hcy + 1, hex(0xE58E98));
                             img.set(ox + hx, row + headTop - 1, hex(0xE08C92));
                             img.set(ox + hx + 1, row + headTop, hex(0xD67A86));
-                            int tx = (int) Math.round(gcx - grx) - 1;
+                            // The tail's curl ends a pixel in from the cell's edge.
+                            int tx = Math.max(2, (int) Math.round(gcx - grx) - 1);
                             int ty = (int) Math.round(gcy) - 1;
-                            img.set(ox + Math.max(0, tx), row + ty, hex(0xF2A8AE));
-                            img.set(ox + Math.max(0, tx), row + ty - 1, hex(0xE58E98));
-                            img.set(ox + Math.max(0, tx - 1), row + ty - 2, hex(0xF2A8AE));
+                            img.set(ox + tx, row + ty, hex(0xF2A8AE));
+                            img.set(ox + tx, row + ty - 1, hex(0xE58E98));
+                            img.set(ox + tx - 1, row + ty - 2, hex(0xF2A8AE));
                             img.set(ox + x0 + 1, row + 8, hex(0x6E4A30));
                             img.set(ox + x0 + 2, row + 8, hex(0x54361F));
                             img.set(ox + (int) gcx, row + (int) Math.round(gcy + gry) - 1, hex(0x6E4A30));
@@ -2059,17 +3266,19 @@ public class TexGen {
                         case "rabbit" -> {
                             // Two long ears laid back, the white tail, a white chest and a tooth.
                             int fur = hex(0xC8A27A);
-                            img.set(ox + hx - 1, row + headTop - 1, hex(0xEFA9B4));
-                            img.set(ox + hx - 1, row + headTop - 2, hex(0xEFA9B4));
-                            img.set(ox + hx - 2, row + headTop - 3, fur);
-                            img.set(ox + hx - 2, row + headTop - 4, hex(0x6E4E30));
-                            img.set(ox + hx - 2, row + headTop - 1, fur);
-                            img.set(ox + hx - 3, row + headTop - 2, fur);
-                            img.set(ox + hx - 3, row + headTop - 3, hex(0x6E4E30));
-                            int tx = (int) Math.round(gcx - grx) - 1;
+                            // The ears' tips stay off the cell's top row: on a soldier's high head they start a row lower.
+                            int et = headTop + Math.max(0, 5 - headTop);
+                            img.set(ox + hx - 1, row + et - 1, hex(0xEFA9B4));
+                            img.set(ox + hx - 1, row + et - 2, hex(0xEFA9B4));
+                            img.set(ox + hx - 2, row + et - 3, fur);
+                            img.set(ox + hx - 2, row + et - 4, hex(0x6E4E30));
+                            img.set(ox + hx - 2, row + et - 1, fur);
+                            img.set(ox + hx - 3, row + et - 2, fur);
+                            img.set(ox + hx - 3, row + et - 3, hex(0x6E4E30));
+                            int tx = Math.max(1, (int) Math.round(gcx - grx) - 1);
                             int ty = (int) Math.round(gcy) - 1;
-                            img.set(ox + Math.max(0, tx), row + ty, hex(0xFFFFFF));
-                            img.set(ox + Math.max(0, tx), row + ty + 1, hex(0xE4DDCE));
+                            img.set(ox + tx, row + ty, hex(0xFFFFFF));
+                            img.set(ox + tx, row + ty + 1, hex(0xE4DDCE));
                             img.set(ox + tx + 1, row + ty, hex(0xF7F3EA));
                             for (int x = x1 - 2; x <= x1; x++) {
                                 img.set(ox + x, row + 8, hex(0xF7F3EA));
@@ -2105,7 +3314,7 @@ public class TexGen {
                             for (int x = hx - 1; x <= hx + 1; x++) {
                                 img.set(ox + x, row + headTop - 2, hex(0xF7A63A));
                             }
-                            img.set(ox + hx + hr + 1, row + headTop - 1, hex(0xC96E14));
+                            img.set(ox + Math.min(hx + hr + 1, SIDE_CELL_W - 2), row + headTop - 1, hex(0xC96E14));
                             for (int x = x0 + 1; x <= x1 - 1; x++) {
                                 for (int y = top; y <= 7; y++) {
                                     img.set(ox + x, row + y, y == 7 ? hex(0x2C4E86) : y == top ? hex(0x4C7CC0) : hex(0x3F6DB0));
@@ -2117,23 +3326,28 @@ public class TexGen {
                             }
                         }
                         case "leafcutter" -> {
-                            // The leaf: held in the jaws, up past the face and back over the head; the rider on top; a spine on the back.
-                            int lx = hx + hr + 1;
-                            for (int y = headTop - 1; y <= (int) hcy + 1; y++) {
+                            // The leaf: held in the jaws, leaning back over the head a pixel a row, inside the cell; the rider on top.
+                            int lx = Math.min(hx + hr + 1, SIDE_CELL_W - 2);
+                            int bottom = headTop - 1;
+                            int crown = Math.max(1, headTop - 4);
+                            for (int y = bottom; y <= (int) hcy + 1; y++) {
                                 img.set(ox + lx, row + y, hex(0x8CCB50));
                             }
-                            for (int y = headTop - 4; y <= headTop - 1; y++) {
-                                for (int x = hx - 2; x <= lx; x++) {
-                                    boolean corner = (y == headTop - 4 || y == headTop - 1) && (x == hx - 2 || x == lx);
-                                    if (!corner && y >= 0) {
-                                        img.set(ox + x, row + y, x == hx ? hex(0xD8F6A8) : y == headTop - 4 ? hex(0xA8DC70) : hex(0x8CCB50));
+                            for (int y = bottom; y >= crown; y--) {
+                                int lean = bottom - y;
+                                int from = hx - 2 - lean;
+                                int to = lx - lean;
+                                for (int x = from; x <= to; x++) {
+                                    boolean corner = (y == crown || y == bottom) && (x == from || x == to);
+                                    if (!corner) {
+                                        img.set(ox + x, row + y, x == hx - lean ? hex(0xD8F6A8) : y == crown ? hex(0xA8DC70) : hex(0x8CCB50));
                                     }
                                 }
                             }
-                            if (headTop - 5 >= 0) {
-                                img.set(ox + hx, row + headTop - 5, hex(0x8A3E1E));
-                                img.set(ox + hx + 1, row + headTop - 5, hex(0x8A3E1E));
-                            }
+                            int riderRow = Math.max(1, crown - 1);
+                            int riderX = hx - (bottom - crown);
+                            img.set(ox + riderX, row + riderRow, hex(0x8A3E1E));
+                            img.set(ox + riderX + 1, row + riderRow, hex(0x8A3E1E));
                             img.set(ox + (x0 + x1) / 2, row + top - 1, hex(0xC87A3A));
                             img.set(ox + (x0 + x1) / 2 - 2, row + top - 1, hex(0xC87A3A));
                         }
@@ -2156,8 +3370,20 @@ public class TexGen {
                             int by = (int) Math.round(gcy - gry) - 1;
                             img.fill(ox + bx - 1, row + by - 1, ox + bx + 1, row + by + 1, hex(0xF4EFE2));
                             img.set(ox + bx, row + by, hex(0xD3CAB6));
-                            img.set(ox + bx - 2, row + by - 2, hex(0xD8404A));
-                            img.set(ox + bx + 1, row + by - 2, hex(0xC89E62));
+                            // The needles' heads, kept off the cell's top row on the Queen's tall gaster.
+                            img.set(ox + bx - 2, row + Math.max(1, by - 2), hex(0xD8404A));
+                            img.set(ox + bx + 1, row + Math.max(1, by - 2), hex(0xC89E62));
+                        }
+                        case "dye" -> {
+                            // Splashes of dye on the gaster, the flank and the head (not over the eye), the tray of cakes on the back: DYE_SIDE.
+                            for (int y = 0; y < SIDE_CELL_H; y++) {
+                                for (int x = 0; x < SIDE_CELL_W; x++) {
+                                    char letter = DYE_SIDE[k][y].charAt(x);
+                                    if (letter != '.') {
+                                        img.set(ox + x, row + y, letter == 'w' ? hex(DYE_TRAY_WOOD) : dye(letter));
+                                    }
+                                }
+                            }
                         }
                         default -> throw new IllegalStateException(COSTUMES[c]);
 
@@ -2437,24 +3663,7 @@ public class TexGen {
             core.set(seam[0], seam[1], FIRE[0]);
         }
         core.save("block/generator_core");
-        // Burning: eight frames of plasma; two crossing ripples make hot cells that drift and merge.
-        Img plasma = new Img(16, 16 * 8);
-        for (int f = 0; f < 8; f++) {
-            double t = f * Math.PI / 4;
-            for (int y = 0; y < 16; y++) {
-                for (int x = 0; x < 16; x++) {
-                    double v = Math.sin(x * 1.05 + t) * Math.cos(y * 0.95 - t) + 0.55 * Math.sin((x + y) * 0.7 - 2 * t);
-                    int tone = v > 0.95 ? 5 : v > 0.45 ? 4 : v > -0.1 ? 3 : v > -0.7 ? 2 : 1;
-                    plasma.set(x, f * 16 + y, FIRE[tone]);
-                }
-            }
-        }
-        plasma.save("block/generator_plasma");
-        try {
-            Files.writeString(TEX.resolve("block/generator_plasma.png.mcmeta"), "{\n  \"animation\": {\n    \"frametime\": 2\n  }\n}\n");
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        plasma();
     }
 
     /** The Generator's chamber plating: brushed graphite panels, a seam down every fourth column. */
@@ -2563,6 +3772,57 @@ public class TexGen {
         }
     }
 
+    // --- Stained glass: white layers a dyed colony block lays over its clear glass, tinted by its dye ---
+
+    /** How much of the dye a pane's body takes, of 255: faint, so what is behind the glass stays plain to see. */
+    static final int STAIN_BODY = 48;
+    /** The sheen that crosses a pane on the slant of the clear glass's glints: its core, its edges and a thin second streak. */
+    static final int STAIN_SHEEN = 78;
+    static final int STAIN_SHEEN_EDGE = 62;
+    /** The line of pooled colour along a frame beam, as strong all the way along it, and the softer line inside it. */
+    static final int STAIN_RIM = 208;
+    static final int STAIN_RIM_SOFT = 84;
+
+    static void glassStain() {
+        // The body: a slanted sheen that runs on unbroken from block to block, whichever way they join.
+        Img body = new Img(16, 16);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                int slant = (x + y) % 16;
+                int alpha = slant >= 5 && slant <= 7 ? STAIN_SHEEN : slant == 4 || slant == 8 || slant == 12 ? STAIN_SHEEN_EDGE : STAIN_BODY;
+                body.set(x, y, argb(alpha, 255, 255, 255));
+            }
+        }
+        body.save("block/glass_stain");
+        // The rim: its upper half the line along a beam, its lower half the softer line inside that. Halves, not rows,
+        // so the lines keep their strength in the smaller copies the game draws far away.
+        Img rim = new Img(16, 16);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                rim.set(x, y, argb(y >= 8 ? STAIN_RIM_SOFT : STAIN_RIM, 255, 255, 255));
+            }
+        }
+        rim.save("block/glass_stain_rim");
+        // The slot icon's near glass, 14 pixels square as a side of the open case is: a light wash over what is in the
+        // case, and round it a line of colour. Three such sides meet at the icon's corners, so the line is kept soft.
+        Img icon = new Img(16, 16);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                int edge = x > 13 || y > 13 ? 2 : Math.min(Math.min(x, 13 - x), Math.min(y, 13 - y));
+                icon.set(x, y, argb(edge == 0 ? 176 : edge == 1 ? 112 : (x + y) % 8 == 3 ? 88 : 66, 255, 255, 255));
+            }
+        }
+        icon.save("block/case_icon/glass_stain");
+        // Its far glass, behind what is in the case: strong and even, as a rim would double where the two far walls meet.
+        Img back = new Img(16, 16);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                back.set(x, y, argb((x + y) % 8 == 3 ? 180 : 160, 255, 255, 255));
+            }
+        }
+        back.save("block/case_icon/glass_stain_back");
+    }
+
     static void blocks() {
         Random random = new Random(3);
         // Formicarium: oak frame and clear glass.
@@ -2584,6 +3844,7 @@ public class TexGen {
         line(pane, 2, 4, 4, 2, argb(80, 255, 255, 255));
         line(pane, 3, 5, 5, 3, argb(45, 255, 255, 255));
         pane.save("block/formicarium_pane");
+        glassStain();
 
         // Chamber floors. No borders: touching chambers' floors run into each other.
         // Nest Chamber: soft earth with bits of bedding.
@@ -2625,90 +3886,10 @@ public class TexGen {
         Img inside = new Img(16, 16);
         planks(inside, rgb(120, 88, 52), random);
         inside.save("block/storage_inside");
-        // Upgrade Station: a workbench with chitin plates and tools.
-        Img stationSide = new Img(16, 16);
-        planks(stationSide, rgb(170, 128, 80), random);
-        stationSide.save("block/upgrade_station_side");
-        Img stationTop = new Img(16, 16);
-        planks(stationTop, rgb(186, 142, 92), random);
-        stationTop.fill(3, 3, 8, 8, rgb(120, 80, 40));
-        stationTop.fill(4, 4, 7, 7, rgb(220, 180, 90));
-        line(stationTop, 9, 10, 13, 6, rgb(170, 170, 176));
-        stationTop.fill(10, 11, 14, 14, rgb(60, 110, 50));
-        stationTop.save("block/upgrade_station_top");
+        upgradeStation();
 
         geneticLab();
-        // Wild nests: soil mounds in their biome's colors, with an entrance on top.
-        Object[][] nests = {{"common", rgb(118, 86, 58), rgb(96, 134, 64)}, {"wood", rgb(108, 74, 48), rgb(80, 64, 40)},
-                {"stone", rgb(118, 116, 112), rgb(96, 94, 90)}, {"snow", rgb(214, 226, 236), rgb(240, 246, 252)},
-                {"desert", rgb(214, 190, 130), rgb(226, 204, 146)}, {"farmer", rgb(110, 84, 56), rgb(186, 172, 140)},
-                {"jungle", rgb(84, 62, 40), rgb(70, 122, 42)}, {"swamp", rgb(72, 62, 50), rgb(88, 98, 58)},
-                {"savanna", rgb(150, 100, 60), rgb(172, 160, 88)}, {"shore", rgb(222, 208, 160), rgb(234, 222, 178)},
-                {"blossom", rgb(118, 86, 58), rgb(108, 150, 70)}, {"pale", rgb(122, 112, 102), rgb(200, 205, 195)},
-                {"badlands", rgb(172, 92, 50), rgb(190, 102, 52)}, {"army", rgb(96, 60, 36), rgb(120, 104, 70)},
-                {"warped", rgb(104, 42, 40), rgb(24, 124, 116)}, {"chorus", rgb(220, 222, 158), rgb(150, 108, 172)}};
-        for (Object[] nest : nests) {
-            String id = (String) nest[0];
-            Img side = block((Integer) nest[1], 14, id.hashCode());
-            for (int i = 0; i < 6; i++) {
-                side.set(random.nextInt(16), random.nextInt(16), shade((Integer) nest[1], 0.65));
-            }
-            if (id.equals("wood")) {
-                for (int i = 0; i < 10; i++) {
-                    int x = random.nextInt(14);
-                    int y = random.nextInt(16);
-                    line(side, x, y, x + 2, y, rgb(150, 110, 60));
-                }
-            }
-            switch (id) {
-                // Hanging vines over dark jungle soil.
-                case "jungle" -> {
-                    for (int i = 0; i < 4; i++) {
-                        int x = 2 + i * 4;
-                        line(side, x, 0, x, 3 + random.nextInt(6), rgb(52, 110, 30));
-                    }
-                }
-                // Bands of terracotta, like the badlands' cliffs.
-                case "badlands" -> {
-                    int[] bands = {rgb(196, 124, 70), rgb(150, 70, 40), rgb(210, 170, 120), rgb(160, 90, 60)};
-                    for (int y = 2; y < 16; y += 4) {
-                        line(side, 0, y, 15, y, bands[(y / 4) % bands.length]);
-                    }
-                }
-                // Shell fragments in the sand.
-                case "shore" -> {
-                    for (int i = 0; i < 5; i++) {
-                        side.set(random.nextInt(16), random.nextInt(16), rgb(250, 244, 230));
-                    }
-                }
-                // Wet, dark streaks of mud.
-                case "swamp" -> {
-                    for (int i = 0; i < 6; i++) {
-                        int x = random.nextInt(14);
-                        int y = random.nextInt(16);
-                        line(side, x, y, x + 2, y, rgb(52, 46, 38));
-                    }
-                }
-                default -> {
-                }
-            }
-            side.save("block/" + id + "_ant_nest_side");
-            Img top = block((Integer) nest[2], 12, id.hashCode() + 1);
-            // Petals on the blossom nest, dry tufts on the savanna one.
-            if (id.equals("blossom")) {
-                Random petals = new Random(42);
-                for (int i = 0; i < 16; i++) {
-                    top.set(petals.nextInt(16), petals.nextInt(16), i % 2 == 0 ? rgb(246, 170, 200) : rgb(255, 210, 225));
-                }
-            } else if (id.equals("savanna")) {
-                for (int i = 0; i < 7; i++) {
-                    top.set(random.nextInt(16), random.nextInt(16), rgb(200, 186, 110));
-                }
-            }
-            disc(top, 8, 8, 2.6, rgb(30, 20, 14));
-            disc(top, 8, 8, 1.4, rgb(14, 10, 8));
-            top.save("block/" + id + "_ant_nest_top");
-        }
+        wildNests();
     }
 
     // --- Items ---
@@ -2717,352 +3898,1542 @@ public class TexGen {
         return new Img(16, 16);
     }
 
-    static void tube(Img img, Img overlay, int cap, boolean crown) {
-        // Glass outline, contents left blank for the tinted overlay.
-        for (int y = 3; y < 15; y++) {
-            img.set(5, y, argb(255, 200, 225, 240));
-            img.set(10, y, argb(255, 170, 200, 220));
-            for (int x = 6; x < 10; x++) {
-                img.set(x, y, argb(70, 220, 240, 255));
+    /** Glass, lit from the top left: E and O its outline, W to c its tones, x and y a cork seen through it. */
+    static final Object[] GLASS = {'E', hex(0x567C8C), 'O', hex(0x2A4452), 'W', hex(0xFFFFFF), 'H', hex(0xEAF6F8), 'a', hex(0xD3EAF1),
+            'b', hex(0xB4D5E2), 'c', hex(0x8FB6C6), 'x', hex(0xC2A680), 'y', hex(0x9E8462)};
+    static final Object[] CORK = {'N', hex(0x7A5428), 'n', hex(0x4E3216), 'K', hex(0xE8C48C), 'k', hex(0xC89A5E), 'q', hex(0x9A6C38)};
+    static final String[] CORK_ROWS = {
+            "................",
+            ".....NNNNNn.....",
+            "....NKKkkkqn....",
+            "....nKkkkqqn...."};
+
+    /** A palette with more letters added to it. */
+    static Object[] and(Object[] base, Object... more) {
+        Object[] out = Arrays.copyOf(base, base.length + more.length);
+        System.arraycopy(more, 0, out, base.length, more.length);
+        return out;
+    }
+
+    /** A test tube's glass from its lip down, full of pale light for what it holds. */
+    static Img tube() {
+        Img img = item();
+        paint(img, 0, 4, new String[] {
+                "...EHHWHHHabO...",
+                "....EHxxxyyO....",
+                "....EWabbbcO....",
+                "....EWabbbcO....",
+                "....EHabbbcO....",
+                "....EHabbbcO....",
+                "....EaabbbcO....",
+                "....EHabbbcO....",
+                "....EHabbccO....",
+                "....EabbbccO....",
+                ".....ObbccO.....",
+                "......OOOO......"}, GLASS);
+        return img;
+    }
+
+    static void items() {
+        // Tweezers: two sprung steel arms from one joint, open at the tips.
+        Img tweezers = item();
+        paint(tweezers, 0, 0, new String[] {
+                "...........e....",
+                "..........eWo...",
+                ".........eLD....",
+                ".........eLD..e.",
+                "........eLD..eLo",
+                ".......eLD..LLSo",
+                "......eLD..LSSo.",
+                ".....eLD..LSoo..",
+                ".....eLD.LSo....",
+                "....eLDLLSo.....",
+                "...eLDLSSo......",
+                "..eLDLSoo.......",
+                "..eLSSo.........",
+                "..oSDo..........",
+                "...oo...........",
+                "................"},
+                'e', hex(0x5A6472), 'o', hex(0x2E343E), 'W', hex(0xFFFFFF), 'L', hex(0xE4EAF0), 'S', hex(0xAEB8C4), 'D', hex(0x737E8C));
+        tweezers.save("item/tweezers");
+        // The empty tube: clear through its middle, the glass thick at its foot.
+        Img testTube = item();
+        paint(testTube, 0, 4, new String[] {
+                "...EHHWHHHabO...",
+                "....EHxxxyyO....",
+                "....EW....cO....",
+                "....EW....cO....",
+                "....EH....cO....",
+                "....EH....cO....",
+                "....Ea....cO....",
+                "....EH...bcO....",
+                "....EH...bcO....",
+                "....Ea..abcO....",
+                ".....OabbcO.....",
+                "......OOOO......"}, GLASS);
+        paint(testTube, 0, 0, CORK_ROWS, CORK);
+        testTube.save("item/test_tube");
+        // Filled tubes: the glass and what never changes, and the ants' bodies as a second layer in the species' colour.
+        int antLeg = hex(0x2E1A10);
+        Object[] body = {'A', gray(255), 'B', gray(222), 'C', gray(184)};
+        // Workers: a knot of ants at the foot of the tube, their feelers up.
+        Img antTube = tube();
+        Img antOverlay = item();
+        paint(antTube, 0, 0, CORK_ROWS, CORK);
+        paint(antTube, 0, 8, new String[] {
+                ".....k.k........",
+                "......k.k.k.....",
+                ".........k......",
+                ".......k........",
+                ".......k........",
+                ".....k.........."}, 'k', antLeg);
+        paint(antOverlay, 0, 10, new String[] {
+                "......A.........",
+                ".....AB..A......",
+                ".....BC.AAB.....",
+                "......AABBC.....",
+                "......BBCC......"}, body);
+        antTube.save("item/ant_test_tube");
+        antOverlay.save("item/ant_test_tube_overlay");
+        // The Queen: one big ant under a crown.
+        Img queenTube = tube();
+        Img queenOverlay = item();
+        paint(queenTube, 0, 0, new String[] {
+                "....n..nn..n....",
+                "...nYnnYWnnYn...",
+                "...NYYYYyyydn...",
+                "...NyRyBByRdn..."},
+                'N', hex(0x80570F), 'n', hex(0x4E3408), 'W', hex(0xFFFFFF), 'Y', hex(0xFFF4B0), 'y', hex(0xF4CC4E), 'd', hex(0xC39028),
+                'R', hex(0xE0355F), 'B', hex(0x3FB5B9));
+        paint(queenTube, 0, 5, new String[] {
+                "......k..k......",
+                "................",
+                "................",
+                ".....k....k.....",
+                "......k..k......",
+                ".....k....k....."}, 'k', antLeg);
+        paint(queenOverlay, 0, 6, new String[] {
+                "......AABB......",
+                ".......AB.......",
+                ".......AB.......",
+                ".......AB.......",
+                ".......BB.......",
+                "......AABB......",
+                "......ABBC......",
+                "......ABCC......",
+                ".......CC......."}, 'A', gray(255), 'B', gray(226), 'C', gray(190));
+        queenTube.save("item/queen_test_tube");
+        queenOverlay.save("item/queen_test_tube_overlay");
+        // A Genetic Sample: a blue screw cap, the tube full of the species' colour, a helix turning in it.
+        Img sample = tube();
+        Img sampleOverlay = item();
+        paint(sample, 0, 0, new String[] {
+                "................",
+                "....NNNNNNNn....",
+                "....NBbBbBdn....",
+                "....NbdbdbDn...."},
+                'N', hex(0x1E5C8C), 'n', hex(0x0E2E50), 'B', hex(0x9CE0F6), 'b', hex(0x3E9CD4), 'd', hex(0x2470A8), 'D', hex(0x174E80));
+        // One strand of the helix is white in the glass and shows through gaps in the tinted layer.
+        paint(sample, 0, 8, new String[] {
+                "......W.........",
+                ".......W........",
+                "........W.......",
+                ".........W......",
+                "........W.......",
+                ".......W........",
+                "......W........."}, 'W', hex(0xFFFFFF));
+        paint(sampleOverlay, 0, 6, new String[] {
+                ".....MMMMML.....",
+                ".....LllllS.....",
+                ".....L.RRDS.....",
+                ".....Ll.DSS.....",
+                ".....LlD.SS.....",
+                ".....LDRR.S.....",
+                ".....LlD.SS.....",
+                ".....ll.DSS.....",
+                "......RRD......."}, 'M', gray(255), 'L', gray(236), 'l', gray(212), 'S', gray(180), 'D', gray(120), 'R', gray(248));
+        sample.save("item/genetic_sample");
+        sampleOverlay.save("item/genetic_sample_overlay");
+        // Eggs: three pale eggs in a clutch.
+        Img eggs = item();
+        Img eggOverlay = item();
+        Object[] shell = {'e', hex(0x8C7A5C), 'o', hex(0x54452F), 'W', hex(0xFFFFFF), '1', hex(0xFBF6E6), '2', hex(0xEADFC2), '3', hex(0xCFBE98),
+                '4', hex(0xAA946C)};
+        paint(eggs, 1, 8, new String[] {
+                "..eeee..",
+                ".e1112o.",
+                "e1W1223o",
+                "e1112234",
+                "e1122334",
+                ".o23344o",
+                "..oooo.."}, shell);
+        paint(eggs, 8, 8, new String[] {
+                "..eee..",
+                ".e112o.",
+                "e1W122o",
+                "e11223o",
+                "e12233o",
+                "e22334o",
+                ".o344o.",
+                "..ooo.."}, shell);
+        paint(eggs, 5, 1, new String[] {
+                "..eee..",
+                ".e112o.",
+                "e1W122o",
+                "e11122o",
+                "e11223o",
+                "e12233o",
+                "e22334o",
+                ".o334o.",
+                "..ooo.."}, shell);
+        // The species shows through each shell as a tint low on its far side.
+        int faint = argb(0x70, 255, 255, 255);
+        int strong = argb(0xA0, 255, 255, 255);
+        paint(eggOverlay, 7, 5, new String[] {
+                "..a",
+                ".ab",
+                "abb"}, 'a', faint, 'b', strong);
+        paint(eggOverlay, 3, 11, new String[] {
+                "..a",
+                ".ab",
+                "abb"}, 'a', faint, 'b', strong);
+        paint(eggOverlay, 11, 11, new String[] {
+                "..a",
+                ".ab",
+                "abb"}, 'a', faint, 'b', strong);
+        eggs.save("item/ant_egg");
+        eggOverlay.save("item/ant_egg_overlay");
+        // Larvae: three plump ringed grubs, each with its head in the species' colour.
+        Img larvae = item();
+        Img larvaOverlay = item();
+        Object[] grub = {'e', hex(0x8C7A5C), 'o', hex(0x54452F), 'W', hex(0xFFFFFF), '1', hex(0xFCF8EA), '2', hex(0xF0E6CC), '3', hex(0xDCCBA4),
+                '4', hex(0xB89F74), 's', hex(0xC4AE84)};
+        String[] grubA = {
+                "..eeeeee..",
+                ".e1W1121eo",
+                "e11s12s22o",
+                "e12s22s33o",
+                ".o2s33s4o.",
+                "..oooooo.."};
+        String[] grubB = {
+                "..eeeeee..",
+                ".e1W1212eo",
+                "e11s12s12o",
+                "e22s23s23o",
+                ".o3s34s4o.",
+                "..oooooo.."};
+        String[] grubHead = {"ab", "bc"};
+        Object[] headTint = {'a', gray(255), 'b', gray(226), 'c', gray(192)};
+        paint(larvae, 5, 0, grubA, grub);
+        paint(larvaOverlay, 6, 2, grubHead, headTint);
+        paint(larvae, 0, 5, grubB, grub);
+        paint(larvaOverlay, 7, 7, grubHead, headTint);
+        paint(larvae, 5, 10, grubA, grub);
+        paint(larvaOverlay, 6, 12, grubHead, headTint);
+        larvae.save("item/ant_larva");
+        larvaOverlay.save("item/ant_larva_overlay");
+        // Ant Food: a heap of sweet seed pellets with a leaf laid on it.
+        Img food = item();
+        Object[] grain = {'e', hex(0x7A5A26), 'o', hex(0x4A3418), 'W', hex(0xFFF6D0), '1', hex(0xF4DC9C), '2', hex(0xDDBB70), '3', hex(0xC29A52),
+                '4', hex(0x96703A), 'g', hex(0x8CCB50), 'G', hex(0x5A9E36), 'd', hex(0x2E6A22)};
+        String[] round5 = {
+                ".eeo.",
+                "eW12o",
+                "e123o",
+                "e234o",
+                ".ooo."};
+        String[] round6 = {
+                ".eeeo.",
+                "eW112o",
+                "e1223o",
+                "e2334o",
+                ".oooo."};
+        paint(food, 5, 2, round5, grain);
+        paint(food, 2, 5, round6, grain);
+        paint(food, 8, 5, round5, grain);
+        paint(food, 0, 9, round5, grain);
+        paint(food, 10, 9, round5, grain);
+        paint(food, 4, 10, round6, grain);
+        paint(food, 9, 0, new String[] {
+                "...dd.",
+                "..dgGd",
+                ".dgGGd",
+                "dgGGd.",
+                ".ddd.."}, grain);
+        food.save("item/ant_food");
+        // Mineral Ant Food: pressed grey cubes, flecked with iron and redstone.
+        Img mineral = item();
+        Object[] pressed = {'e', hex(0x5A6472), 'o', hex(0x2E343E), 'W', hex(0xFFFFFF), '1', hex(0xE4EAF0), '2', hex(0xC0C8D2), '3', hex(0x98A2AE),
+                '4', hex(0x6E7786), 'R', hex(0xE0352B), 'u', hex(0xC08A58)};
+        paint(mineral, 4, 1, new String[] {
+                ".eeeee.",
+                "eW1112o",
+                "e11122o",
+                "e3333uo",
+                "e3R344o",
+                "e34444o",
+                ".ooooo."}, pressed);
+        paint(mineral, 0, 7, new String[] {
+                ".eeeee.",
+                "eW1112o",
+                "e1u122o",
+                "e33333o",
+                "e33344o",
+                "e34u44o",
+                ".ooooo."}, pressed);
+        paint(mineral, 7, 8, new String[] {
+                ".eeeeee.",
+                "eW11122o",
+                "e111R22o",
+                "e333333o",
+                "e3u3444o",
+                "e344444o",
+                ".oooooo."}, pressed);
+        mineral.save("item/mineral_ant_food");
+        // Crystal Ant Food: violet pellets with shards of crystal standing in them.
+        Img crystal = item();
+        paint(crystal, 0, 0, new String[] {
+                "................",
+                "......eo........",
+                ".....eW2o...e...",
+                ".....e123o.eWo..",
+                "..e..e1234oe12o.",
+                ".eWo.e1234oe123o",
+                ".e12oe2234oe234o",
+                ".e123e2334o234o.",
+                ".e2334oo4oo34o..",
+                "..eeeoeeeoeeeo..",
+                ".eW12oW112oW12o.",
+                ".e1Y3o1223o123o.",
+                ".e234o2Y34o2Y4o.",
+                "..ooo.oooo.ooo..",
+                "................",
+                "................"},
+                'e', hex(0x5A318F), 'o', hex(0x341A56), 'W', hex(0xFFFFFF), '1', hex(0xF3D8FF), '2', hex(0xC489F7), '3', hex(0x9054CE),
+                '4', hex(0x6A3AA6), 'Y', hex(0xFFE27A));
+        crystal.save("item/crystal_ant_food");
+        // Nether Ant Food: lumps of wart with embers alive in them.
+        Img nether = item();
+        Object[] wart = {'e', hex(0x7A1410), 'o', hex(0x3E0808), 'W', hex(0xFFB0A0), '1', hex(0xF0604A), '2', hex(0xC8301E), '3', hex(0x961812),
+                '4', hex(0x680E0E), 'Y', hex(0xFFE27A), 'y', hex(0xFF9A2A)};
+        paint(nether, 4, 1, new String[] {
+                "..eeeo..",
+                ".eW112o.",
+                "e11y223o",
+                "e1yY233o",
+                "e22y334o",
+                "e233344o",
+                ".o3444o.",
+                "..oooo.."}, wart);
+        paint(nether, 0, 7, new String[] {
+                "..eeeo..",
+                ".eW112o.",
+                "e112223o",
+                "e122y33o",
+                "e22yY34o",
+                "e233y44o",
+                ".o3444o.",
+                "..oooo.."}, wart);
+        paint(nether, 8, 8, new String[] {
+                "..eeo..",
+                ".eW12o.",
+                "e1y223o",
+                "eyY233o",
+                "e2y334o",
+                "e23344o",
+                ".oooo.."}, wart);
+        nether.save("item/nether_ant_food");
+        royalJelly();
+        // Nuptial Pheromone: a corked conical flask of pink scent, a heart of light in it.
+        Img pheromone = item();
+        paint(pheromone, 0, 0, new String[] {
+                "................",
+                "......NNNn......",
+                "......NKkn......",
+                ".....EHHHbO.....",
+                "......EHbO......",
+                "......EHbO......",
+                "......EabO......",
+                ".....EHaabO.....",
+                "....EHppppcO....",
+                "....E112223Q....",
+                "...EH1h2h233Q...",
+                "..EH11hhh2334Q..",
+                "..E1122h23344Q..",
+                "..Q1222333444Q..",
+                "...QQQQQQQQQQ...",
+                "................"},
+                and(and(GLASS, CORK), 'p', hex(0xFFE0F2), '1', hex(0xFFB0DC), '2', hex(0xF07CC0), '3', hex(0xD0509A), '4', hex(0x9A2E6A),
+                        'h', hex(0xFFF4FA), 'Q', hex(0x5A1A40)));
+        pheromone.save("item/nuptial_pheromone");
+        // Evolution Catalyst: a violet orb with a spark of change alight in it, throwing motes.
+        Img catalyst = item();
+        paint(catalyst, 0, 0, new String[] {
+                "............y...",
+                "...........yWy..",
+                ".....eeeee..y...",
+                "...ee44443oo....",
+                "..e4555Y4332o...",
+                "..e455YY43322o..",
+                ".e455YWWY33221o.",
+                ".e44YWWWWY3221o.",
+                ".e443YWWY32211o.",
+                ".e4333YY322111o.",
+                ".e33322Y221111o.",
+                "..o322222111oo..",
+                "..o2222111110...",
+                ".y.oo11111oo....",
+                ".....ooooo......",
+                "................"},
+                'e', hex(0x5A318F), 'o', hex(0x2E1250), '0', hex(0x2E1250), '1', hex(0x4A1E82), '2', hex(0x6E36B4), '3', hex(0x9458DC),
+                '4', hex(0xBC8CF4), '5', hex(0xE4CCFF), 'W', hex(0xFFFFFF), 'Y', hex(0xFFF2A8), 'y', hex(0xF2C94A));
+        catalyst.save("item/evolution_catalyst");
+        // Genetic Reroll Serum: a syringe, its barrel half full of green.
+        Img serum = item();
+        paint(serum, 0, 0, new String[] {
+                "................",
+                "...........eH...",
+                "............Hm..",
+                ".......eH...HmN.",
+                "........HH.HN.o.",
+                ".......eGmmN....",
+                "......ePPamN....",
+                ".....e11PPbNN...",
+                "....eW122Po.o...",
+                "...e11233o......",
+                "....o233o.......",
+                "...Hmo3o........",
+                "...nN.o.........",
+                "..n.............",
+                ".n..............",
+                "................"},
+                'e', hex(0x567C8C), 'o', hex(0x2A4452), 'n', hex(0xC9D2DC), 'N', hex(0x5A6472), 'H', hex(0xE4EAF0), 'm', hex(0x8792A0),
+                'G', hex(0xEAF6F8), 'W', hex(0xFFFFFF), 'a', hex(0xC6E2EC), 'b', hex(0x8FB6C6), 'P', hex(0x3A4048),
+                '1', hex(0xB6FFD0), '2', hex(0x4EE89A), '3', hex(0x1FA868));
+        serum.save("item/reroll_serum");
+        // Chitin Plate: one shed plate, arched, with a ridge down its middle and its growth lines.
+        Img plate = item();
+        paint(plate, 0, 0, new String[] {
+                "................",
+                "....eeeeeeee....",
+                "..eeWWLLLLccOO..",
+                ".eWLLLLcWdCCCdO.",
+                ".eLLLccLWdCCCdO.",
+                ".eLccCcLWDCCddO.",
+                ".eLCddCLWDCddDO.",
+                ".ecCCCdcWDdCCDO.",
+                "..eCCCCcWDCCdO..",
+                "..eCddCCLDCdDO..",
+                "...OCCdCLDCdO...",
+                "...OdCCCLDdDO...",
+                "....OdCCLDDO....",
+                ".....OdCLDO.....",
+                "......ODDO......",
+                ".......OO......."},
+                'O', CH_OUT, 'e', hex(0x5A3418), 'D', CH_DARK, 'd', mix(CH_DARK, CH_BASE, 0.5), 'C', CH_BASE,
+                'c', mix(CH_BASE, CH_LIGHT, 0.5), 'L', CH_LIGHT, 'W', CH_SHINE);
+        plate.save("item/chitin_plate");
+        // Hardened Chitin: the plate baked grey and thick, its corners squared, a crack run through it.
+        Img hardened = item();
+        paint(hardened, 0, 0, new String[] {
+                "................",
+                "...eeeeeeeeee...",
+                "..eWWLLLLLLLcCo.",
+                ".eWLccccccccCCDo",
+                ".eLcLLLLLLLcdCDo",
+                ".eLcLccccckCdCDo",
+                ".eLcLccCCkCCdCDo",
+                ".eLcLcCCCCkCdCDo",
+                ".eLcLCCCCCkkdCDo",
+                ".eLcCCCCCCCCdCDo",
+                "..eCdddddddddDo.",
+                "..eCCCCCCCCCCDo.",
+                "...oDCCCCCCDDo..",
+                "....oDDDDDDDo...",
+                ".....ooooooo....",
+                "................"},
+                'e', hex(0x4A3A30), 'o', rgb(42, 30, 24), 'k', rgb(58, 44, 36), 'D', rgb(74, 58, 48), 'd', rgb(92, 74, 61), 'C', rgb(110, 90, 74),
+                'c', rgb(130, 109, 93), 'L', rgb(149, 128, 112), 'W', rgb(200, 180, 158));
+        hardened.save("item/hardened_chitin");
+        // Infernal Chitin: a plate fired in the Nether, its edge burnt to points, ember alight in its seams.
+        Img infernal = item();
+        paint(infernal, 0, 0, new String[] {
+                "................",
+                "..e....ee....e..",
+                ".eWe..eWLo..eLo.",
+                ".eLLeeLLCCooCCo.",
+                ".eLLLLCCyCCCCDo.",
+                ".eLCCCCyYCCCDDo.",
+                ".eLCCCyYyCCCDDo.",
+                "..eCCyYCCyCCDo..",
+                "..eCCCyCCYyDDo..",
+                "..eCCCCyCyYDDo..",
+                "...oCCCyYCyDo...",
+                "...oDCCCyCDDo...",
+                "....oDCCCDDo....",
+                ".....oDDDDo.....",
+                "......oooo......",
+                "................"},
+                'e', rgb(110, 22, 10), 'o', rgb(70, 14, 8), 'D', rgb(130, 30, 14), 'C', rgb(186, 60, 20), 'L', rgb(236, 120, 40),
+                'W', rgb(255, 210, 110), 'y', rgb(255, 168, 48), 'Y', rgb(255, 236, 160));
+        infernal.save("item/infernal_chitin");
+        // Void Chitin: a plate from the End, its far edge coming away into nothing, stars deep in it.
+        Img voidPlate = item();
+        paint(voidPlate, 0, 0, new String[] {
+                "................",
+                "....eeeeeeee....",
+                "..eeWWLLLLCCoo..",
+                ".eWLLLCCsCCCCDo.",
+                ".eLLCCCCCCCsCDo.",
+                ".eLCCsCCCCCCDDo.",
+                ".eLCCCCCCsCCDo..",
+                ".eCCCCCCCCCDo..t",
+                "..eCCsCCCCDDo.tT",
+                "..eCCCCCCCDo...t",
+                "...oCCCCsDo.o...",
+                "...oDCCCCDo.....",
+                "....oDCCDo..oo..",
+                ".....oDDo..oDo..",
+                "......oo....o...",
+                "................"},
+                'e', rgb(58, 34, 96), 'o', rgb(16, 8, 26), 'D', rgb(40, 20, 66), 'C', rgb(70, 40, 110), 'L', rgb(120, 80, 170),
+                'W', rgb(214, 170, 255), 's', rgb(236, 220, 255), 't', rgb(60, 150, 130), 'T', rgb(150, 240, 200));
+        voidPlate.save("item/void_chitin");
+        upgradeTablets();
+        upgradeIcons();
+        // Genetic Circuit: a green board, gold tracks to a chip that carries the helix's two colours.
+        Img circuit = item();
+        paint(circuit, 0, 0, new String[] {
+                "................",
+                "................",
+                "..eeeeeeeeeee...",
+                ".e12222222223o..",
+                ".e2y3333y3334o..",
+                ".e2y3KKKKy334o..",
+                ".e23yKCkKyyy4o..",
+                ".e2yyKkMK3334o..",
+                ".e233KKKKyy34o..",
+                ".e2y33y33y3y4o..",
+                ".e3yy3y33y334o..",
+                ".e34444444444o..",
+                ".oYoYoYoYoYoYo..",
+                "..d.d.d.d.d.d...",
+                "................",
+                "................"},
+                'e', hex(0x1D6A38), 'o', hex(0x0B3018), '1', hex(0x7EDC8A), '2', hex(0x3FAE5E), '3', hex(0x2A8A48), '4', hex(0x1D6A38),
+                'Y', hex(0xFFE27A), 'y', hex(0xE0A830), 'd', hex(0x9A6A14), 'K', hex(0x1E2028), 'k', hex(0x3A3E4A), 'C', HELIX_A, 'M', HELIX_B);
+        circuit.save("item/genetic_circuit");
+        // Crystal Core: a cut crystal held in a ring of dark metal by four amethyst claws.
+        Img crystalCore = item();
+        paint(crystalCore, 0, 0, new String[] {
+                "................",
+                ".....eeeeee.....",
+                "...eeMmSSmMoo...",
+                "..eMmSoooosmMo..",
+                "..emSo4W33osmo..",
+                ".eMSo4W3322osMo.",
+                ".eSo4433222oSso.",
+                ".eSo4332221osso.",
+                ".eSo3322211osso.",
+                ".eso3222111osso.",
+                ".eMso22111ossMo.",
+                "..emso2111ossmo.",
+                "..oMmsooooosmMo.",
+                "...ooMmssmmMoo..",
+                ".....oooooo.....",
+                "................"},
+                'e', hex(0x4E4E5A), 'o', hex(0x1A1A22), 'S', hex(0x9090A0), 's', hex(0x4E4E5A), 'M', hex(0xC489F7), 'm', hex(0x7C4CC0),
+                'W', hex(0xFFFFFF), '4', hex(0xC6FAF4), '3', hex(0x74E4E0), '2', hex(0x30BDC4), '1', hex(0x1A8793));
+        crystalCore.save("item/crystal_core");
+        // Ant Identification Book: a field guide bound in chitin-brown hide, a gold ant on its cover, a marker hanging out.
+        Img book = item();
+        paint(book, 0, 0, new String[] {
+                "................",
+                "..eeeeeeeeee....",
+                ".eDLLcccccccPo..",
+                ".eDLccCCCCCCPo..",
+                ".eDcCCgCCgCCPo..",
+                ".eDcCCCggCCCPo..",
+                ".eDcCgCGGCgCPo..",
+                ".eDcCCgGggCCPo..",
+                ".eDCCgCGGCgCPo..",
+                ".eDCCCgGGgCCPo..",
+                ".eDCCgCGgCgCPo..",
+                ".eDCCCCCCCCdPo..",
+                ".eDddddddddDpo..",
+                ".oPPPPPPPPPPpo..",
+                "..oooooRroooo...",
+                ".......Rr......."},
+                'e', hex(0x4A2A14), 'o', hex(0x2A160A), 'D', hex(0x5E3418), 'd', hex(0x70401E), 'C', hex(0x804A24), 'c', hex(0xA06432),
+                'L', hex(0xC08448), 'P', hex(0xF4ECD6), 'p', hex(0xC8BA98), 'G', hex(0xFFE27A), 'g', hex(0xE0A830),
+                'R', hex(0xE0355F), 'r', hex(0xA01E46));
+        book.save("item/ant_identification_book");
+        // Colony Scanner: a handheld with an aerial; its screen sweeps for a colony and has found one.
+        Img scanner = item();
+        paint(scanner, 0, 0, new String[] {
+                "............r...",
+                "...........kR...",
+                "..OOOOOOOOOk....",
+                ".OWLLLLLLLSDo...",
+                ".OLkkkkkkkkDo...",
+                ".OLkgGggggkDo...",
+                ".OLkggGgBgkDo...",
+                ".OLkgggGggkDo...",
+                ".OLkGgggGgkDo...",
+                ".OSkkkkkkkkDo...",
+                ".oSSSSSSSDDDo...",
+                "..oSrSaSSDDo....",
+                "...oSSSSDDo.....",
+                "...oSSDDDDo.....",
+                "....oooooo......",
+                "................"},
+                'O', hex(0x4C5462), 'o', hex(0x2A2E3A), 'W', hex(0xFFFFFF), 'L', hex(0xD6DCE4), 'S', hex(0xAEB6C2), 'D', hex(0x6E7786),
+                'k', hex(0x0E2A1A), 'g', hex(0x16482A), 'G', hex(0x4EE07A), 'B', hex(0xD8FFE4), 'r', hex(0xE0352B), 'R', hex(0xFF8A7A),
+                'a', hex(0xF4CC4E));
+        scanner.save("item/colony_scanner");
+
+        gemFragments();
+        wildAntSpawnEgg();
+        // Species Upgrade: the upgrades' tablet in a chitin frame, with a tinted gem in its field.
+        tablet(new int[] {CH_SHINE, CH_LIGHT, CH_BASE, CH_DARK}, CH_OUT, 0).save("item/species_upgrade");
+        Img speciesGem = item();
+        paint(speciesGem, 3, 3, new String[] {
+                "..........",
+                "..oooooo..",
+                ".oWAABBCo.",
+                "oWAABBCCDo",
+                ".oABBCCDo.",
+                "..oBCCDo..",
+                "...oCDo...",
+                "....oo....",
+                ".........."},
+                'o', gray(84), 'W', gray(255), 'A', gray(236), 'B', gray(206), 'C', gray(170), 'D', gray(132));
+        speciesGem.save("item/species_upgrade_overlay");
+        // Rally Pheromone: the tube full of a burning orange scent, bright at its top.
+        Img rally = tube();
+        paint(rally, 0, 0, CORK_ROWS, CORK);
+        paint(rally, 0, 6, new String[] {
+                "........f.......",
+                ".....FFFFFf.....",
+                ".....F11222.....",
+                ".....1W1223.....",
+                ".....112233.....",
+                ".....12233W.....",
+                ".....122334.....",
+                ".....223344.....",
+                "......3344......"},
+                'F', hex(0xFFE9A8), 'f', hex(0xFFC860), 'W', hex(0xFFF6D8),
+                '1', hex(0xFFB648), '2', hex(0xF58A2A), '3', hex(0xE0601C), '4', hex(0xB83E12));
+        rally.save("item/rally_pheromone");
+        // A Guard Ant: a red seal, a soldier with its jaws open.
+        Img guard = tube();
+        paint(guard, 0, 0, new String[] {
+                "................",
+                ".....NNNNNn.....",
+                "....NRRrrrdn....",
+                "....NrrrrdDn...."},
+                'N', hex(0x7A1A14), 'n', hex(0x3E0A0A), 'R', hex(0xF27A5C), 'r', hex(0xCC3A2A), 'd', hex(0x96201A), 'D', hex(0x6A1212));
+        paint(guard, 0, 5, new String[] {
+                ".....m....m.....",
+                ".....mLLCDm.....",
+                "......LCCD......",
+                ".....k.CD.k.....",
+                "......kCDk......",
+                ".....k.CD.k.....",
+                ".......LD.......",
+                "......LCDD......",
+                ".......CD.......",
+                "................"},
+                'm', hex(0x34140C), 'k', hex(0x34140C), 'L', hex(0xD06A34), 'C', hex(0x9E3C1C), 'D', hex(0x6A2414));
+        guard.save("item/guard_ant");
+    }
+
+    // --- Upgrade tablets ---
+
+    static final int[] TABLET_FIELD = ramp(0x1C110B, 0x24160F, 0x38241A, 0x432C1F, 0x4E3524);
+
+    /**
+     * An upgrade's tablet, seen a little from above: a sunk dark field in a raised frame with cut corners, lit from the
+     * top left. The frame's four colours are glint, light, mid and dark; {@code rim} is the outline on the lit side.
+     * The tier's pips are notches of light in the tablet's near edge.
+     */
+    static Img tablet(int[] frame, int rim, int pips) {
+        Img img = item();
+        paint(img, 0, 0, new String[] {
+                "................",
+                "...OOOOOOOOOO...",
+                "..OWWAAAABAAAo..",
+                ".OAAsssssssfBCo.",
+                ".OWsfffffffffCo.",
+                ".OAsffmmfffffCo.",
+                ".OAsfmffffmffCo.",
+                ".OAsffffffmmfCo.",
+                ".OBsfffmfffffCo.",
+                ".OAsffmmffffeCo.",
+                ".OAsfffffffeeCo.",
+                ".OABeeeeeeeeCCo.",
+                "..oBBBBABBBBCo..",
+                "..oCCCCCCCCCCo..",
+                "...oooooooooo...",
+                "................"},
+                'O', rim, 'o', hex(0x140C08), 'W', frame[0], 'A', frame[1], 'B', frame[2], 'C', frame[3],
+                's', TABLET_FIELD[1], 'f', TABLET_FIELD[2], 'm', TABLET_FIELD[3], 'e', TABLET_FIELD[4]);
+        for (int pip = 0; pip < pips; pip++) {
+            img.set(4 + pip * 2, 13, frame[0]);
+        }
+        return img;
+    }
+
+    /** item/upgrade_base (a blank tablet in a chitin frame, its socket empty) and item/upgrade_board_1..4 (iron, gold, diamond, amethyst frames). */
+    static void upgradeTablets() {
+        Img base = tablet(new int[] {CH_SHINE, CH_LIGHT, CH_BASE, CH_DARK}, CH_OUT, 0);
+        paint(base, 3, 3, new String[] {
+                "..........",
+                "....ee....",
+                "...esse...",
+                "..es..se..",
+                ".es....se.",
+                "..e....e..",
+                "...e..e...",
+                "....ee....",
+                ".........."},
+                'e', hex(0x6E4C30), 's', TABLET_FIELD[0]);
+        base.save("item/upgrade_base");
+        int[][] frames = {
+                ramp(0xF2F5F7, 0xC3C9D0, 0x8F97A3, 0x5D6571),
+                ramp(0xFFF4B0, 0xF4CC4E, 0xC39028, 0x80570F),
+                ramp(0xDFFFFA, 0x82E8E1, 0x3FB5B9, 0x1F7682),
+                ramp(0xF3D8FF, 0xC489F7, 0x9054CE, 0x5A318F)};
+        int[] rims = {hex(0x3A4048), hex(0x4E3408), hex(0x10464E), hex(0x341A56)};
+        for (int tier = 1; tier <= 4; tier++) {
+            tablet(frames[tier - 1], rims[tier - 1], tier).save("item/upgrade_board_" + tier);
+        }
+    }
+
+    /** item/upgrade_icon_<type>: a pictogram per upgrade type for the tablet's field (10 x 9, from 3,3). */
+    static void upgradeIcons() {
+        upgradeIcon("speed", new String[] {
+                "..........",
+                ".WL..WL...",
+                "..LL..LL..",
+                "...LL..LL.",
+                "....YY..YY",
+                "...YY..YY.",
+                "..YD..YD..",
+                ".DD..DD...",
+                ".........."},
+                'W', hex(0xFFF8C0), 'L', hex(0xFFE25A), 'Y', hex(0xF0B429), 'D', hex(0xB87414));
+        upgradeIcon("food_efficiency", new String[] {
+                "...KKK..gG",
+                "..KWLLKgG.",
+                "..KLLYK...",
+                "..KLYDK...",
+                ".KKKKKKKK.",
+                "KWLLKKWLLK",
+                "KLLYKKLLYK",
+                "KLYDKKLYDK",
+                ".KKK..KKK."},
+                'K', hex(0x4A3418), 'W', hex(0xF8EABC), 'L', hex(0xDDBB70), 'Y', hex(0xC29A52), 'D', hex(0x96703A),
+                'g', hex(0x8CCB50), 'G', hex(0x5A9E36));
+        upgradeIcon("simulation", new String[] {
+                "...RRRR...",
+                "..RWWWWr..",
+                ".RWWHWWLr.",
+                ".RWWHWWLr.",
+                ".RWWHHHLr.",
+                ".RWWWWLLr.",
+                ".rLWWLLLr.",
+                "..rLLLLr..",
+                "...rrrr..."},
+                'R', hex(0xE8C45A), 'r', hex(0x9A6E22), 'W', hex(0xF4F6F8), 'L', hex(0xC4CCD6), 'H', hex(0x2A2E3A));
+        upgradeIcon("storage", new String[] {
+                "..........",
+                ".KKKKKKKK.",
+                "KLLLLLLLLK",
+                "KBiBBBBiBK",
+                "KDiDIIDiDK",
+                "KBiBIIBiBK",
+                "KbibBBbibK",
+                "KbibbbbibK",
+                ".KKKKKKKK."},
+                'K', hex(0x4A2E14), 'L', hex(0xD9A860), 'B', hex(0xB07E3E), 'b', hex(0x946630), 'D', hex(0x6E4820),
+                'I', hex(0xDCE0E6), 'i', hex(0x8E96A2));
+        upgradeIcon("breeding", new String[] {
+                "..KKK.H.H.",
+                ".KWPPHHHhh",
+                "KWPPPPhhd.",
+                "KPPPPPpd..",
+                "KPPPPPppK.",
+                "KPPPPpppK.",
+                "KpPPpppqK.",
+                ".KpppqqK..",
+                "..KKKKK..."},
+                'K', hex(0x6A5E48), 'W', hex(0xFFFFFF), 'P', hex(0xF4EFE2), 'p', hex(0xD9D0BC), 'q', hex(0xB3A78E),
+                'H', hex(0xFF7A96), 'h', hex(0xE0355F), 'd', hex(0xA01E46));
+        upgradeIcon("genetic", new String[] {
+                "..CRRRRm..",
+                "...CrrM...",
+                "....CM....",
+                "...MrrC...",
+                "..MRRRRc..",
+                "...Mrrc...",
+                "....MC....",
+                "...CrrM...",
+                "..CRRRRm.."},
+                'C', HELIX_A, 'c', hex(0x2A8FB0), 'M', HELIX_B, 'm', hex(0x9A2FB8), 'R', hex(0xE8E4F0), 'r', hex(0x9A94B0));
+        upgradeIcon("hunting", new String[] {
+                ".LL....rr.",
+                "LR......Rr",
+                "LRL....rRr",
+                ".LR....Rr.",
+                ".LRL..rRr.",
+                "..LR..Rr..",
+                "..LRLrRr..",
+                "...RRRr...",
+                "...rddd..."},
+                'L', hex(0xFFD9B0), 'R', hex(0xE07A4A), 'r', hex(0xB24A28), 'd', hex(0x6E2412));
+        upgradeIcon("automation", new String[] {
+                "...LLS....",
+                ".L.LSS.S..",
+                "..LLSSs...",
+                "LLLSKSSss.",
+                "LSSKKKSss.",
+                "SSSSKssss.",
+                "..SSsss...",
+                ".S.sss.s..",
+                "...sss...."},
+                'L', hex(0xE6EAF0), 'S', hex(0xAEB6C2), 's', hex(0x6E7786), 'K', hex(0x2A2E3A));
+        upgradeIcon("population", new String[] {
+                "..a....a..",
+                "...a..a...",
+                "....HH....",
+                ".l..Hh..l.",
+                "..l.TT.l..",
+                ".ll.Tt.ll.",
+                "...GGGg...",
+                ".l.GGgg.l.",
+                "....gg...."},
+                'a', hex(0xC08A58), 'l', hex(0xC08A58), 'H', hex(0xFFC680), 'h', hex(0xE89A4C), 'T', hex(0xE89A4C), 't', hex(0xC87A34),
+                'G', hex(0xF4B060), 'g', hex(0xC87A34));
+        upgradeIcon("evolution", new String[] {
+                "....L.....",
+                "....L...L.",
+                "...LWL....",
+                "..LWWWY...",
+                "LLWWWWWYY.",
+                "..YWWWD...",
+                "...YWD....",
+                ".L..D.....",
+                "....D....."},
+                'W', hex(0xFFFFFF), 'L', hex(0xFFF2A8), 'Y', hex(0xF2C94A), 'D', hex(0xC08E26));
+        // Two posts and the reach between them, arrowed at both ends.
+        upgradeIcon("range", new String[] {
+                "..........",
+                ".W......W.",
+                ".L......L.",
+                ".L.h..h.L.",
+                ".LhCCCChL.",
+                ".S.c..c.S.",
+                ".S......S.",
+                ".D......D.",
+                ".........."},
+                'W', hex(0xFFFFFF), 'L', hex(0xD8F0FF), 'S', hex(0x9CC4D8), 'D', hex(0x5A8AA4),
+                'h', hex(0xFFF2A8), 'C', hex(0xF2C94A), 'c', hex(0xC08E26));
+    }
+
+    static void upgradeIcon(String type, String[] rows, Object... colors) {
+        Img img = item();
+        paint(img, 3, 3, rows, colors);
+        img.save("item/upgrade_icon_" + type);
+    }
+
+    // --- Small items ---
+
+    /** item/royal_jelly: a squat glass jar of creamy jelly under a dome of sealing wax. */
+    static void royalJelly() {
+        Img img = item();
+        paint(img, 0, 0, new String[] {
+                "................",
+                ".....OOOOOO.....",
+                "....OHhhhhdo....",
+                "....Ohhhhddo....",
+                "....ooddddoo....",
+                ".....oGggGo.....",
+                "....oG1111go....",
+                "...oG112222go...",
+                "...oGW22332go...",
+                "...oGw23333go...",
+                "...oGw33344go...",
+                "...oG233444go...",
+                "...og334445go...",
+                "....og4455go....",
+                ".....oooooo.....",
+                "................"},
+                'O', hex(0x6E3A10), 'o', hex(0x3E2A1C), 'H', hex(0xF0C070), 'h', hex(0xC8882A), 'd', hex(0x96581A),
+                'G', hex(0xD6ECF2), 'g', hex(0x8FB0BE), 'W', hex(0xFFFFFF), 'w', hex(0xEAF6F8),
+                '1', hex(0xFFF8D8), '2', hex(0xFCEBA6), '3', hex(0xF4D478), '4', hex(0xE2B450), '5', hex(0xBC8A30));
+        img.save("item/royal_jelly");
+    }
+
+    /** item/diamond_fragment and item/emerald_fragment: splinters of the gem, each its own break. */
+    static void gemFragments() {
+        Img diamond = item();
+        paint(diamond, 0, 0, new String[] {
+                "................",
+                "................",
+                ".........oo.....",
+                "........oW3o....",
+                ".......oW432o...",
+                "......o44332o...",
+                ".....o443321o...",
+                "....o4433221o...",
+                "....o433221o....",
+                "....o33221o.oo..",
+                ".....o221o.o43o.",
+                "......o1o.o4321o",
+                ".......o..o321o.",
+                "...........ooo..",
+                "................",
+                "................"},
+                'o', hex(0x0E4F5C), '1', hex(0x1A8793), '2', hex(0x30BDC4), '3', hex(0x74E4E0), '4', hex(0xC6FAF4), 'W', hex(0xFFFFFF));
+        diamond.save("item/diamond_fragment");
+        Img emerald = item();
+        paint(emerald, 0, 0, new String[] {
+                "................",
+                "................",
+                "................",
+                "....oooooo......",
+                "...o444333o.....",
+                "..o4W333322o....",
+                "..o43333221o....",
+                "..o4333221o.....",
+                "..o333221o..oo..",
+                "...o3221o..o43o.",
+                "....o21o...o321o",
+                ".....oo.....o21o",
+                ".............oo.",
+                "................",
+                "................",
+                "................"},
+                'o', hex(0x0B4A1E), '1', hex(0x12812F), '2', hex(0x21B84A), '3', hex(0x62E07E), '4', hex(0xBDF8C8), 'W', hex(0xFFFFFF));
+        emerald.save("item/emerald_fragment");
+    }
+
+    /** item/wild_ant_spawn_egg: an egg in an ant's make: feelers, six legs, eyes, and the three parts of its body. */
+    static void wildAntSpawnEgg() {
+        Img img = item();
+        paint(img, 0, 0, new String[] {
+                "..k..........k..",
+                "...k........k...",
+                "...k..OOOO..k...",
+                "....kOLLCCOk....",
+                "....OLWLCCCO....",
+                "...OLeELCeECO...",
+                "..kOLEECCEEDOk..",
+                ".k.ODDDDDDDDO.k.",
+                "...OLLCCCCCDO...",
+                ".kkOLCCCCCDDOkk.",
+                "...ODDDDDDDDO...",
+                "..kOLLCLCCDDOk..",
+                ".k..OLLCCCDO..k.",
+                "....OCCDDDDO....",
+                ".....OOOOOO.....",
+                "................"},
+                'k', hex(0x6A3C1E), 'O', CH_OUT, 'D', CH_DARK, 'C', CH_BASE, 'L', CH_LIGHT, 'W', CH_SHINE, 'E', CH_EYE, 'e', CH_EYE_SHINE);
+        img.save("item/wild_ant_spawn_egg");
+    }
+
+    // --- The Upgrade Station's bench ---
+
+    static final int[] BENCH = ramp(0x5A3E24, 0x73512E, 0x8C663A, 0xA57C48, 0xBC9358, 0xD0AA6C);
+
+    /** block/upgrade_station_top (two boards keyed together, a chitin plate, an awl, a dab of resin) and _side (its edge over a drawer). */
+    static void upgradeStation() {
+        Object[] colors = {'a', BENCH[0], 'b', BENCH[1], 'c', BENCH[2], 'd', BENCH[3], 'e', BENCH[4], 'f', BENCH[5],
+                'O', CH_OUT, 'D', CH_DARK, 'C', CH_BASE, 'L', CH_LIGHT, 'W', CH_SHINE,
+                'h', hex(0xF0E8D4), 'I', hex(0x8E98A4), 'i', hex(0xD0D6DC), 'r', hex(0xF0BE62), 'R', hex(0xCC7F20), 'q', hex(0x9A520F)};
+        Img top = new Img(16, 16);
+        paint(top, 0, 0, new String[] {
+                "abbbbcbbbbbcbbba",
+                "bdddeeedddddddcb",
+                "bdeedddcccOOOddb",
+                "bddddddddOWLCOdb",
+                "bcccddeeeOLCCOdb",
+                "bddddddddOCCDOeb",
+                "bdaaadeedcOCOddb",
+                "bcbabccccbcOcccb",
+                "bdaaaddddddddddb",
+                "bdddddeidddddfdb",
+                "bdeeddidddcccddb",
+                "bddddIdddddrRddb",
+                "bccchbddeedRqddb",
+                "bddhbdddddddddcb",
+                "bddddeeedddcccdb",
+                "abbbcbbbbbbcbbba"}, colors);
+        top.save("block/upgrade_station_top");
+        Img side = new Img(16, 16);
+        paint(side, 0, 0, new String[] {
+                "eeeedeeeeeedeeee",
+                "dddcddddeedddcdd",
+                "bbcbbbbbbbcbbbbb",
+                "eeedeeeeeeeedeee",
+                "ddeedddcdddddedd",
+                "bcbbbbbbcbbbbbbb",
+                "aaaaaaaaaaaaaaaa",
+                "cbccccccccccccbc",
+                "cbaaaaaaaaaaaabc",
+                "cbaddddeeddddabc",
+                "cbadeedLDdddcabc",
+                "cbadddcDOdeedabc",
+                "cbaddddddddddabc",
+                "cbaaaaaaaaaaaabc",
+                "cbccccccccccccbc",
+                "bbabbbbbbbbbbabb"}, colors);
+        side.save("block/upgrade_station_side");
+    }
+
+    // --- Brood piles ---
+
+    /**
+     * block/ant_egg_cluster and block/larva_cluster: sheets of small patches, one per face of the piles' boxes
+     * (DataGen's cluster models pick them by UV). Three makes of egg at u 0, 4 and 8; grub beads at u 0 and 8, the head's at v 4.
+     */
+    static void broodClusters() {
+        int[] pearl = ramp(0x9C927C, 0xB8AE96, 0xD2C9B2, 0xE6E0CF, 0xF4F1E8, 0xFFFFFF);
+        int[][] makes = {pearl, ramp(0x9A8862, 0xB8A67C, 0xD2C298, 0xE6D9B4, 0xF3EACE, 0xFDF8E6),
+                ramp(0x92805E, 0xB09C78, 0xCAB892, 0xDECFAC, 0xEEE2C6, 0xF9F2DE)};
+        Img eggs = new Img(16, 16);
+        eggs.fill(0, 0, 16, 16, pearl[3]);
+        for (int make = 0; make < makes.length; make++) {
+            int[] tones = makes[make];
+            eggs.fill(make * 4, 0, make * 4 + 4, 9, tones[1]);
+            // The sides (4 x 2: light above, the underside dark), the cap's side, the egg as it shows from above (4 x 4,
+            // lit from the top left, its far rim in shadow), and a small egg's top (2 x 2).
+            paint(eggs, make * 4, 0, new String[] {"4433", "2110", "54..", ".43.", "4542", "3431", ".21.", "54..", "42.."},
+                    '0', tones[0], '1', tones[1], '2', tones[2], '3', tones[3], '4', tones[4], '5', tones[5]);
+        }
+        eggs.save("block/ant_egg_cluster");
+
+        int[] cream = ramp(0x8E7A54, 0xA89268, 0xC4AE84, 0xDCC8A0, 0xEDDDBB, 0xF8EFD8);
+        int[] head = ramp(0x6E4420, 0x8E5E30, 0xB07E48, 0xCFA066);
+        Object[] creams = {'0', cream[0], '1', cream[1], '2', cream[2], '3', cream[3], '4', cream[4], '5', cream[5],
+                'a', head[0], 'b', head[1], 'c', head[2], 'd', head[3]};
+        Img larvae = new Img(16, 16);
+        larvae.fill(0, 0, 16, 16, cream[3]);
+        // A bead's side (2 x 3, the foot rows for a low bead) and its top (2 x 2); below them the head's.
+        paint(larvae, 0, 0, new String[] {"54..54", "43..43", "21....", "......", "dc..dc", "cb..cb", "ba...."}, creams);
+        paint(larvae, 8, 0, new String[] {"44..44", "33..43", "21....", "......", "dc..dc", "cb..ca", "ba...."}, creams);
+        larvae.save("block/larva_cluster");
+    }
+
+    // --- The Liquid Chamber's pool ---
+
+    /**
+     * block/liquid_chamber_pool: the bowl's surface (7 x 5 at 0,0) with the bowl's wet rim, deep in the middle; the rest is
+     * open liquid.
+     */
+    static void liquidPool() {
+        int[] dew = ramp(0x2C4658, 0x3B5E70, 0x4E7B8C, 0x6B9AA8, 0x98BEC8, 0xD2E8EC);
+        Img pool = new Img(16, 16);
+        int[][] t = clusters(805, 3, 0.2, 0.05);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                pool.set(x, y, dew[1 + t[y][x]]);
             }
         }
-        line(img, 6, 15, 9, 15, argb(255, 170, 200, 220));
-        img.fill(5, 1, 11, 3, cap);
-        img.fill(5, 3, 11, 4, shade(cap, 0.7));
-        img.set(6, 5, argb(230, 255, 255, 255));
-        img.set(6, 6, argb(200, 255, 255, 255));
-        if (crown) {
-            img.set(5, 0, rgb(255, 210, 80));
-            img.set(8, 0, rgb(255, 220, 100));
-            img.set(10, 0, rgb(255, 210, 80));
+        for (int[] dash : new int[][] {{10, 2}, {11, 2}, {13, 5}, {12, 12}, {13, 12}, {11, 14}}) {
+            pool.set(dash[0], dash[1], dew[4]);
         }
-        if (overlay != null) {
-            for (int y = 8; y < 15; y++) {
-                for (int x = 6; x < 10; x++) {
-                    overlay.set(x, y, gray(y == 8 ? 255 : 220));
+        Object[] colors = {'T', hex(0xA66E52), 't', hex(0x7A4A36), 'k', hex(0x5C3526), '0', dew[0], '1', dew[1], '2', dew[2], '3', dew[3],
+                '4', dew[4], '5', dew[5]};
+        paint(pool, 0, 0, new String[] {
+                "TTTTTTt",
+                "T32234t",
+                "T21503t",
+                "T32123k",
+                "ttttkkk"}, colors);
+        pool.save("block/liquid_chamber_pool");
+    }
+
+    // --- The Generator's plasma ---
+
+    /**
+     * block/generator_plasma: the burning core, eight frames. The model shows the middle 8 x 8 on the core's ends and
+     * rows 6-9 of it round the sides: a white-hot bar, two blue-white arcs circling it, and a flicker that moves along it.
+     */
+    static void plasma() {
+        String[] heat = {
+                "12233221",
+                "23344332",
+                "23444432",
+                "34555543",
+                "34555543",
+                "23444432",
+                "23344332",
+                "12233221"};
+        // The arcs' track: once round rows 6-9 of the window.
+        List<int[]> track = new ArrayList<>();
+        for (int x = 4; x <= 11; x++) {
+            track.add(new int[] {x, 6});
+        }
+        track.add(new int[] {11, 7});
+        track.add(new int[] {11, 8});
+        for (int x = 11; x >= 4; x--) {
+            track.add(new int[] {x, 9});
+        }
+        track.add(new int[] {4, 8});
+        track.add(new int[] {4, 7});
+        int frames = 8;
+        Img img = new Img(16, 16 * frames);
+        for (int f = 0; f < frames; f++) {
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    boolean window = x >= 4 && x < 12 && y >= 4 && y < 12;
+                    int tone = window ? heat[y - 4].charAt(x - 4) - '0' : hash(x, y, 7) % 5 == 0 ? 0 : 1;
+                    img.set(x, f * 16 + y, FIRE[tone]);
                 }
+            }
+            // The flicker: one white pixel that walks the bar and back, and a hot spot beside the bar.
+            int[] walk = {5, 6, 7, 8, 9, 10, 9, 7};
+            img.set(walk[f], f * 16 + 7 + f % 2, hex(0xFFFFFF));
+            img.set(f % 2 == 0 ? 6 : 9, f * 16 + (f % 4 < 2 ? 6 : 9), FIRE[5]);
+            for (int arc = 0; arc < 2; arc++) {
+                int at = (f * track.size() / frames + arc * track.size() / 2) % track.size();
+                int[] headAt = track.get(at);
+                int[] tail = track.get((at + track.size() - 1) % track.size());
+                img.set(tail[0], f * 16 + tail[1], TEAL[4]);
+                img.set(headAt[0], f * 16 + headAt[1], TEAL[5]);
+            }
+        }
+        img.save("block/generator_plasma");
+        try {
+            Files.writeString(TEX.resolve("block/generator_plasma.png.mcmeta"), "{\n  \"animation\": {\n    \"frametime\": 4\n  }\n}\n");
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    // --- Wild nests ---
+
+    /**
+     * A wild nest's look: the soil of its mound and the ground round it (dark to light), the shape of its entrance,
+     * the way the dug soil spills (radians, 0 = east, clockwise) and what else lies on it.
+     */
+    record WildNest(String id, int[] soil, int[] cover, int[][] hole, double spill, String trait) {}
+
+    static final int[][] HOLE_ROUND = {{7, 7}, {8, 7}, {7, 8}, {8, 8}};
+    static final int[][] HOLE_LOW = {{8, 8}, {9, 8}, {8, 9}, {9, 9}};
+    static final int[][] HOLE_WEST = {{6, 7}, {7, 7}, {6, 8}, {7, 8}};
+    static final int[][] HOLE_WIDE = {{6, 7}, {7, 7}, {8, 7}, {7, 8}, {8, 8}};
+    static final int[][] HOLE_TALL = {{7, 6}, {7, 7}, {8, 7}, {8, 8}};
+    static final int[][] HOLE_TALL_B = {{8, 6}, {8, 7}, {7, 7}, {7, 8}};
+    static final int[][] HOLE_SLIT = {{6, 8}, {7, 7}, {8, 7}, {9, 6}};
+    static final int[][] HOLE_SLIT_B = {{6, 6}, {7, 7}, {8, 7}, {9, 8}};
+    static final int[][] HOLE_BEAN = {{7, 7}, {8, 7}, {8, 8}, {9, 8}};
+    static final int[][] HOLE_BEAN_B = {{8, 7}, {9, 7}, {7, 8}, {8, 8}};
+    static final int[][] HOLE_TWIN = {{6, 6}, {7, 6}, {8, 9}, {9, 9}};
+    static final int[][] HOLE_TWIN_B = {{8, 6}, {9, 6}, {6, 9}, {6, 8}};
+    static final int[][] HOLE_BIG = {{7, 7}, {8, 7}, {9, 7}, {7, 8}, {8, 8}, {9, 8}};
+    static final int[][] HOLE_HOOK = {{7, 7}, {8, 7}, {7, 8}, {8, 8}, {8, 6}};
+
+    static WildNest[] wildNestLooks() {
+        return new WildNest[] {
+            new WildNest("common", SOIL, ramp(0x4C7A30, 0x5E8E3A, 0x71A244, 0x88B854), HOLE_ROUND, 0.6, "grass"),
+            new WildNest("wood", ramp(0x3E2A18, 0x533A20, 0x694B2A, 0x815E36, 0x9A7444, 0xB48C56),
+                    ramp(0x4A3218, 0x5E421E, 0x77562A, 0x916C38), HOLE_TALL, 2.4, "thatch"),
+            new WildNest("stone", ramp(0x38363A, 0x464448, 0x565357, 0x676468, 0x7A777A, 0x908D8F),
+                    ramp(0x6C6E72, 0x7E8084, 0x909296, 0xA4A6AA), HOLE_SLIT, -0.8, "pebbles"),
+            new WildNest("snow", SOIL_RAMPS[3], ramp(0xC4D4E0, 0xDAE5EE, 0xEDF3F7, 0xFFFFFF), HOLE_LOW, 3.6, "snow"),
+            new WildNest("desert", ramp(0x9A7A46, 0xAE8C52, 0xC09E60, 0xD0B070, 0xDEC284, 0xEAD49A),
+                    ramp(0xC9B37C, 0xD8C48E, 0xE4D3A0, 0xEFE2B6), HOLE_BEAN, 1.2, "ripples"),
+            new WildNest("farmer", SOIL, ramp(0xA89878, 0xC4B696, 0xDCD0B4, 0xF0E8D2), HOLE_WIDE, -2.2, "fungus"),
+            new WildNest("jungle", ramp(0x2A1C12, 0x3A281A, 0x4C3522, 0x5E432B, 0x705236, 0x846444),
+                    ramp(0x2F6A1E, 0x3F8226, 0x529A2E, 0x6CB63E), HOLE_TWIN, 0.2, "vines"),
+            new WildNest("swamp", ramp(0x2C2A2E, 0x39373A, 0x474347, 0x565155, 0x666064, 0x787174),
+                    ramp(0x46522C, 0x566436, 0x677740, 0x7E8E50), HOLE_BEAN_B, 2.9, "puddle"),
+            new WildNest("savanna", ramp(0x5E3A20, 0x74482A, 0x8A5834, 0xA06A40, 0xB47C4E, 0xC89260),
+                    ramp(0x8A8440, 0xA09A4C, 0xB6B05A, 0xCCC670), HOLE_SLIT_B, -1.3, "tufts"),
+            new WildNest("shore", ramp(0x7E7460, 0x92886F, 0xA69C80, 0xB8AE92, 0xC8BFA4, 0xD8D0B8),
+                    ramp(0xD2C290, 0xDFD1A2, 0xEADDB4, 0xF4EACA), HOLE_WEST, 4.2, "shells"),
+            new WildNest("blossom", SOIL, ramp(0x5A8E3C, 0x6CA246, 0x80B652, 0x98CC64), HOLE_WIDE, 1.9, "petals"),
+            new WildNest("pale", ramp(0x3E403A, 0x4C4E48, 0x5D6058, 0x6F7369, 0x82867B, 0x969A8E),
+                    ramp(0x7E857A, 0x939A8E, 0xA9AFA3, 0xC0C5BA), HOLE_TALL_B, -0.3, "moss"),
+            new WildNest("badlands", SOIL_RAMPS[2], ramp(0xA9541F, 0xBC6526, 0xCC7830, 0xDA8E40), HOLE_SLIT, 2.2, "strata"),
+            new WildNest("army", ramp(0x2E1C12, 0x40281A, 0x543624, 0x68452E, 0x7C563A, 0x926A4A),
+                    ramp(0x4E4426, 0x62562E, 0x786A3A, 0x8E8048), HOLE_BIG, 0.9, "bones"),
+            new WildNest("warped", SOIL_RAMPS[7], ramp(0x126A62, 0x187F74, 0x20968A, 0x34B09E), HOLE_TWIN_B, -2.7, "nylium"),
+            new WildNest("chorus", ramp(0xB4B682, 0xC4C692, 0xD2D4A0, 0xDEDFAE, 0xE9EABE, 0xF2F3CF),
+                    ramp(0x6E4E82, 0x86629A, 0x9E7AB2, 0xB896CA), HOLE_HOOK, 1.5, "lichen")};
+    }
+
+    /** block/<id>_ant_nest_top and _side for the sixteen wild nests. */
+    static void wildNests() {
+        for (WildNest nest : wildNestLooks()) {
+            nestTop(nest).save("block/" + nest.id() + "_ant_nest_top");
+            nestSide(nest).save("block/" + nest.id() + "_ant_nest_side");
+        }
+    }
+
+    /**
+     * A tone map with the grain of the base game's ground: small clumps and single pixels, each tone (dark to light)
+     * given its share of the 256 pixels.
+     */
+    static int[][] speckle(long seed, double... share) {
+        double[][] mid = valueNoise(seed, 4);
+        double[][] fine = valueNoise(seed * 31 + 7, 2);
+        Random random = new Random(seed ^ 0x5DEECE66DL);
+        long[] ranked = new long[256];
+        for (int i = 0; i < 256; i++) {
+            double v = mid[i / 16][i % 16] * 0.3 + fine[i / 16][i % 16] * 0.35 + random.nextDouble() * 0.5;
+            ranked[i] = (long) (v * 1_000_000) * 256 + i;
+        }
+        Arrays.sort(ranked);
+        int[][] t = new int[16][16];
+        int tone = 0;
+        double upTo = share[0];
+        for (int rank = 0; rank < 256; rank++) {
+            while (tone < share.length - 1 && rank >= upTo * 256) {
+                tone++;
+                upTo += share[tone];
+            }
+            int i = (int) (ranked[rank] % 256);
+            t[i / 16][i % 16] = tone;
+        }
+        return t;
+    }
+
+    /** A crumb of dug soil: lit at its top left, a shadow under its bottom right. */
+    static void crumb(Img img, int x, int y, int[] soil) {
+        img.set(x, y, soil[5]);
+        img.set(x + 1, y, soil[4]);
+        img.set(x, y + 1, soil[4]);
+        img.set(x + 1, y + 1, soil[2]);
+    }
+
+    /** Scatters {@code count} marks over the pixels the test lets through, at places fixed by the seed. */
+    static void scatter(long seed, int count, BiPredicate<Integer, Integer> where, BiConsumer<Integer, Integer> mark) {
+        Random random = new Random(seed);
+        int placed = 0;
+        for (int i = 0; i < 400 && placed < count; i++) {
+            int x = 1 + random.nextInt(14);
+            int y = 1 + random.nextInt(14);
+            if (where.test(x, y)) {
+                mark.accept(x, y);
+                placed++;
             }
         }
     }
 
-    static void items() {
-        Random random = new Random(9);
-        // Tweezers: two steel arms.
-        Img tweezers = item();
-        line(tweezers, 3, 13, 11, 3, rgb(190, 196, 206));
-        line(tweezers, 5, 13, 12, 4, rgb(150, 156, 166));
-        line(tweezers, 3, 14, 5, 14, rgb(90, 96, 106));
-        tweezers.set(11, 2, rgb(230, 236, 246));
-        tweezers.set(13, 4, rgb(230, 236, 246));
-        tweezers.save("item/tweezers");
-        Img testTube = item();
-        tube(testTube, null, rgb(150, 110, 70), false);
-        testTube.save("item/test_tube");
-        // Filled tubes: the glass, and the tinted contents as a second layer.
-        Img antTube = item();
-        Img antOverlay = item();
-        tube(antTube, antOverlay, rgb(150, 110, 70), false);
-        for (int[] ant : new int[][] {{7, 10}, {8, 12}, {7, 13}}) {
-            antOverlay.set(ant[0], ant[1], gray(90));
-            antOverlay.set(ant[0] + 1, ant[1], gray(70));
-        }
-        antTube.save("item/ant_test_tube");
-        antOverlay.save("item/ant_test_tube_overlay");
-        Img queenTube = item();
-        Img queenOverlay = item();
-        tube(queenTube, queenOverlay, rgb(220, 170, 60), true);
-        for (int y = 9; y < 14; y++) {
-            queenOverlay.set(7, y, gray(70));
-            queenOverlay.set(8, y, gray(80));
-        }
-        queenTube.save("item/queen_test_tube");
-        queenOverlay.save("item/queen_test_tube_overlay");
-        Img sample = item();
-        Img sampleOverlay = item();
-        tube(sample, sampleOverlay, rgb(80, 160, 200), false);
-        for (int y = 9; y < 14; y += 2) {
-            sampleOverlay.set(7, y, gray(255));
-            sampleOverlay.set(8, y + 1, gray(255));
-        }
-        sample.save("item/genetic_sample");
-        sampleOverlay.save("item/genetic_sample_overlay");
-        // Eggs and larvae: white shapes with a tinted shimmer.
-        Img eggs = item();
-        Img eggOverlay = item();
-        for (int[] egg : new int[][] {{5, 9}, {9, 10}, {7, 6}, {11, 7}}) {
-            disc(eggs, egg[0], egg[1], 2.1, rgb(240, 236, 222));
-            eggs.set(egg[0] - 1, egg[1] - 1, rgb(255, 255, 255));
-            eggOverlay.set(egg[0], egg[1] + 1, argb(160, 255, 255, 255));
-        }
-        outline(eggs, rgb(110, 100, 86));
-        eggs.save("item/ant_egg");
-        eggOverlay.save("item/ant_egg_overlay");
-        Img larvae = item();
-        Img larvaOverlay = item();
-        for (int[] larva : new int[][] {{3, 10}, {8, 6}, {7, 12}}) {
-            for (int k = 0; k < 5; k++) {
-                larvae.set(larva[0] + k, larva[1] + (k == 0 || k == 4 ? 1 : 0), rgb(236, 224, 192));
-                larvae.set(larva[0] + k, larva[1] + 1, rgb(220, 206, 170));
+    /**
+     * From above: the ground of the biome round a mound of dug soil, the entrance in the crown (the model's middle
+     * 6 x 6) with a lit lip, and the soil spilling one way over the lower steps.
+     */
+    static Img nestTop(WildNest nest) {
+        long seed = nest.id().hashCode();
+        int[] soil = nest.soil();
+        int[] cover = nest.cover();
+        Img img = new Img(16, 16);
+        int[][] ground = speckle(seed, 0.14, 0.36, 0.36, 0.14);
+        int[][] earth = speckle(seed * 7 + 1, 0.25, 0.5, 0.25);
+        double[][] drift = valueNoise(seed * 13 + 5, 4);
+        double cx = Arrays.stream(nest.hole()).mapToDouble(p -> p[0] + 0.5).average().orElse(8);
+        double cy = Arrays.stream(nest.hole()).mapToDouble(p -> p[1] + 0.5).average().orElse(8);
+        boolean[][] dug = new boolean[16][16];
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                double dx = x + 0.5 - cx;
+                double dy = y + 0.5 - cy;
+                double d = Math.sqrt(dx * dx + dy * dy);
+                double toward = d == 0 ? 0 : (dx * Math.cos(nest.spill()) + dy * Math.sin(nest.spill())) / d;
+                dug[y][x] = d < 3.3 + 1.9 * Math.max(0, toward) + (drift[y][x] - 0.5) * 2.4;
+                img.set(x, y, dug[y][x] ? soil[2 + earth[y][x]] : cover[ground[y][x]]);
             }
-            larvaOverlay.set(larva[0], larva[1] + 1, argb(200, 255, 255, 255));
         }
-        outline(larvae, rgb(120, 104, 80));
-        larvae.save("item/ant_larva");
-        larvaOverlay.save("item/ant_larva_overlay");
-        // Foods: pellets in their colors.
-        Object[][] foods = {{"ant_food", rgb(206, 170, 96)}, {"mineral_ant_food", rgb(170, 170, 180)}, {"crystal_ant_food", rgb(150, 110, 230)},
-                {"nether_ant_food", rgb(190, 60, 40)}};
-        for (Object[] food : foods) {
-            Img img = item();
-            int color = (Integer) food[1];
-            for (int[] pellet : new int[][] {{5, 10}, {8, 11}, {11, 10}, {6, 7}, {9, 8}, {8, 5}}) {
-                disc(img, pellet[0], pellet[1], 1.9, shade(color, 0.9 + random.nextDouble() * 0.2));
-                img.set(pellet[0] - 1, pellet[1] - 1, shade(color, 1.3));
+        BiPredicate<Integer, Integer> onCover = (x, y) -> !dug[y][x] && !dug[y][Math.min(15, x + 1)] && !dug[Math.min(15, y + 1)][x];
+        BiPredicate<Integer, Integer> onSoil = (x, y) -> dug[y][x] && dug[y][Math.min(15, x + 1)]
+                && Math.abs(x - cx) + Math.abs(y - cy) > 3;
+        switch (nest.trait()) {
+            // Fallen needles and twigs over the litter and the thatch.
+            case "thatch" -> {
+                scatter(seed + 1, 9, (x, y) -> true, (x, y) -> {
+                    boolean flat = hash(x, y, 3) % 2 == 0;
+                    int c = dug[y][x] ? soil[5] : hex(0xB07A3C);
+                    img.set(x, y, c);
+                    img.set(x + (flat ? 1 : 0), y + (flat ? 0 : 1), dug[y][x] ? soil[4] : hex(0x9A6830));
+                });
             }
-            if (!food[0].equals("ant_food")) {
-                img.set(8, 5, rgb(255, 255, 255));
-                img.set(11, 9, shade(color, 1.5));
-            }
-            outline(img, shade(color, 0.4));
-            img.save("item/" + food[0]);
-        }
-        // Royal Jelly: a jar of golden jelly.
-        Img jelly = item();
-        jelly.fill(4, 5, 12, 14, rgb(250, 214, 110));
-        jelly.fill(4, 5, 12, 7, rgb(255, 240, 180));
-        jelly.fill(5, 3, 11, 5, rgb(170, 120, 70));
-        outline(jelly, rgb(110, 80, 40));
-        jelly.save("item/royal_jelly");
-        // Nuptial Pheromone: a pink bottle.
-        Img pheromone = item();
-        disc(pheromone, 8, 10, 4, rgb(240, 120, 190));
-        pheromone.fill(7, 3, 9, 7, rgb(220, 230, 240));
-        pheromone.set(6, 9, rgb(255, 210, 240));
-        outline(pheromone, rgb(120, 50, 90));
-        pheromone.save("item/nuptial_pheromone");
-        // Evolution Catalyst: a glowing orb.
-        Img catalyst = item();
-        disc(catalyst, 8, 8, 5, rgb(160, 90, 240));
-        disc(catalyst, 8, 8, 3.2, rgb(210, 150, 255));
-        disc(catalyst, 7, 7, 1.4, rgb(255, 240, 255));
-        outline(catalyst, rgb(70, 30, 110));
-        catalyst.save("item/evolution_catalyst");
-        // Reroll Serum: a syringe.
-        Img serum = item();
-        line(serum, 3, 13, 11, 5, rgb(200, 220, 230));
-        line(serum, 4, 13, 12, 5, rgb(170, 190, 200));
-        line(serum, 5, 11, 9, 7, rgb(90, 230, 160));
-        line(serum, 11, 4, 13, 2, rgb(160, 160, 170));
-        line(serum, 2, 14, 3, 13, rgb(140, 140, 150));
-        serum.save("item/reroll_serum");
-        // Chitin Plate: one big scale, rounded at the bottom, with a ridge down its middle.
-        Img plate = sprite("................",
-               "................",
-               "....OOOOOOOO....",
-               "...OWWLLLLCCO...",
-               "..OWLLLLCCCCDO..",
-               "..OLLLCCCCCCDO..",
-               "..OLLCCCDCCCDO..",
-               "..OLCCCCDCCCDO..",
-               "..OCCCCCDCCDDO..",
-               "...OCCCCDCCDO...",
-               "...OCCCCDCDDO...",
-               "....OCCCDCDO....",
-               ".....OCCDDO.....",
-               "......OODO......",
-               ".......OO.......",
-               "................");
-        plate.save("item/chitin_plate");
-        // The Chitin ladder: the same scale, baked grey-brown (hardened), ember-red with a glowing rim (infernal), void-violet (void).
-        recolor(plate, rgb(40, 34, 30), rgb(74, 64, 58), rgb(112, 98, 86), rgb(150, 136, 120), rgb(196, 186, 170)).save("item/hardened_chitin");
-        recolor(plate, rgb(70, 14, 8), rgb(130, 30, 14), rgb(186, 60, 20), rgb(236, 120, 40), rgb(255, 210, 110)).save("item/infernal_chitin");
-        recolor(plate, rgb(16, 8, 26), rgb(40, 20, 66), rgb(70, 40, 110), rgb(120, 80, 170), rgb(214, 170, 255)).save("item/void_chitin");
-        // Upgrade Base and upgrade boards.
-        Img base = item();
-        base.fill(2, 3, 14, 13, rgb(96, 70, 44));
-        base.fill(3, 4, 13, 12, rgb(130, 96, 62));
-        base.set(4, 5, rgb(180, 180, 186));
-        base.set(11, 5, rgb(180, 180, 186));
-        base.set(4, 10, rgb(180, 180, 186));
-        base.set(11, 10, rgb(180, 180, 186));
-        outline(base, rgb(50, 36, 22));
-        base.save("item/upgrade_base");
-        int[] rims = {rgb(190, 194, 200), rgb(240, 200, 70), rgb(110, 230, 230), rgb(178, 96, 246)};
-        for (int tier = 1; tier <= 4; tier++) {
-            Img board = item();
-            board.fill(2, 2, 14, 14, rims[tier - 1]);
-            board.fill(3, 3, 13, 13, rgb(70, 52, 34));
-            for (int pip = 0; pip < tier; pip++) {
-                board.set(4 + pip * 2, 12, rgb(255, 255, 255));
-            }
-            outline(board, rgb(30, 22, 14));
-            board.save("item/upgrade_board_" + tier);
-        }
-        upgradeIcons();
-        // Genetic Circuit: a green board with gold traces.
-        Img circuit = item();
-        circuit.fill(2, 3, 14, 13, rgb(40, 120, 70));
-        line(circuit, 3, 6, 12, 6, rgb(240, 200, 80));
-        line(circuit, 3, 10, 12, 10, rgb(240, 200, 80));
-        line(circuit, 7, 4, 7, 12, rgb(240, 200, 80));
-        circuit.fill(9, 7, 12, 10, rgb(30, 30, 34));
-        circuit.set(10, 8, rgb(200, 90, 255));
-        outline(circuit, rgb(18, 50, 30));
-        circuit.save("item/genetic_circuit");
-        // Crystal Core: a gem in a frame.
-        Img crystalCore = item();
-        crystalCore.fill(3, 3, 13, 13, rgb(80, 80, 90));
-        crystalCore.fill(4, 4, 12, 12, rgb(50, 50, 60));
-        for (int y = 5; y < 11; y++) {
-            for (int x = 5; x < 11; x++) {
-                if (Math.abs(x - 7.5) + Math.abs(y - 7.5) < 4) {
-                    crystalCore.set(x, y, (x + y) % 3 == 0 ? rgb(220, 255, 255) : rgb(110, 220, 240));
+            case "pebbles" -> scatter(seed + 1, 4, onCover, (x, y) -> {
+                img.set(x, y, hex(0xB4B6BA));
+                img.set(x + 1, y, cover[3]);
+                img.set(x, y + 1, cover[2]);
+                img.set(x + 1, y + 1, hex(0x4A4C50));
+            });
+            // Snow lies in drifts on the dug soil too.
+            case "snow" -> scatter(seed + 1, 5, onSoil, (x, y) -> {
+                img.set(x, y, cover[3]);
+                img.set(x + 1, y, cover[2]);
+                img.set(x, y + 1, cover[1]);
+            });
+            // Wind ripples: short dark lines with a light one under each.
+            case "ripples" -> scatter(seed + 1, 4, onCover, (x, y) -> {
+                for (int k = 0; k < 3; k++) {
+                    if (x + k < 16 && !dug[y][x + k] && y + 1 < 16) {
+                        img.set(x + k, y, cover[0]);
+                        img.set(x + k, y + 1, cover[3]);
+                    }
                 }
+            });
+            // The fungus garden's threads round the mound, and pieces of cut leaf on the way in.
+            case "fungus" -> {
+                scatter(seed + 1, 5, onCover, (x, y) -> {
+                    img.set(x, y, hex(0xFAF4E2));
+                    img.set(x + 1, y + 1, hex(0xFAF4E2));
+                });
+                scatter(seed + 2, 4, onSoil, (x, y) -> {
+                    img.set(x, y, hex(0x8CCB50));
+                    img.set(x + 1, y, hex(0x5A9E36));
+                });
             }
-        }
-        outline(crystalCore, rgb(30, 30, 36));
-        crystalCore.save("item/crystal_core");
-        // The book: brown cover with a gold ant.
-        Img book = item();
-        book.fill(3, 2, 13, 14, rgb(110, 70, 40));
-        book.fill(4, 2, 13, 13, rgb(140, 90, 52));
-        line(book, 4, 13, 13, 13, rgb(236, 226, 200));
-        for (int[] p : new int[][] {{8, 5}, {8, 6}, {8, 8}, {8, 9}, {8, 10}, {7, 7}, {9, 7}, {6, 6}, {10, 6}, {6, 9}, {10, 9}}) {
-            book.set(p[0], p[1], rgb(240, 200, 80));
-        }
-        outline(book, rgb(50, 30, 16));
-        book.save("item/ant_identification_book");
-        // Colony Scanner: a handheld with a green screen.
-        Img scanner = item();
-        scanner.fill(4, 2, 12, 14, rgb(90, 96, 106));
-        scanner.fill(5, 3, 11, 9, rgb(20, 60, 30));
-        line(scanner, 6, 7, 7, 5, rgb(100, 255, 120));
-        line(scanner, 7, 5, 9, 7, rgb(100, 255, 120));
-        scanner.set(6, 11, rgb(255, 80, 80));
-        scanner.set(9, 11, rgb(80, 160, 255));
-        outline(scanner, rgb(30, 32, 38));
-        scanner.save("item/colony_scanner");
-
-        // Gem fragments.
-        Object[][] fragments = {{"diamond_fragment", rgb(110, 230, 240)}, {"emerald_fragment", rgb(70, 220, 120)}};
-        for (Object[] fragment : fragments) {
-            Img img = item();
-            int color = (Integer) fragment[1];
-            int[][] shards = {{6, 9, 2}, {10, 7, 2}, {8, 12, 1}};
-            for (int[] s : shards) {
-                for (int y = -s[2] - 1; y <= s[2] + 1; y++) {
-                    for (int x = -s[2]; x <= s[2]; x++) {
-                        if (Math.abs(x) + Math.abs(y) <= s[2] + 1) {
-                            img.set(s[0] + x, s[1] + y, (x + y) % 2 == 0 ? shade(color, 1.2) : color);
+            case "vines" -> scatter(seed + 1, 5, onCover, (x, y) -> {
+                img.set(x, y, hex(0x8CD652));
+                img.set(x + 1, y, cover[3]);
+                img.set(x, y + 1, hex(0x245816));
+            });
+            // A pool of standing water in the mud beside the mound.
+            case "puddle" -> scatter(seed + 1, 1, (x, y) -> onCover.test(x, y) && x < 12 && y < 13 && !dug[y + 1][x + 2], (x, y) -> {
+                paint(img, x, y, new String[] {".ddd", "dwdd", ".dd."}, 'd', hex(0x2E3A34), 'w', hex(0x6E8478));
+            });
+            case "tufts" -> scatter(seed + 1, 6, onCover, (x, y) -> {
+                img.set(x, y, hex(0xE0DA86));
+                img.set(x, y + 1, cover[0]);
+            });
+            case "shells" -> {
+                scatter(seed + 1, 3, onCover, (x, y) -> {
+                    img.set(x, y, hex(0xFBF6EC));
+                    img.set(x + 1, y, hex(0xE8B8A8));
+                    img.set(x, y + 1, cover[0]);
+                });
+                // The tide's edge across one corner.
+                for (int i = 0; i < 6; i++) {
+                    int x = 10 + i;
+                    int y = 15 - i + (i % 3 == 1 ? 1 : 0);
+                    if (y < 16 && !dug[y][x]) {
+                        img.set(x, y, hex(0xFFFFFF));
+                        if (y + 1 < 16) {
+                            img.set(x, y + 1, hex(0x9CD8D0));
                         }
                     }
                 }
             }
-            outline(img, shade(color, 0.35));
-            img.save("item/" + fragment[0]);
+            case "petals" -> scatter(seed + 1, 7, (x, y) -> !dug[y][x] || Math.abs(x - cx) + Math.abs(y - cy) > 4, (x, y) -> {
+                img.set(x, y, hex(0xFFD0E0));
+                img.set(x + 1, y, hex(0xF4A6C6));
+                if (hash(x, y, 5) % 2 == 0) {
+                    img.set(x, y + 1, hex(0xE080AC));
+                }
+            });
+            case "moss" -> scatter(seed + 1, 5, onCover, (x, y) -> {
+                img.set(x, y, hex(0xD8DCD2));
+                img.set(x + 1, y + 1, cover[0]);
+            });
+            // Shards of the cliffs' coloured clay.
+            case "strata" -> scatter(seed + 1, 4, onCover, (x, y) -> {
+                int clay = hash(x, y, 9) % 2 == 0 ? hex(0xE8C49C) : hex(0x8A4A2E);
+                img.set(x, y, clay);
+                img.set(x + 1, y, clay);
+            });
+            // What the raids brought home.
+            case "bones" -> scatter(seed + 1, 4, (x, y) -> Math.abs(x - cx) + Math.abs(y - cy) > 3, (x, y) -> {
+                img.set(x, y, hex(0xECE4D0));
+                img.set(x + 1, y + (hash(x, y, 2) % 2), hex(0xC8BEA4));
+            });
+            // Nylium: netherrack shows through, and a sprout or two.
+            case "nylium" -> {
+                for (int y = 0; y < 16; y++) {
+                    for (int x = 0; x < 16; x++) {
+                        if (!dug[y][x] && ground[y][x] == 0 && hash(x, y, 4) % 2 == 0) {
+                            img.set(x, y, soil[2]);
+                        }
+                    }
+                }
+                scatter(seed + 1, 3, onCover, (x, y) -> {
+                    img.set(x, y, hex(0x7CE8D4));
+                    img.set(x, y + 1, cover[0]);
+                });
+            }
+            // End stone with patches of chorus-coloured lichen.
+            case "lichen" -> {
+                for (int y = 0; y < 16; y++) {
+                    for (int x = 0; x < 16; x++) {
+                        if (!dug[y][x] && ground[y][x] < 2) {
+                            img.set(x, y, soil[3 + (hash(x, y, 6) % 3 == 0 ? 1 : 0) + ground[y][x]]);
+                        }
+                    }
+                }
+            }
+            default -> {
+            }
         }
-        // Wild Ant Spawn Egg.
-        Img egg = item();
-        for (int y = 2; y < 15; y++) {
-            for (int x = 3; x < 13; x++) {
-                double dx = (x + 0.5 - 8) / 5.0;
-                double dy = (y + 0.5 - 9) / (y < 9 ? 7.0 : 6.0);
-                if (dx * dx + dy * dy <= 1) {
-                    egg.set(x, y, rgb(150, 92, 52));
+        // Crumbs of dug soil along the spill, and one behind it.
+        for (double[] at : new double[][] {{2.6, 0.5}, {4.3, -0.45}, {5.8, 0.15}, {3.4, 2.6}}) {
+            double angle = nest.spill() + at[1];
+            crumb(img, (int) Math.round(cx + Math.cos(angle) * at[0] - 0.5), (int) Math.round(cy + Math.sin(angle) * at[0] - 0.5), soil);
+        }
+        // The entrance: dark under its near lip, the far wall catching a little light; the lip lit on the near side.
+        boolean[][] open = new boolean[16][16];
+        for (int[] p : nest.hole()) {
+            open[p[1]][p[0]] = true;
+        }
+        int pit = mix(soil[0], hex(0x000000), 0.62);
+        int wall = mix(soil[0], hex(0x000000), 0.3);
+        for (int y = 1; y < 15; y++) {
+            for (int x = 1; x < 15; x++) {
+                if (open[y][x]) {
+                    boolean far = (open[y - 1][x] || open[y][x - 1]) && !open[y + 1][x] && !open[y][x + 1];
+                    img.set(x, y, far ? wall : pit);
+                    continue;
+                }
+                int lit = 0;
+                boolean near = false;
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        if (open[y + dy][x + dx]) {
+                            near = true;
+                            lit += dx + dy;
+                        }
+                    }
+                }
+                if (near) {
+                    img.set(x, y, soil[lit > 0 ? 5 : lit < 0 ? 1 : 3]);
                 }
             }
         }
-        for (int[] spot : new int[][] {{6, 6}, {9, 9}, {7, 11}, {10, 5}}) {
-            egg.set(spot[0], spot[1], rgb(30, 20, 14));
-            egg.set(spot[0] + 1, spot[1], rgb(30, 20, 14));
-        }
-        outline(egg, rgb(60, 36, 20));
-        egg.save("item/wild_ant_spawn_egg");
-        // Species Upgrade: a board with a tinted gem.
-        Img speciesUpgrade = item();
-        speciesUpgrade.fill(2, 2, 14, 14, rgb(110, 76, 44));
-        speciesUpgrade.fill(3, 3, 13, 13, rgb(140, 100, 60));
-        outline(speciesUpgrade, rgb(50, 34, 20));
-        speciesUpgrade.save("item/species_upgrade");
-        Img speciesGem = item();
-        for (int y = 4; y < 12; y++) {
-            for (int x = 4; x < 12; x++) {
-                if (Math.abs(x - 7.5) + Math.abs(y - 7.5) <= 4) {
-                    speciesGem.set(x, y, gray((x + y) % 3 == 0 ? 255 : 210));
-                }
-            }
-        }
-        speciesGem.save("item/species_upgrade_overlay");
+        return img;
     }
 
-    /** A small symbol per upgrade type, drawn over the tier's board. */
-    static void upgradeIcons() {
-        String[] types = {"speed", "food_efficiency", "simulation", "storage", "breeding",
-                "genetic", "hunting", "automation", "population", "evolution"};
-        for (String type : types) {
-            Img img = item();
-            switch (type) {
-                case "speed" -> {
-                    for (int k = 0; k < 2; k++) {
-                        line(img, 5 + k * 3, 5, 8 + k * 3, 8, rgb(255, 230, 90));
-                        line(img, 8 + k * 3, 8, 5 + k * 3, 11, rgb(255, 230, 90));
+    /**
+     * From the side: the mound's soil, and the ground's cover hanging over the top of each step (rows 12, 9 and 7 are
+     * the tops of the model's three steps).
+     */
+    static Img nestSide(WildNest nest) {
+        long seed = nest.id().hashCode() * 3L + 2;
+        int[] soil = nest.soil();
+        int[] cover = nest.cover();
+        Img img = new Img(16, 16);
+        int[][] earth = speckle(seed, 0.12, 0.34, 0.38, 0.16);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                img.set(x, y, soil[1 + earth[y][x]]);
+            }
+        }
+        Random random = new Random(seed);
+        for (int i = 0; i < 4; i++) {
+            crumb(img, random.nextInt(15), new int[] {1, 4, 10, 13}[i], soil);
+        }
+        switch (nest.trait()) {
+            // Needles and twigs laid flat, row on row.
+            case "thatch" -> {
+                for (int i = 0; i < 26; i++) {
+                    int x = random.nextInt(15);
+                    int y = random.nextInt(16);
+                    int tone = 4 + random.nextInt(2);
+                    img.set(x, y, soil[tone]);
+                    img.set(x + 1, y, soil[tone]);
+                    if (random.nextBoolean()) {
+                        img.set(x + 2, y, soil[tone - 1]);
                     }
-                }
-                case "food_efficiency" -> {
-                    disc(img, 8, 8, 2.8, rgb(220, 180, 90));
-                    img.set(7, 7, rgb(255, 240, 180));
-                    line(img, 8, 4, 9, 3, rgb(90, 180, 60));
-                }
-                case "simulation" -> {
-                    disc(img, 8, 8, 3.4, rgb(230, 230, 240));
-                    line(img, 8, 8, 8, 5, rgb(40, 40, 50));
-                    line(img, 8, 8, 10, 9, rgb(40, 40, 50));
-                }
-                case "storage" -> {
-                    img.fill(4, 5, 12, 11, rgb(170, 120, 60));
-                    line(img, 4, 7, 11, 7, rgb(90, 60, 30));
-                    img.set(8, 8, rgb(230, 230, 230));
-                }
-                case "breeding" -> {
-                    disc(img, 8, 8, 2.5, rgb(250, 246, 232));
-                    disc(img, 8, 9, 1.4, rgb(230, 222, 200));
-                }
-                case "genetic" -> {
-                    for (int y = 4; y < 12; y++) {
-                        img.set(8 + (int) Math.round(Math.sin(y) * 2), y, rgb(80, 220, 255));
-                        img.set(8 - (int) Math.round(Math.sin(y) * 2), y, rgb(230, 90, 255));
-                    }
-                }
-                case "hunting" -> {
-                    line(img, 5, 11, 11, 5, rgb(220, 224, 232));
-                    line(img, 6, 9, 7, 10, rgb(150, 100, 50));
-                    img.set(11, 4, rgb(255, 255, 255));
-                }
-                case "automation" -> {
-                    for (int k = 0; k < 8; k++) {
-                        double a = k * Math.PI / 4;
-                        img.set((int) Math.round(8 + Math.cos(a) * 3.5), (int) Math.round(8 + Math.sin(a) * 3.5), rgb(200, 200, 210));
-                    }
-                    disc(img, 8, 8, 2.2, rgb(150, 150, 160));
-                    img.set(8, 8, rgb(60, 60, 70));
-                }
-                case "population" -> {
-                    for (int[] ant : new int[][] {{5, 7}, {9, 6}, {7, 10}}) {
-                        img.set(ant[0], ant[1], rgb(40, 30, 24));
-                        img.set(ant[0] + 1, ant[1], rgb(60, 44, 34));
-                        img.set(ant[0] + 2, ant[1], rgb(40, 30, 24));
-                    }
-                }
-                default -> {
-                    line(img, 8, 4, 8, 12, rgb(255, 230, 120));
-                    line(img, 4, 8, 12, 8, rgb(255, 230, 120));
-                    line(img, 5, 5, 11, 11, rgb(255, 200, 80));
-                    line(img, 11, 5, 5, 11, rgb(255, 200, 80));
-                    img.set(8, 8, rgb(255, 255, 255));
+                    img.set(x + 1, y + 1, soil[0]);
                 }
             }
-            img.save("item/upgrade_icon_" + type);
+            // The cliffs' bands of clay.
+            case "strata" -> {
+                int[][] bands = {{2, 0xE8C49C, 0xD8AE84}, {6, 0x8A4A2E, 0x7A3E26}, {10, 0xD9A05A, 0xC88C48}, {14, 0x9E5A38, 0x8C4C2E}};
+                for (int[] band : bands) {
+                    for (int x = 0; x < 16; x++) {
+                        int y = band[0] + (hash(x / 3, band[0], 1) % 3 == 0 ? 1 : 0);
+                        img.set(x, y, hex(hash(x, y, 8) % 3 == 0 ? band[2] : band[1]));
+                    }
+                }
+            }
+            case "puddle" -> {
+                for (int i = 0; i < 6; i++) {
+                    int x = random.nextInt(13);
+                    int y = random.nextInt(16);
+                    img.set(x, y, soil[0]);
+                    img.set(x + 1, y, soil[0]);
+                    img.set(x + 2, y, soil[1]);
+                    img.set(x + 1, y - 1, soil[5]);
+                }
+            }
+            case "shells" -> {
+                for (int i = 0; i < 4; i++) {
+                    int x = random.nextInt(15);
+                    int y = random.nextInt(16);
+                    img.set(x, y, hex(0xFBF6EC));
+                    img.set(x + 1, y, hex(0xE8B8A8));
+                }
+            }
+            case "bones" -> {
+                for (int i = 0; i < 4; i++) {
+                    int x = random.nextInt(14);
+                    int y = 8 + random.nextInt(8);
+                    img.set(x, y, hex(0xECE4D0));
+                    img.set(x + 1, y, hex(0xECE4D0));
+                    img.set(x + 2, y, hex(0xC8BEA4));
+                }
+            }
+            case "pebbles" -> {
+                for (int i = 0; i < 6; i++) {
+                    int x = random.nextInt(15);
+                    int y = random.nextInt(15);
+                    img.set(x, y, soil[5]);
+                    img.set(x + 1, y, soil[4]);
+                    img.set(x, y + 1, soil[3]);
+                    img.set(x + 1, y + 1, soil[0]);
+                }
+            }
+            default -> {
+            }
         }
+        // The cover over each step: thick on the lowest, thinner above; snow lies on all three alike.
+        boolean snow = nest.trait().equals("snow");
+        boolean bare = nest.trait().equals("ripples") || nest.trait().equals("shells") || nest.trait().equals("strata")
+                || nest.trait().equals("pebbles") || nest.trait().equals("thatch");
+        int[][] steps = {{12, 0, 16}, {9, 3, 13}, {7, 5, 11}};
+        for (int s = 0; s < steps.length; s++) {
+            for (int x = steps[s][1]; x < steps[s][2]; x++) {
+                int depth = snow ? 1 + hash(x, s, 11) % 2 : bare ? (s == 0 && hash(x, s, 11) % 3 == 0 ? 1 : 0)
+                        : s == 0 ? 1 + hash(x, s, 11) % 3 / 2 + (hash(x, s, 12) % 4 == 0 ? 1 : 0) : s == 1 ? hash(x, s, 11) % 2 : 0;
+                for (int k = 0; k < depth; k++) {
+                    img.set(x, steps[s][0] + k, cover[k == 0 ? 2 + hash(x, s, 13) % 2 : k == depth - 1 ? 0 : 1]);
+                }
+            }
+        }
+        // What hangs from the lowest step.
+        String hanging = switch (nest.trait()) {
+            case "vines" -> "8CD652,3F8226,245816";
+            case "moss" -> "D8DCD2,A9AFA3,7E857A";
+            case "nylium" -> "7CE8D4,20968A,126A62";
+            case "fungus" -> "FAF4E2,DCD0B4,A89878";
+            default -> null;
+        };
+        if (hanging != null) {
+            String[] c = hanging.split(",");
+            for (int x = 1; x < 15; x += 2 + hash(x, 5, 14) % 3) {
+                int length = 1 + hash(x, 6, 15) % 3;
+                for (int k = 0; k < length; k++) {
+                    img.set(x, 13 + k, hex(Integer.parseInt(c[k == 0 ? 0 : k == length - 1 ? 2 : 1], 16)));
+                }
+            }
+        }
+        if (nest.trait().equals("petals")) {
+            for (int i = 0; i < 5; i++) {
+                int x = random.nextInt(15);
+                img.set(x, 12 + random.nextInt(2), hex(0xFFD0E0));
+                img.set(x + 1, 12 + random.nextInt(2), hex(0xF4A6C6));
+            }
+        }
+        return img;
     }
 
     // --- Particles ---
@@ -3073,8 +5444,9 @@ public class TexGen {
             disc(soil, 4, 4, 1.2 + i * 0.5, gray(200 - i * 10));
             soil.set(3, 3, gray(240));
             soil.save("particle/soil_" + i);
+            // The sparkle shrinks as it ages: big, mid, small, a dot.
             Img sparkle = new Img(8, 8);
-            int r = 3 - i % 3;
+            int r = 3 - i;
             line(sparkle, 4, 4 - r, 4, 4 + r, gray(255));
             line(sparkle, 4 - r, 4, 4 + r, 4, gray(255));
             sparkle.set(4, 4, gray(255));
@@ -3234,7 +5606,36 @@ public class TexGen {
             }
         }
         img.fill(88, 108, 92, 112, gray(235));
+        checkSideCells(img);
         img.save("entity/ant_side");
+    }
+
+    /**
+     * Stops the run if a sprite touches its cell's top row or its first or last column: paint there was cut off or shows
+     * in the next frame. The bottom row is the ground the feet stand on; row 9 holds only the carried crumb's patch.
+     */
+    static void checkSideCells(Img img) {
+        List<String> spills = new ArrayList<>();
+        for (int row = 0; row < img.h / SIDE_CELL_H; row++) {
+            if (row == 9) {
+                continue;
+            }
+            for (int frame = 0; frame < img.w / SIDE_CELL_W; frame++) {
+                int ox = frame * SIDE_CELL_W;
+                int oy = row * SIDE_CELL_H;
+                for (int y = 0; y < SIDE_CELL_H; y++) {
+                    for (int x = 0; x < SIDE_CELL_W; x++) {
+                        boolean edge = y == 0 || x == 0 || x == SIDE_CELL_W - 1;
+                        if (edge && (img.get(ox + x, oy + y) >>> 24) != 0) {
+                            spills.add("row " + row + " frame " + frame + " (" + x + ", " + y + ")");
+                        }
+                    }
+                }
+            }
+        }
+        if (!spills.isEmpty()) {
+            throw new IllegalStateException("ant_side.png: paint on a cell's edge at " + spills);
+        }
     }
 
     static void ellipse(Img img, double cx, double cy, double rx, double ry, int color) {
@@ -3324,20 +5725,21 @@ public class TexGen {
         double hcy = soldier ? 6.0 : 6.3;
         ellipse(img, ox + hcx, body + hcy, hrx, hry, base);
         img.set(ox + (int) Math.round(hcx + 0.6), body + (int) Math.round(hcy - 0.8), dark);
-        int mx = (int) Math.round(hcx + hrx);
+        // Nothing on a cell's outer column (checkSideCells): the jaws stop one short of the edge.
+        int mx = Math.min((int) Math.round(hcx + hrx), SIDE_CELL_W - 2);
         img.set(ox + mx, body + (int) hcy + 1, dark);
         img.set(ox + mx - 1, body + (int) hcy + 2, dark);
         if (soldier) {
-            // The big mandibles' tip, kept in the cell like the antenna's.
-            int tip = Math.min(mx + 1, SIDE_CELL_W - 1);
+            // The big mandibles' tip.
+            int tip = Math.min(mx + 1, SIDE_CELL_W - 2);
             img.set(ox + tip, body + (int) hcy + 1, dark);
             img.set(ox + tip, body + (int) hcy + 2, dark);
         }
         int twitch = frame % 2;
         int ax = (int) Math.round(hcx);
         int ay = body + (int) Math.round(hcy - hry);
-        // Its tip stays in the cell: a pixel further would show in the next frame, behind the gaster.
-        int reach = Math.min(3, SIDE_CELL_W - 2 - ax);
+        // Its tip stays off the cell's last column: a pixel further would show in the next frame, behind the gaster.
+        int reach = Math.min(3, SIDE_CELL_W - 3 - ax);
         line(img, ox + ax, ay, ox + ax - 1, ay - 3, shadow);
         line(img, ox + ax - 1, ay - 3, ox + ax + reach, ay - 3 + twitch, shadow);
         img.set(ox + ax + reach + 1, ay - 2 + twitch, shadow);
@@ -3413,72 +5815,129 @@ public class TexGen {
         return img;
     }
 
+    /** A colour for each letter of a gear drawing. */
+    static Map<Character, Integer> gearLook(String letters, int... rgb) {
+        Map<Character, Integer> look = new HashMap<>();
+        for (int i = 0; i < letters.length(); i++) {
+            look.put(letters.charAt(i), hex(rgb[i]));
+        }
+        return look;
+    }
+
+    /**
+     * The gear icons' colours, a set for each tier. Letters: O o outline (shade side, lit side), 1-5 the shell from dark to light,
+     * W its glint, K j h the handle, E e an eye, a feelers and legs, b B straps and studs, g G Y a glow, * + sparks.
+     */
+    static final Map<Character, Integer> GEAR_CHITIN = gearLook("Oo12345WKjhEeabB",
+            0x341E10, 0x4E2C16, 0x683A1E, 0x824C28, 0x985C30, 0xC6864E, 0xEEC082, 0xFFF0CC, 0x2A1E0C, 0x947232, 0x4E3A18,
+            0x1A100C, 0x96705A, 0x5A3219, 0x5E4630, 0xCDB085);
+    static final Map<Character, Integer> GEAR_HARDENED = gearLook("Oo12345WKjhEeabB",
+            0x241A16, 0x3A2C26, 0x4A3C34, 0x5E4E44, 0x76665A, 0x9C8C7C, 0xC4B6A2, 0xECE2CE, 0x2A1E0C, 0x947232, 0x4E3A18,
+            0x16100E, 0xB0A896, 0x3A2C26, 0x33261F, 0xEDE4D2);
+    static final Map<Character, Integer> GEAR_INFERNAL = gearLook("Oo12345WKjhabBgGY",
+            0x2E0604, 0x4A0E08, 0x5A1008, 0x7E1A0C, 0xA42A10, 0xC84418, 0xEC7828, 0xFFC25A, 0x7A3E08, 0xFFD24A, 0xD8881C,
+            0x4A0E08, 0x4A0E08, 0xFFB040, 0xFF8A1E, 0xFFC83C, 0xFFF4B0);
+    static final Map<Character, Integer> GEAR_VOID = gearLook("Oo12345WKjhabBgGY*+",
+            0x0C0616, 0x1E1034, 0x281442, 0x3A2060, 0x4E2E7E, 0x7850AA, 0xA982DC, 0xE4CCFF, 0x5A4868, 0xF4ECF0, 0xB8A4C0,
+            0x3A2060, 0x1E1034, 0xA982DC, 0x2E8E84, 0x5FD8C0, 0xD6FFF0, 0xE4CCFF, 0x5FD8C0);
+
+    /** Whether a gear drawing has shell at a pixel: anything but clear, outline, handle, feelers and sparks. */
+    static boolean gearShell(String[] rows, int x, int y) {
+        return x >= 0 && y >= 0 && x < 16 && y < 16 && ".OoKjha*+".indexOf(rows[y].charAt(x)) < 0;
+    }
+
+    /** item/<name>: a gear drawing in a tier's colours, its shell closed in a 1 px outline that is lighter towards the light. */
+    static void gear(String name, Map<Character, Integer> look, String... rows) {
+        Img img = item();
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                char c = rows[y].charAt(x);
+                if (c != '.') {
+                    img.set(x, y, look.get(c));
+                    continue;
+                }
+                boolean shade = gearShell(rows, x, y - 1) || gearShell(rows, x - 1, y);
+                boolean lit = gearShell(rows, x, y + 1) || gearShell(rows, x + 1, y);
+                if (shade || lit) {
+                    img.set(x, y, look.get(shade ? 'O' : 'o'));
+                }
+            }
+        }
+        img.save("item/" + name);
+    }
+
+    /** The Chitin gear's icons, the worn armor and the shield. Rounded shell; every piece has an ant's part in it. */
     static void chitinGear() {
-        // Armor, drawn like vanilla's icons. The helmet is an ant's head: elbowed antennae, compound eyes, closed jaws.
-        sprite("..OO........OO..",
-               "..OD........DO..",
-               "...D........D...",
-               "...D........D...",
-               "....D......D....",
-               ".....O....O.....",
-               "....OOOOOOOO....",
-               "...OLWWLCCCDO...",
-               "..OLWLCCCCCCDO..",
-               "..OEeCCDDCCEeO..",
-               "..OEEECDDCEEEO..",
-               "..ODEECDDCEEDO..",
-               "...OCCDDDDCCO...",
-               "...OCDO..ODCO...",
-               "....ODCOOCDO....",
-               ".....OO..OO.....").save("item/chitin_helmet");
-        sprite("................",
-               "..OOOO....OOOO..",
-               ".OWLLO....OLCDO.",
-               ".OLCCOOOOOOCCDO.",
-               ".OCCLLLLLLCCCDO.",
-               "..OOCCCCCCCCOO..",
-               "...OCCCCCCCDO...",
-               "...OCCCCCCCDO...",
-               "...ODDDDDDDDO...",
-               "....OOCCCDOO....",
-               "....OLCCCCDO....",
-               "...OLCCCCCCDO...",
-               "...OCCCCCCCDO...",
-               "....OOOOOOOO....",
-               "................",
-               "................").scaled().save("item/chitin_chestplate");
-        sprite("................",
-               "................",
-               "...OOOOOOOOOO...",
-               "...OLDDLDDLDO...",
-               "...OCCCCCCCDO...",
-               "...OCCCOOCCDO...",
-               "...OCCO..OCDO...",
-               "...OWLO..OLDO...",
-               "...ODDO..ODDO...",
-               "...OCCO..OCDO...",
-               "...OCCO..OCDO...",
-               "...OCCO..OCDO...",
-               "...OOOO..OOOO...",
-               "................",
-               "................",
-               "................").scaled().save("item/chitin_leggings");
-        sprite("................",
-               "................",
-               "................",
-               "................",
-               "...OOOO..OOOO...",
-               "...OLDO..OLDO...",
-               "...OCCO..OCDO...",
-               "...OCCO..OCDO...",
-               "..OCCCO..OCCDO..",
-               ".OLCCCO..OCCCDO.",
-               ".OOOOOO..OOOOOO.",
-               "................",
-               "................",
-               "................",
-               "................",
-               "................").scaled().save("item/chitin_boots");
+        // The helmet: an ant's head from the front: long feelers, slanted eyes, the jaws closing below.
+        gear("chitin_helmet", GEAR_CHITIN,
+                "aaO..........aaO",
+                "..aO........aO..",
+                "..aO........aO..",
+                "...aO......aO...",
+                "...aO......aO...",
+                "....aO....aO....",
+                "....a555444a....",
+                "...55W5544443...",
+                "..5eE554443eE2..",
+                "..5EEE4433EEE2..",
+                "..44EE4332EE21..",
+                "...4443322221...",
+                "...54......32...",
+                "....54....32....",
+                ".....54..32.....",
+                "................");
+        // Chestplate, leggings and boots: lames like an ant's segments, a keel down the chest.
+        gear("chitin_chestplate", GEAR_CHITIN,
+                "................",
+                "..544......443..",
+                ".5W443....44332.",
+                ".544433..443332.",
+                ".44433355443322.",
+                ".22114445332111.",
+                "...4444533322...",
+                "...3444533221...",
+                "...1111111111...",
+                "....44453322....",
+                "....34453221....",
+                "....11111111....",
+                ".....445322.....",
+                "......3421......",
+                "................",
+                "................");
+        gear("chitin_leggings", GEAR_CHITIN,
+                "................",
+                "................",
+                "...5W55444433...",
+                "...5544433322...",
+                "...1111111111...",
+                "...5544..4332...",
+                "...443....322...",
+                "...111....111...",
+                "..5544....4432..",
+                "..4433....3321..",
+                "...111....111...",
+                "...544....432...",
+                "...433....321...",
+                "...322....211...",
+                "................",
+                "................");
+        gear("chitin_boots", GEAR_CHITIN,
+                "................",
+                "................",
+                "................",
+                "...5W44..5443...",
+                "...5443..4432...",
+                "...1111..1111...",
+                "...5443..4432...",
+                "...4432..3322...",
+                "...1111..1111...",
+                "..55443..44332..",
+                ".5W4432..443322.",
+                ".4433221.3322211",
+                "................",
+                "................",
+                "................",
+                "................");
 
         // Tools, drawn like vanilla's: a straight stick from the bottom left and a grooved chitin head.
         sprite(".............OOO",
@@ -3563,30 +6022,6 @@ public class TexGen {
                "................").save("item/chitin_hoe");
         chitinArmorLayers();
         chitinShield();
-        // Rally Pheromone: a tube of glowing orange-red scent.
-        Img rally = item();
-        tube(rally, null, rgb(150, 110, 70), false);
-        for (int y = 8; y < 15; y++) {
-            for (int x = 6; x < 10; x++) {
-                rally.set(x, y, y == 8 ? rgb(255, 170, 90) : rgb(230 - (y - 8) * 6, 96 + (x == 6 ? 20 : 0), 40));
-            }
-        }
-        rally.set(7, 6, argb(160, 255, 150, 80));
-        rally.set(8, 5, argb(110, 255, 150, 80));
-        rally.save("item/rally_pheromone");
-        // Guard Ant: a red-capped tube with a big soldier inside.
-        Img guard = item();
-        tube(guard, null, rgb(180, 40, 36), false);
-        for (int y = 8; y < 15; y++) {
-            for (int x = 6; x < 10; x++) {
-                guard.set(x, y, argb(110, 230, 210, 170));
-            }
-        }
-        int[][] ant = {{7, 8}, {8, 8}, {6, 9}, {9, 9}, {7, 10}, {8, 10}, {7, 11}, {8, 11}, {6, 12}, {9, 12}, {7, 13}, {8, 13}, {7, 14}, {8, 14}};
-        for (int[] p : ant) {
-            guard.set(p[0], p[1], p[1] == 8 ? rgb(150, 40, 30) : rgb(60, 30, 20));
-        }
-        guard.save("item/guard_ant");
     }
 
     /**
@@ -4643,40 +7078,7 @@ public class TexGen {
             }
             img.save("block/pheromone_lamp");
         }
-        {
-            // Eggs: pearly ovals; larvae: creamy segmented grubs. Shared by the cluster models (8x8 patches).
-            Img eggs = new Img(16, 16);
-            int[] pearl = ramp(0xB8AE96, 0xD2C9B2, 0xE6E0CF, 0xF4F1E8, 0xFFFFFF);
-            for (int y = 0; y < 16; y++) {
-                for (int x = 0; x < 16; x++) {
-                    int dx = x % 8;
-                    int dy = y % 8;
-                    int v = dy < 2 ? 3 : dy > 5 ? 1 : 2;
-                    if (dx == 0 || dx == 7) {
-                        v -= 1;
-                    }
-                    if (dx == 2 && dy == 1) {
-                        v = 4;
-                    }
-                    eggs.set(x, y, pearl[Math.clamp(v, 0, 4)]);
-                }
-            }
-            eggs.save("block/ant_egg_cluster");
-            Img larvae = new Img(16, 16);
-            int[] cream = ramp(0xA89268, 0xC4AE84, 0xDCC8A0, 0xEDDDBB, 0xF8EFD8);
-            for (int y = 0; y < 16; y++) {
-                for (int x = 0; x < 16; x++) {
-                    int v = x % 3 == 2 ? 1 : (y % 8 < 3 ? 3 : 2);
-                    if (y % 8 == 7) {
-                        v = 0;
-                    }
-                    larvae.set(x, y, cream[v]);
-                }
-            }
-            larvae.set(1, 1, cream[4]);
-            larvae.set(9, 9, cream[4]);
-            larvae.save("block/larva_cluster");
-        }
+        broodClusters();
         {
             // Formicarium Glass: the colony case's glass with its wooden corner posts (faintly tinted, see-through).
             Img img = new Img(16, 16);
@@ -4904,8 +7306,10 @@ public class TexGen {
             img.save("block/colony_connector_top");
         }
         {
-            // The End rift in the little End portal: a starfield drifting through deep teal-black, eight frames.
-            Img strip = new Img(16, 16 * 8);
+            // The End rift in the little End portal: a starfield drifting through deep teal-black. In 32 frames every layer
+            // moves a whole number of tiles (haze and far stars 16 px, the others 32 and 48), so the loop has no seam.
+            int frames = 32;
+            Img strip = new Img(16, 16 * frames);
             Random random = new Random(731);
             int[][] stars = new int[18][3];
             for (int[] s : stars) {
@@ -4915,15 +7319,16 @@ public class TexGen {
             }
             int[] starColors = {hex(0x2E6E6A), hex(0x5FB7A4), hex(0xC9F5E6)};
             double[][] haze = valueNoise(732, 8);
-            for (int frame = 0; frame < 8; frame++) {
+            for (int frame = 0; frame < frames; frame++) {
+                int drift = frame / 2;
                 for (int y = 0; y < 16; y++) {
                     for (int x = 0; x < 16; x++) {
-                        double h = haze[Math.floorMod(y - frame, 16)][Math.floorMod(x + frame, 16)];
+                        double h = haze[Math.floorMod(y - drift, 16)][Math.floorMod(x + drift, 16)];
                         strip.set(x, frame * 16 + y, h > 0.62 ? hex(0x0E2026) : h > 0.4 ? hex(0x081419) : hex(0x040A0E));
                     }
                 }
                 for (int[] s : stars) {
-                    // Near stars move faster than far ones.
+                    // Near stars move faster than far ones: half a pixel, one and one and a half a frame.
                     int sx = Math.floorMod(s[0] + frame * (s[2] + 1) / 2, 16);
                     int sy = Math.floorMod(s[1] - frame * (s[2] + 1) / 2, 16);
                     strip.set(sx, frame * 16 + sy, starColors[s[2]]);
@@ -4940,67 +7345,74 @@ public class TexGen {
 
     /** Ant Resin and the two trail pheromones. */
     static void nestItems() {
-        {
-            // Ant Resin: a drop of tree resin, lit at its top left, deep where it pools.
-            Img img = item();
-            for (int y = 2; y < 15; y++) {
-                for (int x = 2; x < 14; x++) {
-                    double dx = x - 7.5;
-                    double dy = y - 9.0;
-                    // A teardrop: round below, drawn to a point above.
-                    double width = y < 9 ? (y - 2) * 0.62 : Math.sqrt(Math.max(0, 25 - dy * dy * 0.9));
-                    if (Math.abs(dx) <= width) {
-                        double light = -dx * 0.12 - dy * 0.16;
-                        int v = (int) Math.round(4 + light * 2);
-                        img.set(x, y, AMBER[Math.clamp(v, 1, 6)]);
-                    }
-                }
-            }
-            img.set(6, 7, AMBER[7]);
-            img.set(5, 8, AMBER[7]);
-            img.set(6, 8, AMBER[6]);
-            img.set(9, 12, AMBER[2]);
-            outline(img, AMBER[0]);
-            img.save("item/ant_resin");
-        }
-        trailPheromone("item/nether_trail_pheromone", ramp(0x5A0E08, 0x8E1E0E, 0xC23E16, 0xEC6E22, 0xFFB04A), hex(0xFFE08A));
-        trailPheromone("item/end_trail_pheromone", ramp(0x1E0F38, 0x3A1E66, 0x5B3896, 0x3FA79A, 0x8FE8D2), hex(0xF4F0FF));
+        // Ant Resin: a lump of set resin, glassy, the light it lets through gathered low in it.
+        Img resin = item();
+        paint(resin, 0, 0, new String[] {
+                "................",
+                "................",
+                ".....eeeee......",
+                "...ee77766eo....",
+                "..e7WW766554o...",
+                "..e7W76655443o..",
+                ".e7776655544333o",
+                ".e7766555G44332o",
+                ".e766555GGG4332o",
+                ".e66555GGYG4322o",
+                "..e5554GGG43221o",
+                "..o54443G433211o",
+                "...o4433332211o.",
+                "....oo332221oo..",
+                "......oooooo....",
+                "................"},
+                'e', AMBER[2], 'o', AMBER[0], 'W', hex(0xFFF6DC), '7', AMBER[7], '6', AMBER[6], '5', AMBER[5], '4', AMBER[4],
+                '3', AMBER[3], '2', AMBER[2], '1', AMBER[1], 'G', hex(0xF6B040), 'Y', hex(0xFFDC7A));
+        resin.save("item/ant_resin");
+        trailPheromone("item/nether_trail_pheromone", TRAIL_AMPOULE, ramp(0x5A0E08, 0x8E1E0E, 0xC23E16, 0xEC6E22, 0xFFB04A), hex(0xFFE08A));
+        trailPheromone("item/end_trail_pheromone", TRAIL_PHIAL, ramp(0x1E0F38, 0x3A1E66, 0x5B3896, 0x3FA79A, 0x8FE8D2), hex(0xF4F0FF));
     }
 
-    /** A trail pheromone: a sealed glass ampoule with a dotted trail in it, unlike the Rally and Nuptial Pheromones. */
-    static void trailPheromone(String path, int[] liquid, int trail) {
+    /** The Nether trail's vessel: a sealed ampoule, drawn to a tip. */
+    static final String[] TRAIL_AMPOULE = {
+            ".......EO.......",
+            "......EHbO......",
+            "......EHbO......",
+            ".....EHaabO.....",
+            ".....EWabcO.....",
+            "......EbcO......",
+            ".....EHabcO.....",
+            "....EHaaabcO....",
+            "....Q111112Q....",
+            "....QW222t3Q....",
+            "....Q12t233Q....",
+            "....Q222333Q....",
+            "....Q2t233tQ....",
+            "....Q233t44Q....",
+            ".....Q3444Q.....",
+            "......QQQQ......"};
+
+    /** The End trail's vessel: a stoppered phial cut like a crystal, down to a point. */
+    static final String[] TRAIL_PHIAL = {
+            "................",
+            ".....EEEEO......",
+            ".....EHabO......",
+            "......EbO.......",
+            "......EbO.......",
+            ".....EHabO......",
+            "....EHaabcO.....",
+            "...EH111112Q....",
+            "..EW12222t33Q...",
+            "..Q122t22333Q...",
+            "...Q2222t33Q....",
+            "...Q2t23334Q....",
+            "....Q233t4Q.....",
+            ".....Q334Q......",
+            "......Q4Q.......",
+            ".......Q........"};
+
+    /** A trail pheromone: its glass vessel, a dotted trail winding down through the scent in it. */
+    static void trailPheromone(String path, String[] vessel, int[] liquid, int trail) {
         Img img = item();
-        int glass = 0xFFDCEAF0;
-        int glassDark = 0xFF9CB4C0;
-        for (int y = 1; y < 15; y++) {
-            for (int x = 3; x < 13; x++) {
-                double dx = x - 7.5;
-                double width = y < 5 ? (y - 1) * 0.55 : y > 11 ? 4.4 - (y - 11) * 0.9 : 4.4;
-                if (Math.abs(dx) > width) {
-                    continue;
-                }
-                boolean wall = Math.abs(dx) > width - 1;
-                if (y < 6) {
-                    img.set(x, y, wall ? glassDark : glass);
-                } else {
-                    int v = (int) Math.round(2 - dx * 0.25 + (y > 11 ? -1 : 0));
-                    img.set(x, y, wall ? liquid[0] : liquid[Math.clamp(v, 1, 4)]);
-                }
-            }
-        }
-        // The meniscus and a glint on the glass.
-        for (int x = 4; x < 12; x++) {
-            if (img.get(x, 6) != 0) {
-                img.set(x, 6, liquid[4]);
-            }
-        }
-        img.set(6, 3, 0xFFFFFFFF);
-        img.set(5, 8, 0xFFFFFFFF);
-        // The trail: dots curling down through the scent.
-        for (int[] p : new int[][] {{9, 8}, {7, 9}, {6, 11}, {8, 12}, {10, 11}}) {
-            img.set(p[0], p[1], trail);
-        }
-        outline(img, liquid[0]);
+        paint(img, 0, 0, vessel, and(GLASS, 'Q', liquid[0], '1', liquid[4], '2', liquid[3], '3', liquid[2], '4', liquid[1], 't', trail));
         img.save(path);
     }
 
@@ -5136,43 +7548,277 @@ public class TexGen {
         return img;
     }
 
+    /** The worn armor of the three upper tiers (the chitin skins in their colours) and their icons, each tier its own shapes. */
     static void chitinTiers() {
-        String[] items = {"helmet", "chestplate", "leggings", "boots", "sword", "pickaxe", "axe", "shovel", "hoe"};
         for (int t = 0; t < GEAR_TIERS.length; t++) {
             GearTier tier = GEAR_TIERS[t];
-            for (int i = 0; i < items.length; i++) {
-                tiered("item/chitin_" + items[i], tier, t * 31 + i).save("item/" + tier.name + "_chitin_" + items[i]);
-            }
             for (String layer : new String[] {"humanoid", "humanoid_leggings", "humanoid_baby"}) {
                 tiered("entity/equipment/" + layer + "/chitin", tier, t * 31 + 17).save("entity/equipment/" + layer + "/" + tier.name + "_chitin");
             }
+            // The tools keep the chitin tools' shapes, in the tier's colours.
+            String[] tools = {"sword", "pickaxe", "axe", "shovel", "hoe"};
+            for (int i = 0; i < tools.length; i++) {
+                tiered("item/chitin_" + tools[i], tier, t * 31 + 4 + i).save("item/" + tier.name + "_chitin_" + tools[i]);
+            }
         }
-        reinforcement("infernal_reinforcement", "item/infernal_chitin", GEAR_TIERS[1].handle, GEAR_TIERS[1].handleDark,
-                rgb(255, 236, 160), rgb(255, 140, 40));
-        reinforcement("void_reinforcement", "item/void_chitin", GEAR_TIERS[2].handle, GEAR_TIERS[2].handleDark,
-                rgb(190, 255, 220), rgb(40, 150, 110));
+        hardenedGear();
+        infernalGear();
+        voidGear();
+        reinforcements();
     }
 
-    /** A Reinforcement: the tier's chitin plate with a rod tied across it by a glowing knot. */
-    static void reinforcement(String name, String plate, int rod, int rodDark, int knot, int knotDark) {
-        Img img = load(plate);
-        int outline = shade(img.get(8, 8) | 0xFF000000, 0.35);
-        for (int i = 2; i <= 13; i++) {
-            // One rod rising to the right across the plate, with a dark lower edge.
-            int[][] rods = {{i, 15 - i}};
-            for (int[] p : rods) {
-                img.set(p[0], p[1], i == 2 || i == 13 ? rodDark : rod);
-                img.set(p[0], p[1] + 1, rodDark);
-            }
-        }
-        for (int y = 6; y <= 9; y++) {
-            for (int x = 6; x <= 9; x++) {
-                boolean corner = (x == 6 || x == 9) && (y == 6 || y == 9);
-                img.set(x, y, corner ? outline : x + y <= 13 ? knot : knotDark);
-            }
-        }
-        img.set(7, 7, rgb(255, 255, 255));
-        img.save("item/" + name);
+    /** Hardened: baked grey, heavy and square, pale studs; the helmet a flat-browed ant's head with a ridge and blunt jaws. */
+    static void hardenedGear() {
+        gear("hardened_chitin_helmet", GEAR_HARDENED,
+                ".aaO........aaO.",
+                "..aO........aO..",
+                "..aO........aO..",
+                "...aO......aO...",
+                "...aO......aO...",
+                "...5555444443...",
+                "..5B5W452443B2..",
+                "..5eE545233eE2..",
+                "..4EE445233EE2..",
+                "..4EE433322EE1..",
+                "...4433322221...",
+                "....B332221B....",
+                "...544....322...",
+                "...543....321...",
+                "....432..221....",
+                "................");
+        gear("hardened_chitin_chestplate", GEAR_HARDENED,
+                "................",
+                ".5555......4443.",
+                ".5W443....44332.",
+                ".5B4433..4433B2.",
+                ".44433355443322.",
+                ".22114445332111.",
+                "...4444533322...",
+                "...3444533221...",
+                "...1111111111...",
+                "...B44453322B...",
+                "...3444532221...",
+                "...1111111111...",
+                "....44453322....",
+                "....33342211....",
+                "................",
+                "................");
+        gear("hardened_chitin_leggings", GEAR_HARDENED,
+                "................",
+                "..555544444433..",
+                "..5B54444333B2..",
+                "..111111111111..",
+                "...5544433322...",
+                "...5544..4332...",
+                "...1111..1111...",
+                "..55543..44432..",
+                "..5B432..43B21..",
+                "..11111..11111..",
+                "...5443..4332...",
+                "...4432..3322...",
+                "...4332..3221...",
+                "..33221..22111..",
+                "................",
+                "................");
+        gear("hardened_chitin_boots", GEAR_HARDENED,
+                "................",
+                "................",
+                "..55544..55443..",
+                "..5B443..44B32..",
+                "..11111..11111..",
+                "...5443..4432...",
+                "...4432..3322...",
+                "...1111..1111...",
+                "...5443..4432...",
+                "..55443..44332..",
+                ".5WO432..443O22.",
+                ".54O3221.332O211",
+                ".1111111.1111111",
+                "................",
+                "................",
+                "................");
+    }
+
+    /** Infernal: dark red with embers in the seams, horns and thorns; the helmet an ant's head with burning eyes and feeler tips. */
+    static void infernalGear() {
+        gear("infernal_chitin_helmet", GEAR_INFERNAL,
+                "jhO..........hjO",
+                "..aO........aO..",
+                "..aO........aO..",
+                "...aO......aO...",
+                "...aO......aO...",
+                "....aO....aO....",
+                "....a555444a....",
+                "...55W5544443...",
+                ".55gG554443Gg22.",
+                "..5YGG4433YGG2..",
+                "..44Gg4332Gg21..",
+                "...4443322221...",
+                "..554......322..",
+                "..54g......g32..",
+                "...543g..g432...",
+                "................");
+        gear("infernal_chitin_chestplate", GEAR_INFERNAL,
+                ".5............3.",
+                ".5544......4432.",
+                ".5W443....44332.",
+                ".544433..443332.",
+                ".444333Gg443322.",
+                ".221144Gg332111.",
+                "...4444Gg3322...",
+                "...3444Gg3221...",
+                "...1g11YG11g1...",
+                "....444Gg322....",
+                "....344Gg221....",
+                "....1g1YG1g1....",
+                ".....44Gg22.....",
+                "......3Gg1......",
+                "................",
+                "................");
+        gear("infernal_chitin_leggings", GEAR_INFERNAL,
+                "................",
+                "................",
+                "...5W55444433...",
+                "..555444333222..",
+                "...1gG1111Gg1...",
+                "..55544..43322..",
+                "..5443....3322..",
+                ".5.gG1....1Gg.3.",
+                ".45544....44322.",
+                "..4433....3321..",
+                "...gG1....1Gg...",
+                "...544....432...",
+                "...433....321...",
+                "...3.2....2.1...",
+                "................",
+                "................");
+        gear("infernal_chitin_boots", GEAR_INFERNAL,
+                "................",
+                "................",
+                "...5.4....4.3...",
+                "...5W44..5443...",
+                "...5443..4432...",
+                "...gG11..11Gg...",
+                "...5443..4432...",
+                ".5.4432..3322.3.",
+                ".5.gG11..11Gg.3.",
+                ".455443..443322.",
+                ".5W4432..443322.",
+                ".4433221.3322211",
+                "................",
+                "................",
+                "................",
+                "................");
+    }
+
+    /** Void: violet and slim, teal cores and loose sparks, fins and slanted seams; the helmet a pointed ant's head with teal eyes. */
+    static void voidGear() {
+        gear("void_chitin_helmet", GEAR_VOID,
+                "+..............+",
+                ".aO..........aO.",
+                "..aO........aO..",
+                "..aO........aO..",
+                "...aO..54..aO...",
+                "....aO5W44aO....",
+                "....a55W444a....",
+                "...5YG5443YG3...",
+                "..55GGg43GGg32..",
+                "..444Gg33Gg221..",
+                "...4433322221...",
+                "...5........3...",
+                "...54......32...",
+                "....54....32....",
+                ".....5G..G3.....",
+                "................");
+        gear("void_chitin_chestplate", GEAR_VOID,
+                "5..............3",
+                "54............32",
+                ".5W44......4433.",
+                ".544433..443332.",
+                ".44433355443322.",
+                ".22114445332111.",
+                "...4444GY3322...",
+                "...3444gG3221...",
+                "...1111111111...",
+                "....44453322....",
+                "....34453221....",
+                "....11111111....",
+                ".....445322.....",
+                "......3421......",
+                "................",
+                "................");
+        gear("void_chitin_leggings", GEAR_VOID,
+                "................",
+                ".5............3.",
+                ".545W5544443332.",
+                "...5544GY3322...",
+                "...1111111111...",
+                "...5544..4432...",
+                "...541....143...",
+                "...413....313...",
+                "...143....321...",
+                "...541....132...",
+                "...413....312...",
+                "...142....221...",
+                "...432....322...",
+                "....32....21....",
+                "................",
+                "................");
+        gear("void_chitin_boots", GEAR_VOID,
+                "................",
+                "................",
+                "..5..........3..",
+                "..55W44..54433..",
+                "...5443..4432...",
+                "...5g41..14g2...",
+                "...4413..3132...",
+                "...4143..3312...",
+                "...1443..3321...",
+                "..55443..44332..",
+                "5W44432..4433222",
+                "..433221.332221.",
+                "................",
+                "................",
+                "................",
+                "................");
+    }
+
+    /** The two Reinforcements: a plate of the tier's chitin with a rod tied across it by a glowing knot. */
+    static void reinforcements() {
+        gear("infernal_reinforcement", GEAR_INFERNAL,
+                "................",
+                "...54........Kj.",
+                "....55554444Kjh.",
+                "...5W554443Kjh..",
+                "..55554443Kjh2..",
+                "..55544OOOjh32..",
+                "..5544OYYGO322..",
+                "..5444OYGgO321..",
+                "..4444OGggO221..",
+                "...44KjOOO222...",
+                "...4Kjh333221...",
+                "...Kjh332221....",
+                "..Kjh322211.....",
+                ".Kjh..2211......",
+                ".Kh....11.......",
+                "................");
+        gear("void_reinforcement", GEAR_VOID,
+                "................",
+                ".............Kj.",
+                "....55554444Kjh.",
+                "...5W554443Kjh..",
+                "..55554443Kjh2..",
+                ".+5554443Kjh32..",
+                "..55444gGg3322*.",
+                "..5444GYWYG321..",
+                "..4444KgGg3W21..",
+                "...44Kjh33222...",
+                "...4Kjh3W3221...",
+                "...Kjh332221....",
+                "..Kjh32..21.....",
+                ".Kjh.21...1.....",
+                ".Kh.............",
+                "................");
     }
 
     // --- Working Sites icons ---
@@ -5451,7 +8097,7 @@ public class TexGen {
             new LiquidArt("portal_fluid", 0x00B48C, "slime"),
     };
 
-    /** The one droplet shape every fluid shares: o outline, h highlight, l light, m body, d shade. Lit from the top left. */
+    /** The droplet of the Liquid Chamber's site icon: o outline, h highlight, l light, m body, d shade. Lit from the top left. */
     static final String[] DROPLET = {
             "................",
             ".......oo.......",
@@ -5469,6 +8115,29 @@ public class TexGen {
             "....ommmddddo...",
             ".....odddddo....",
             "......ooooo.....",
+    };
+
+    /**
+     * The one droplet shape every fluid's item shares: e lit outline, o outline, W glint, h highlight, l light,
+     * n between light and body, m body, d shade, D deep shade, r the far rim. Lit from the top left.
+     */
+    static final String[] DROPLET_ITEM = {
+            "................",
+            ".......ee.......",
+            "......ehlo......",
+            "......ehno......",
+            ".....ehlnmo.....",
+            ".....eWhnmo.....",
+            "....ehWlnmmo....",
+            "....ehhlnmmo....",
+            "...ehhllnmmdo...",
+            "...ehllnnmmdo...",
+            "...ellnnmmddo...",
+            "...elnnmmmdro...",
+            "...ennmmmddro...",
+            "....omdddrro....",
+            ".....oDDDDo.....",
+            "......oooo......",
     };
 
     /** A colour moved in brightness and saturation (factors) and turned in hue (degrees): shades run cooler, lights warmer. */
@@ -5509,32 +8178,36 @@ public class TexGen {
             int body = base;
             int shadeTone = molten ? tone(base, 0.74, 1.12, -12) : tone(base, dark ? 0.62 : 0.74, 1.12, -8);
             int outlineTone = molten ? tone(base, 0.4, 1.2, -16) : oil ? hex(0x0C0A0A) : tar ? hex(0x1A100A) : tone(base, dark ? 0.36 : 0.42, 1.15, -12);
-            Img img = item();
-            paint(img, 0, 0, DROPLET, 'o', outlineTone, 'h', highlight, 'l', light, 'm', body, 'd', shadeTone);
+            int deep = tone(shadeTone, 0.8, 1.06, -4);
             // The lit side's outline a touch lighter than the far side's, so the drop sits in the light.
-            for (int[] p : new int[][] {{6, 2}, {6, 3}, {5, 4}, {5, 5}, {4, 6}, {4, 7}, {3, 8}, {3, 9}}) {
-                img.set(p[0], p[1], mix(outlineTone, body, 0.28));
-            }
-            switch (art.style()) {
+            int litOutline = mix(outlineTone, body, 0.3);
+            String style = art.style();
+            boolean see = style.equals("clear") || style.equals("glass") || style.equals("gas");
+            // A liquid light passes through throws it out again low on its far side; a thick or burning one is dark there.
+            int glint = see || style.equals("slime") ? hex(0xFFFFFF) : mix(highlight, hex(0xFFFFFF), molten ? 0 : 0.35);
+            int rim = see ? mix(light, highlight, 0.45) : style.equals("slime") ? light : oil ? hex(0x3C3450) : tar ? hex(0x7A4A22) : shadeTone;
+            Img img = item();
+            paint(img, 0, 0, DROPLET_ITEM, 'e', litOutline, 'o', outlineTone, 'W', glint, 'h', highlight, 'l', light, 'n', mix(light, body, 0.55),
+                    'm', body, 'd', shadeTone, 'D', deep, 'r', rim);
+            switch (style) {
                 case "clear", "glass", "gas" -> {
-                    // Light let through: a small bright crescent low on the far side.
-                    img.set(10, 11, light);
-                    img.set(9, 12, light);
-                    img.set(10, 12, mix(light, highlight, 0.5));
-                    if (art.style().equals("gas")) {
+                    // The light let through gathers into a crescent.
+                    img.set(10, 12, light);
+                    img.set(8, 13, mix(shadeTone, light, 0.5));
+                    if (style.equals("gas")) {
                         // A gas kept as a drop: bubbles rising through it, one at the top about to leave.
                         img.set(8, 10, highlight);
                         img.set(7, 12, highlight);
-                        img.set(9, 7, highlight);
+                        img.set(9, 8, highlight);
                         img.set(8, 5, mix(light, highlight, 0.5));
                     }
-                    if (!art.style().equals("clear")) {
+                    if (!style.equals("clear")) {
                         // A colourless liquid (hootch) or a gas: the body and its shade are see-through, the rim and gloss stay solid.
                         for (int y = 0; y < 16; y++) {
                             for (int x = 0; x < 16; x++) {
                                 int c = img.get(x, y);
                                 int rgb = c & 0xFFFFFF;
-                                if ((c >>> 24) != 0 && (rgb == (body & 0xFFFFFF) || rgb == (shadeTone & 0xFFFFFF))) {
+                                if ((c >>> 24) != 0 && (rgb == (body & 0xFFFFFF) || rgb == (shadeTone & 0xFFFFFF) || rgb == (deep & 0xFFFFFF))) {
                                     img.set(x, y, (rgb == (body & 0xFFFFFF) ? 0x70 : 0xA0) << 24 | rgb);
                                 }
                             }
@@ -5542,46 +8215,58 @@ public class TexGen {
                     }
                 }
                 case "oil", "tar" -> {
-                    // A sheen on black: a gloss down the lit side and a faint glint low on the far side. Cold on oil
+                    // A sheen on black: a gloss down the lit side and a glint low on the far side. Cold on oil
                     // (blue-grey, violet), warm on tar (amber, rust), which also drags a thick foot.
-                    img.set(5, 9, highlight);
-                    img.set(5, 10, light);
-                    img.set(10, 11, tar ? hex(0x7A4A22) : hex(0x3C3450));
-                    img.set(9, 12, tar ? hex(0x5A3418) : hex(0x2E2A3E));
+                    img.set(5, 6, light);
+                    img.set(6, 6, highlight);
+                    img.set(4, 9, highlight);
+                    img.set(4, 10, light);
+                    img.set(5, 9, light);
+                    img.set(10, 12, tar ? hex(0x5A3418) : hex(0x2E2A3E));
                     if (tar) {
-                        img.set(5, 8, light);
-                        img.set(6, 11, hex(0x8A6A3E));
-                        img.set(11, 13, tone(shadeTone, 0.82, 1, 0));
-                    }
-                    for (int x = 6; x <= 10; x++) {
-                        img.set(x, 14, tone(shadeTone, 0.82, 1, 0));
+                        img.set(5, 12, hex(0x8A6A3E));
+                        img.set(6, 13, hex(0x5A3418));
+                    } else {
+                        img.set(9, 10, hex(0x2E2A3E));
                     }
                 }
                 case "thick" -> {
-                    // A long gloss down the lit side, and a heavier underside.
-                    img.set(5, 9, highlight);
-                    img.set(5, 10, light);
-                    for (int x = 6; x <= 10; x++) {
-                        img.set(x, 14, tone(shadeTone, 0.82, 1, 0));
-                    }
-                    img.set(11, 13, tone(shadeTone, 0.82, 1, 0));
+                    // A long soft gloss down the lit side, and a heavy underside with no light in it.
+                    img.set(4, 9, highlight);
+                    img.set(4, 10, highlight);
+                    img.set(5, 9, light);
+                    img.set(4, 12, light);
+                    img.set(9, 13, deep);
+                    img.set(10, 13, deep);
+                    img.set(11, 12, deep);
                 }
                 case "slime" -> {
-                    // Bubbles: two small rings of light.
-                    img.set(8, 10, light);
-                    img.set(9, 9, highlight);
-                    img.set(6, 12, light);
-                    img.set(9, 12, shadeTone);
+                    // Bubbles held in it: each a bright top and a shadow under it.
+                    img.set(7, 9, hex(0xFFFFFF));
+                    img.set(8, 9, highlight);
+                    img.set(7, 10, highlight);
+                    img.set(9, 10, shadeTone);
+                    img.set(8, 11, shadeTone);
+                    img.set(6, 12, highlight);
+                    img.set(7, 13, deep);
+                    img.set(9, 6, light);
                 }
                 default -> {
-                    // Molten: a bright core low in the drop, a fleck of dark crust on the far side.
+                    // Molten: a bright core low in the drop, the skin cooling to a dark crust on the far side.
+                    img.set(6, 9, light);
+                    img.set(7, 9, light);
+                    img.set(5, 10, light);
                     img.set(6, 10, highlight);
                     img.set(7, 10, highlight);
-                    img.set(6, 11, light);
-                    img.set(7, 11, highlight);
+                    img.set(8, 10, light);
+                    img.set(6, 11, highlight);
+                    img.set(7, 11, mix(highlight, hex(cool ? 0xFFFFFF : 0xFFFFF0), 0.5));
                     img.set(8, 11, light);
-                    img.set(10, 9, outlineTone);
-                    img.set(10, 10, tone(shadeTone, 0.8, 1, 0));
+                    img.set(7, 12, light);
+                    img.set(9, 6, shadeTone);
+                    img.set(10, 8, deep);
+                    img.set(11, 10, outlineTone);
+                    img.set(10, 13, outlineTone);
                 }
             }
             img.save("item/" + art.id() + "_droplet");
@@ -5664,9 +8349,10 @@ public class TexGen {
         String[] castes = {"worker", "soldier", "queen"};
         for (int c = 0; c < 3; c++) {
             boolean queen = castes[c].equals("queen");
-            double cx = queen ? 5.9 : 5.6;
+            // The rear end stops a pixel short of the cell's edge (checkSideCells); the front stays where it was.
+            double cx = queen ? 6.15 : 5.85;
             double cy = queen ? 6.1 : 6.3;
-            double rx = queen ? 5.8 : 5.3;
+            double rx = queen ? 5.55 : 5.05;
             double ry = queen ? 4.7 : 4.4;
             for (int frame = 0; frame < 4; frame++) {
                 int ox = frame * SIDE_CELL_W;
@@ -5728,13 +8414,7 @@ public class TexGen {
         }
         gourd.save("block/liquid_chamber_gourd");
 
-        int[] pale = ramp(0x5F7F8E, 0x7FA0AE, 0xA4C2CE, 0xC8DEE6, 0xE8F4F8);
-        Img pool = new Img(16, 16);
-        render(pool, clusters(805, 3, 0.2, 0.1), pale);
-        for (int[] glint : new int[][] {{6, 12}, {7, 12}, {9, 13}, {3, 4}, {12, 3}}) {
-            pool.set(glint[0], glint[1], pale[4]);
-        }
-        pool.save("block/liquid_chamber_pool");
+        liquidPool();
     }
 
     /**
@@ -5813,22 +8493,35 @@ public class TexGen {
     //
     // Every colony block is a slab of nest material behind glass: per climate, a face and a darker floor for what is carved.
 
-    /** The slab's face by climate, in NestRenderer's row order: temperate, cold, hot, underground, nether, end. */
+    /**
+     * The slab's face by soil: temperate, cold, hot, underground, nether, end, then badlands red, pale garden, deep dark.
+     * The red one's last tone is its band of pale clay, the dark one's a cold glint.
+     */
     static final int[][] NEST_FACE = {
             ramp(0x644329, 0x765233, 0x8A6240, 0x9B724D, 0xAC825A),
             ramp(0x584E45, 0x696055, 0x7C7065, 0x8D8176, 0xB4BDC6),
             ramp(0xB09058, 0xC2A368, 0xD6BA7A, 0xE2C98A, 0xECD79C),
             ramp(0x4F4C47, 0x615E58, 0x74716B, 0x86837D, 0x97948E),
             ramp(0x461A18, 0x5A2422, 0x6E2E2A, 0x80383A, 0x91453F),
-            ramp(0xA9AE7C, 0xBDC289, 0xD3D69A, 0xE2E4AA, 0xEEEFC0)};
-    /** The floor of what is carved, by climate: the same earth, deeper and in shadow (about half as bright as the face). */
+            ramp(0xA9AE7C, 0xBDC289, 0xD3D69A, 0xE2E4AA, 0xEEEFC0),
+            ramp(0x743619, 0x904721, 0xA6582A, 0xB96A35, 0xCB8B53),
+            ramp(0x767A70, 0x888C81, 0x9CA094, 0xAFB3A7, 0xC8CCC2),
+            ramp(0x24222A, 0x302E38, 0x3D3B46, 0x4B4955, 0x3F8A92)};
+    /** The floor of what is carved, by soil: the same earth, deeper and in shadow (about half as bright as the face). */
     static final int[][] NEST_FLOOR = {
             ramp(0x2C1D13, 0x362419, 0x402B1F),
             ramp(0x25201B, 0x2E2722, 0x372F29),
             ramp(0x514027, 0x5D4A2E, 0x695536),
             ramp(0x201F1E, 0x282725, 0x31302D),
             ramp(0x1D0A09, 0x260E0D, 0x301312),
-            ramp(0x4E4B36, 0x5A573F, 0x666347)};
+            ramp(0x4E4B36, 0x5A573F, 0x666347),
+            ramp(0x34180C, 0x3F1E10, 0x4A2414),
+            ramp(0x353731, 0x3F413A, 0x494B44),
+            ramp(0x100F14, 0x17161C, 0x1F1D25)};
+    /** Where each soil's face strip starts in nest.png, px (its floor strip lies right of it): NestRenderer.slabOrigin reads the same places. */
+    static final int[][] NEST_ORIGIN = {{0, 0}, {0, 16}, {0, 32}, {0, 48}, {0, 64}, {0, 80}, {0, 96}, {0, 112}, {32, 64}};
+    /** The clay bands of the badlands slab, a tone a row from the top. */
+    static final int[] RED_BANDS = {2, 2, 3, 3, 2, 1, 2, 4, 3, 2, 2, 3, 3, 1, 1, 2};
 
     /** The tone map of a climate's slab face (tones 0 to 4 of its ramp). */
     static int[][] nestFace(int climate) {
@@ -5869,6 +8562,42 @@ public class TexGen {
                     }
                 }
             }
+            case 6 -> {
+                // Badlands: broad bands of clay, each its own tone, their edges wavering a pixel; one band pale, one dark.
+                double[][] wave = valueNoise(771, 8);
+                for (int y = 0; y < 16; y++) {
+                    for (int x = 0; x < 16; x++) {
+                        int band = RED_BANDS[Math.floorMod(y + (int) Math.round(wave[0][x] * 2), 16)];
+                        t[y][x] = Math.clamp(band + (t[y][x] == 3 ? 1 : t[y][x] == 0 ? -1 : 0), 0, band == 4 ? 4 : 3);
+                    }
+                }
+            }
+            case 7 -> {
+                // Washed out: pale runs trickling down the face, a darker drop where each ends.
+                for (int i = 0; i < 6; i++) {
+                    int x = random.nextInt(16);
+                    int y = random.nextInt(16);
+                    int length = 2 + random.nextInt(3);
+                    for (int k = 0; k < length; k++) {
+                        t[(y + k) % 16][x] = k == 0 ? 4 : 3;
+                    }
+                    t[(y + length) % 16][x] = 0;
+                }
+            }
+            case 8 -> {
+                // Basalt: joints running straight down, lit along one side, and a few cold glints (sculk, soul fire).
+                for (int i = 0; i < 4; i++) {
+                    int x = random.nextInt(16);
+                    int y = random.nextInt(16);
+                    for (int k = 0; k < 3 + random.nextInt(3); k++) {
+                        t[(y + k) % 16][x] = 0;
+                        tone(t, x + 1, y + k, 1, 3);
+                    }
+                }
+                for (int i = 0; i < 4; i++) {
+                    t[random.nextInt(16)][random.nextInt(16)] = 4;
+                }
+            }
             case 5 -> {
                 // Pebbles: a pale knob two wide, a shadow tucked under it and round its right end.
                 for (int i = 0; i < 7; i++) {
@@ -5905,13 +8634,15 @@ public class TexGen {
             floor[climate] = clusters(800 + climate * 17, 3, 0.15, 0);
             for (int y = 0; y < 16; y++) {
                 for (int x = 0; x < 16; x++) {
-                    atlas.set(x, climate * 16 + y, NEST_FACE[climate][Math.clamp(face[climate][y][x], 0, 4)]);
-                    atlas.set(16 + x, climate * 16 + y, NEST_FLOOR[climate][Math.clamp(floor[climate][y][x], 0, 2)]);
+                    int[] origin = NEST_ORIGIN[climate];
+                    atlas.set(origin[0] + x, origin[1] + y, NEST_FACE[climate][Math.clamp(face[climate][y][x], 0, 4)]);
+                    atlas.set(origin[0] + 16 + x, origin[1] + y, NEST_FLOOR[climate][Math.clamp(floor[climate][y][x], 0, 2)]);
                 }
             }
         }
         // Plain white, tinted in game: brood, crumbs, shelves, portals, whatever lies in a chamber.
         atlas.fill(112, 112, 128, 128, 0xFFFFFFFF);
+        decorNestSprites(atlas);
         atlas.save("entity/nest");
 
         // The case: plaster panels in the oak frame, with a few pores and two faint trowel strokes.
@@ -5944,7 +8675,8 @@ public class TexGen {
 
     /** The colony blocks, in the order of the client's NestLayout.Kind. */
     static final String[] NEST_BLOCKS = {"terrarium", "nest_chamber", "foraging_site", "hunting_ground", "harvesting_site", "storage",
-            "queen_chamber", "nether_foraging_site", "end_foraging_site", "colony_connector", "liquid_chamber"};
+            "queen_chamber", "nether_foraging_site", "end_foraging_site", "colony_connector", "liquid_chamber",
+            "tunnel_gallery", "fungus_garden", "seed_larder", "crystal_grotto"};
 
     /**
      * A picture of each colony block's front, for its item and for far-away blocks. Compiles the client's NestLayout and
@@ -5985,7 +8717,8 @@ public class TexGen {
                             }
                         }
                     }
-                    boolean nether = NEST_BLOCKS[k].startsWith("nether");
+                    boolean nether = NEST_BLOCKS[k].contains("nether");
+                    boolean daylight = NEST_BLOCKS[k].equals("foraging_site");
                     int seen = 0;
                     for (Object feature : features) {
                         char type = (char) featureClass.getMethod("type").invoke(feature);
@@ -6033,9 +8766,8 @@ public class TexGen {
                             case 'p' -> img.set(u, y, hex(nether ? (odd ? 0x9A3DF0 : 0x7B2BC8) : (odd ? 0x14463A : 0x1D6150)));
                             case 'g' -> img.set(u, y, hex(0x97EBC6));
                             case 'h' -> img.set(u, y, hex(0x140C08));
-                            case 'H' -> img.set(u, y, hex(NEST_BLOCKS[k].equals("foraging_site") ? 0xCFE8FF : 0x1A100A));
-                            default -> {
-                            }
+                            case 'H' -> img.set(u, y, hex(daylight ? 0xCFE8FF : 0x1A100A));
+                            default -> decorFrontFeature(img, type, u, y, odd);
                         }
                     }
                     img.save("block/" + NEST_BLOCKS[k] + "_front");
@@ -6046,6 +8778,1122 @@ public class TexGen {
         }
     }
 
+    // --- Inventory icons of the glass-case blocks ---
+
+    static final int[] ICON_GRASS = ramp(0x2F6B2A, 0x41882F, 0x58A53A, 0x76C04A, 0x9AD866);
+    static final int[] ICON_BROOD = ramp(0x6E5E40, 0x9A8A64, 0xC4B48C, 0xE2D6B2, 0xF4ECD2, 0xFFFDF2);
+    static final int[] ICON_GOLD = ramp(0x7A4E0C, 0xB07A14, 0xDCA628, 0xF6CE4A, 0xFFEE9A);
+    static final int[] ICON_QUEEN = ramp(0x2A1408, 0x47240E, 0x6A3A18, 0x8E5426, 0xB47A3E);
+    static final int[] ICON_CRATE = ramp(0x8E5E26, 0xB08A46, 0xD0AE62, 0xE8CC86, 0xFAE8B2);
+    static final int[] ICON_BAND = ramp(0x3E3A3C, 0x5E5A5C);
+    static final int[] ICON_SACK = ramp(0x7A6440, 0x9C845A, 0xBCA476, 0xD8C494, 0xEEDDB4);
+    static final int[] ICON_LEAF = ramp(0x1E5A1E, 0x2F7D26, 0x48A030, 0x6CC244, 0x98DE66);
+    static final int[] ICON_BERRY = ramp(0x5E0E16, 0x8E1820, 0xC0262C, 0xE44A44, 0xFF8A78);
+    static final int[] ICON_RED_CAP = ramp(0x6E1210, 0x9C1C16, 0xC62A1E, 0xE4472E, 0xF4745A);
+    static final int[] ICON_BONE = ramp(0x8E866E, 0xB8B096, 0xD8D2BA, 0xEEEAD8, 0xFFFFF4);
+    static final int[] ICON_ROCK = ramp(0x45474C, 0x5C5F66, 0x767A82, 0x92969E, 0xB0B4BA);
+    static final int[] ICON_OBSIDIAN = ramp(0x0C0814, 0x161022, 0x241A38, 0x3A2A58, 0x5A4488);
+    static final int[] ICON_PORTAL = ramp(0x4A1490, 0x6E22C4, 0x9440EC, 0xB870FF, 0xE0B4FF);
+    static final int[] ICON_RIFT = ramp(0x06141A, 0x0C2A30, 0x14463A, 0x1D6150, 0x2E8A70);
+    static final int[] ICON_GLAND = ramp(0x2E8A64, 0x4CB486, 0x74D8A8, 0xA8F2CC, 0xE4FFF2);
+    static final int[] ICON_POOL = ramp(0x2A5E9A, 0x3C7EBC, 0x559CD6, 0x7CBCE8, 0xB4DEF6);
+    static final int[] ICON_REPLETE = ramp(0x8A4A10, 0xB8721E, 0xDC9A30, 0xF2BE50, 0xFFE08A);
+    static final int[] ICON_GRUB = ramp(0xA08456, 0xC8AE7C, 0xE6D4A8, 0xF6ECCC, 0xFFFBEC);
+
+    /** The inventory icons of the blocks in a glass case, and of the brood clusters: what their slot models are made of. */
+    static void caseIcons() {
+        formicariumFaces();
+        caseIconTile("gold", 1301, ICON_GOLD, 0.2, 0.1);
+        caseIconTile("queen", 1302, ICON_QUEEN, 0.2, 0);
+        caseIconTile("sack", 1303, ICON_SACK, 0.15, 0);
+        caseIconTile("berry", 1304, ICON_BERRY, 0.25, 0.05);
+        caseIconTile("bone", 1305, ICON_BONE, 0.15, 0.1);
+        caseIconTile("rock", 1306, ICON_ROCK, 0.25, 0);
+        caseIconTile("obsidian", 1307, ICON_OBSIDIAN, 0.3, -0.05);
+        caseIconTile("gland", 1308, ICON_GLAND, 0.2, 0.1);
+        caseIconTile("pool", 1309, ICON_POOL, 0.12, 0);
+        caseIconTile("replete", 1312, ICON_REPLETE, 0.15, 0.1);
+        caseIconTile("egg", 1310, Arrays.copyOfRange(ICON_BROOD, 2, 6), 0.12, 0.12);
+        seedHeap(1311, ICON_BROOD, 2).save("block/case_icon/brood");
+        caseIconPainted();
+    }
+
+    /** A plain material of a slot model: soft clusters of one ramp, lighter or darker by {@code bias}. */
+    static void caseIconTile(String name, long seed, int[] ramp, double jitter, double bias) {
+        Img img = new Img(16, 16);
+        render(img, clusters(seed, ramp.length, jitter, bias), ramp);
+        img.save("block/case_icon/" + name);
+    }
+
+    /** The slot models' textures with a pattern of their own: grass, crates, leaves, caps, the Queen's gaster, grubs, portals. */
+    static void caseIconPainted() {
+        Random random = new Random(1320);
+        // Grass: blades as short upright strokes, a light tip over a darker foot.
+        int[][] g = clusters(1321, 3, 0.25, 0);
+        for (int i = 0; i < 26; i++) {
+            int x = random.nextInt(16);
+            int y = random.nextInt(16);
+            g[y][x] = 4;
+            tone(g, x, y + 1, -1, 4);
+        }
+        for (int[] row : g) {
+            for (int x = 0; x < 16; x++) {
+                row[x] = Math.min(4, row[x] + 1);
+            }
+        }
+        Img grass = new Img(16, 16);
+        render(grass, g, ICON_GRASS);
+        grass.save("block/case_icon/formicarium_top");
+
+        // Crates: a side 6, 5 and 4 px square, each pale planks under dark iron bands.
+        Img crate = new Img(16, 16);
+        render(crate, clusters(1322, 3, 0.15, 0.1), ICON_CRATE);
+        Object[] wood = {'F', ICON_CRATE[0], 'd', ICON_CRATE[1], 'm', ICON_CRATE[2], 'l', ICON_CRATE[3], 'h', ICON_CRATE[4],
+                'I', ICON_BAND[0], 'i', ICON_BAND[1]};
+        paint(crate, 0, 0, new String[] {"FhllmF", "IiIIiI", "FlmllF", "FmllmF", "IIiIII", "FmmddF"}, wood);
+        paint(crate, 6, 0, new String[] {"FhlmF", "IiIII", "FlmlF", "IIIiI", "FmddF"}, wood);
+        paint(crate, 11, 0, new String[] {"FhlF", "IiII", "FmlF", "FmdF"}, wood);
+        crate.save("block/case_icon/crate");
+
+        // Leaves: each a pointed blade three or four pixels long with a pale midrib, lying every way.
+        int[][] l = clusters(1323, 3, 0.2, -0.05);
+        for (int i = 0; i < 14; i++) {
+            int x = random.nextInt(16);
+            int y = random.nextInt(16);
+            boolean across = random.nextBoolean();
+            for (int k = 0; k < 4; k++) {
+                int px = Math.floorMod(x + (across ? k : k / 2), 16);
+                int py = Math.floorMod(y + (across ? k / 2 : k), 16);
+                l[py][px] = k == 0 ? 3 : 4;
+                l[Math.floorMod(py + (across ? 1 : 0), 16)][Math.floorMod(px + (across ? 0 : 1), 16)] = k == 3 ? 1 : 2;
+            }
+        }
+        Img leaf = new Img(16, 16);
+        render(leaf, l, ICON_LEAF);
+        leaf.save("block/case_icon/leaf");
+
+        // Caps: red with pale spots, brown with pale warts. Each spot two pixels and its shadow.
+        for (int cap = 0; cap < 2; cap++) {
+            int[] ramp = cap == 0 ? ICON_RED_CAP : DECOR_CAP;
+            Img img = new Img(16, 16);
+            int[][] t = clusters(1324 + cap, 3, 0.2, 0);
+            for (int[] row : t) {
+                for (int x = 0; x < 16; x++) {
+                    row[x] += 1;
+                }
+            }
+            render(img, t, ramp);
+            for (int[] spot : new int[][] {{1, 1}, {6, 3}, {11, 1}, {3, 7}, {9, 8}, {14, 6}, {0, 12}, {6, 13}, {12, 12}}) {
+                int x = spot[0] + (cap == 0 ? 0 : 1);
+                int y = spot[1];
+                img.set(x % 16, y, hex(cap == 0 ? 0xFFF6E8 : 0xEADBB8));
+                img.set((x + 1) % 16, y, hex(cap == 0 ? 0xF0DCCC : 0xD2BE96));
+                img.set(x % 16, y + 1, ramp[0]);
+            }
+            img.save("block/case_icon/" + (cap == 0 ? "red_cap" : "brown_cap"));
+        }
+
+        // The Queen's gaster: bands of amber between dark plates.
+        Img gaster = new Img(16, 16);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                int band = Math.floorMod(y + (x % 5 == 2 ? 1 : 0), 4);
+                int lit = x % 7 == 3 ? 1 : 0;
+                gaster.set(x, y, band == 0 ? ICON_QUEEN[1 + lit] : ICON_REPLETE[Math.min(4, (band == 1 ? 3 : band == 2 ? 2 : 1) + lit)]);
+            }
+        }
+        gaster.save("block/case_icon/gaster");
+
+        // A grub's skin: fat rings, a crease between them every third pixel along it.
+        Img grub = new Img(16, 16);
+        int[][] s = clusters(1326, 2, 0.1, 0);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                int ring = x % 3;
+                grub.set(x, y, ICON_GRUB[ring == 0 ? 1 : Math.min(4, 2 + s[y][x] + (ring == 1 && y % 4 == 1 ? 1 : 0))]);
+            }
+        }
+        grub.save("block/case_icon/grub");
+
+        // The portals' panes: a swirl of purple; the dark of the End with stars in it.
+        Img portal = new Img(16, 16);
+        Img rift = new Img(16, 16);
+        double[][] swirl = valueNoise(1327, 4);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                double wave = Math.sin((x + y * 0.6 + swirl[y][x] * 5) * 0.9);
+                portal.set(x, y, ICON_PORTAL[Math.clamp((int) Math.round(2 + wave * 1.8), 0, 4)]);
+                rift.set(x, y, ICON_RIFT[Math.clamp((int) Math.round(1.5 + wave * 1.6 + swirl[x][y]), 0, 4)]);
+            }
+        }
+        for (int i = 0; i < 9; i++) {
+            int x = random.nextInt(16);
+            int y = random.nextInt(16);
+            rift.set(x, y, hex(i % 3 == 0 ? 0xD8FFF0 : 0x64D8B4));
+        }
+        portal.save("block/case_icon/portal");
+        rift.save("block/case_icon/rift");
+    }
+
+    /**
+     * block/case_icon/formicarium_north and _east: the two soil faces of the Formicarium's slot model, cut open to show
+     * the nest (rows 4-13, columns 1-14 are seen): the Queen's chamber with her eggs on one, the brood and a food store on the other.
+     */
+    static void formicariumFaces() {
+        String[][] faces = {{"formicarium_north",
+                "GGgGGGGGgGtGGGgG",
+                ".g...g....t..g..",
+                "....ttttttt.....",
+                "....t...........",
+                "....t......t....",
+                ".TTTtT.....t....",
+                ".TQqeeT..ttt....",
+                ".lllllt..t......",
+                "......tttt......",
+                "................"},
+                {"formicarium_east",
+                "GgGtGGGgGGGGgGGG",
+                "..gt...g.....g..",
+                "...tttttttt.....",
+                "..........t.....",
+                ".TTTT.....tTTT..",
+                ".teEettttttfsF..",
+                ".llll..t..llll..",
+                ".......t........",
+                ".......t........",
+                "................"}};
+        for (String[] face : faces) {
+            // The anthill soil one step lighter, as a slot shades its sides dark.
+            Img img = load("block/anthill_soil");
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    for (int i = SOIL.length - 2; i >= 0; i--) {
+                        if (img.get(x, y) == SOIL[i]) {
+                            img.set(x, y, SOIL[i + 1]);
+                        }
+                    }
+                }
+            }
+            paint(img, 0, 4, Arrays.copyOfRange(face, 1, face.length),
+                    'T', hex(0x1E1008), 't', hex(0x2E1A0E), 'l', SOIL[5], 'G', ICON_GRASS[3], 'g', ICON_GRASS[1],
+                    'q', hex(0x1A0E08), 'Q', hex(0x8A4A1E), 'e', hex(0xF4ECD6), 'E', hex(0xD2C4A2),
+                    'f', hex(0x6AAE3C), 'F', hex(0x3E7A26), 's', hex(0xD8B060));
+            img.save("block/case_icon/" + face[0]);
+        }
+        // The mound's summit (the slot model reads it from the unseen top left of the north face): the entrance in the soil.
+        Img north = load("block/case_icon/formicarium_north");
+        paint(north, 0, 0, new String[] {"....", ".Tt.", ".tt.", "...."}, 'T', hex(0x1E1008), 't', hex(0x2E1A0E));
+        north.save("block/case_icon/formicarium_north");
+    }
+
+    // --- The colony decorations ---
+
+    static final int[] DECOR_MOSS = ramp(0x183A26, 0x23512E, 0x2F6A38, 0x438646, 0x62A257, 0x8CC070);
+    static final int[] DECOR_HUMUS = ramp(0x1C130E, 0x2A1D14, 0x3A2A1C, 0x4C3926, 0x5E4A32);
+    static final int[] DECOR_CAP = ramp(0x4A2C1A, 0x6E4526, 0x8E5E34, 0xAE7C48, 0xCC9E66);
+    static final int[] DECOR_OCHRE = ramp(0x5A3A16, 0x8A6226, 0xB4883A, 0xD8B25C, 0xF0D68A);
+    static final int[] DECOR_STEM = ramp(0x8A7A5E, 0xB0A283, 0xD2C6A6, 0xEAE2CA, 0xFBF7EA);
+    static final int[] DECOR_SEEDS = ramp(0x5E4012, 0x8A631E, 0xB4872E, 0xD6AA48, 0xEECB70, 0xFBE6A4);
+    static final int[] DECOR_KERNEL = ramp(0x3A160C, 0x5E2614, 0x8A3C1E, 0xB25A2E, 0xD88448, 0xF0B078);
+    static final int[] DECOR_PIPS = ramp(0x7A6840, 0xA4925E, 0xC8BA88, 0xE4DAB0, 0xF6F0D4, 0xFFFDF0);
+    static final int[] DECOR_GEODE = ramp(0x25222E, 0x34303F, 0x474253, 0x5D586B, 0x7A7488);
+    static final int[] DECOR_CALCITE = ramp(0x8A8590, 0xA49FAA, 0xBEBAC4, 0xD5D2DA, 0xE8E6EC);
+    static final int[] DECOR_AMETHYST = ramp(0x2C1650, 0x47267E, 0x6638AA, 0x8A56CC, 0xB184E6, 0xD9BEF8, 0xFFFFFF);
+    static final int[] DECOR_ROOT = ramp(0x4E3A22, 0x6E5638, 0x9A7C52, 0xC4A676);
+    static final int DECOR_HOLE = hex(0x140C07);
+
+    /** The four decorative colony blocks: each one's own floor ({@code <id>_top}) and the textures of its props. */
+    static void colonyDecor() {
+        decorTunnelGallery();
+        decorFungusGarden();
+        decorSeedLarder();
+        decorCrystalGrotto();
+    }
+
+    /** Tunnel Gallery: dug-over soil; the hills' soil in heaped layers, a crater (0-3, 0-3) and a hole's dark (4-7, 0-3) in its corner. */
+    static void decorTunnelGallery() {
+        int[][] t = clusters(1201, 4, 0.25, -0.04);
+        pellets(t, 4, 1202, 6);
+        Img top = new Img(16, 16);
+        render(top, t, SOIL);
+        for (int[] hole : new int[][] {{3, 4}, {11, 10}, {6, 12}, {13, 2}}) {
+            top.set(hole[0], hole[1], DECOR_HOLE);
+            top.set(hole[0] + 1, hole[1], hex(0x24150C));
+            top.set(hole[0], hole[1] + 1, SOIL[4]);
+            top.set(hole[0] + 1, hole[1] + 1, SOIL[3]);
+        }
+        top.save("block/tunnel_gallery_top");
+
+        // Heaped soil: lighter than the ground, a darker seam every few rows that wavers a pixel, lit just under it.
+        int[][] m = clusters(1203, 4, 0.3, 0.1);
+        double[][] wave = valueNoise(1205, 8);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                m[y][x] += 1;
+                int band = Math.floorMod(y + (int) Math.round(wave[0][x] * 2), 4);
+                if (band == 0) {
+                    m[y][x] -= 1;
+                } else if (band == 1 && (x + y) % 3 != 0) {
+                    m[y][x] += 1;
+                }
+            }
+        }
+        pellets(m, 5, 1204, 4);
+        Img mound = new Img(16, 16);
+        render(mound, m, SOIL);
+        // In its corner, out of the way of every face that takes its texels by place: a crater from above, and a hole's dark.
+        paint(mound, 0, 0, new String[] {
+                "LLLMdDdd",
+                "LddMddDd",
+                "LdDSDddd",
+                "MSSSddDd"}, 'L', SOIL[5], 'M', SOIL[4], 'S', SOIL[2], 'd', DECOR_HOLE, 'D', hex(0x24150C));
+        mound.save("block/tunnel_gallery_mound");
+    }
+
+    /**
+     * Fungus Garden: dark compost threaded with pale mycelium; the moss cushions; and the mushrooms' sheet: cap tops
+     * 6, 4, 3 and 2 px square along the top, their rims under them, stems and gills below.
+     */
+    static void decorFungusGarden() {
+        int[][] t = clusters(1211, DECOR_HUMUS.length, 0.25, -0.03);
+        Img top = new Img(16, 16);
+        render(top, t, DECOR_HUMUS);
+        // Mycelium: pale threads three or four pixels long, each stepping once.
+        Random random = new Random(1212);
+        for (int i = 0; i < 7; i++) {
+            int x = random.nextInt(16);
+            int y = random.nextInt(16);
+            boolean across = random.nextBoolean();
+            for (int k = 0; k < 3 + random.nextInt(2); k++) {
+                int px = Math.floorMod(x + (across ? k : k / 2), 16);
+                int py = Math.floorMod(y + (across ? k / 2 : k), 16);
+                top.set(px, py, k == 1 ? hex(0xB8AC90) : hex(0x857A64));
+            }
+        }
+        // Flecks of moss taking hold.
+        for (int i = 0; i < 6; i++) {
+            int x = random.nextInt(15);
+            int y = random.nextInt(15);
+            top.set(x, y, DECOR_MOSS[3]);
+            top.set(x + 1, y, DECOR_MOSS[2]);
+            top.set(x, y + 1, DECOR_MOSS[1]);
+        }
+        top.save("block/fungus_garden_top");
+
+        // Moss: fronds two pixels long, a light tip over a darker foot, packed in a loose weave.
+        int[][] m = clusters(1213, 3, 0.2, 0);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                m[y][x] += 1;
+                int weave = Math.floorMod(x * 2 + y + (x / 3 % 2), 4);
+                if (weave == 0) {
+                    m[y][x] += 1;
+                } else if (weave == 2) {
+                    m[y][x] -= 1;
+                }
+            }
+        }
+        random = new Random(1214);
+        for (int i = 0; i < 9; i++) {
+            int x = random.nextInt(16);
+            int y = random.nextInt(16);
+            m[y][x] = 5;
+            tone(m, x, y + 1, -1, 5);
+        }
+        Img moss = new Img(16, 16);
+        render(moss, m, DECOR_MOSS);
+        moss.save("block/fungus_garden_moss");
+
+        Img sheet = new Img(16, 16);
+        sheet.fill(0, 0, 16, 16, DECOR_STEM[1]);
+        Object[] cap = {'o', DECOR_CAP[0], 'd', DECOR_CAP[1], 'c', DECOR_CAP[2], 'l', DECOR_CAP[3], 'h', DECOR_CAP[4], 'w', hex(0xEADBB8)};
+        Object[] ochre = {'o', DECOR_OCHRE[0], 'd', DECOR_OCHRE[1], 'c', DECOR_OCHRE[2], 'l', DECOR_OCHRE[3], 'h', DECOR_OCHRE[4]};
+        Object[] pale = {'o', DECOR_STEM[0], 'd', DECOR_STEM[1], 'c', DECOR_STEM[2], 'l', DECOR_STEM[3], 'h', DECOR_STEM[4]};
+        // The big brown cap from above: a pale crown, darker to the rim, warts.
+        paint(sheet, 0, 0, new String[] {
+                "dcccd",
+                "clhwc",
+                "chhlc",
+                "cwlhc",
+                "dcccd"}, cap);
+        paint(sheet, 6, 0, new String[] {
+                "dccd",
+                "clhc",
+                "chlc",
+                "dccd"}, ochre);
+        paint(sheet, 10, 0, new String[] {
+                "clc",
+                "lhl",
+                "clc"}, pale);
+        paint(sheet, 13, 0, new String[] {
+                "lh",
+                "cl"}, pale);
+        // Rims, under each cap: its edge over the shadow of its gills.
+        paint(sheet, 0, 5, new String[] {"cllcd", "oddod"}, cap);
+        paint(sheet, 6, 4, new String[] {"cllc", "odod"}, ochre);
+        paint(sheet, 10, 3, new String[] {"clc", "dod"}, pale);
+        paint(sheet, 13, 2, new String[] {"cl", "dd"}, pale);
+        // Stems, top to foot: the ring's shadow, fibres, a wider foot in the dark.
+        paint(sheet, 0, 8, new String[] {
+                "odcd",
+                "clhc",
+                "clhc",
+                "dlld",
+                "clhc",
+                "clhc",
+                "clcc",
+                "dccd"}, pale);
+        // Gills from below: dark lines running out from the stem.
+        paint(sheet, 5, 9, new String[] {
+                "dodod",
+                "oddoo",
+                "ddcdo",
+                "odddd",
+                "dodod"}, 'o', hex(0x5A4636), 'd', hex(0x7A6450), 'c', DECOR_STEM[1]);
+        sheet.save("block/fungus_garden_mushroom");
+    }
+
+    /** A tiling heap of seeds: each one a small lit oval, laid at random and overlapping, shaded seeds between them. */
+    static Img seedHeap(long seed, int[] ramp, int kind) {
+        int[][] t = new int[16][16];
+        Random random = new Random(seed);
+        // Under the lit seeds lie more seeds in shade: no flat dark between them.
+        for (int[] row : t) {
+            for (int x = 0; x < 16; x++) {
+                int roll = random.nextInt(10);
+                row[x] = roll < 5 ? 1 : roll < 9 ? 2 : 0;
+            }
+        }
+        List<int[]> placed = new ArrayList<>();
+        for (int tries = 0; tries < 900; tries++) {
+            int x = random.nextInt(16);
+            int y = random.nextInt(16);
+            int shape = random.nextInt(3);
+            boolean clear = true;
+            for (int[] p : placed) {
+                int dx = Math.min(Math.abs(p[0] - x), 16 - Math.abs(p[0] - x));
+                int dy = Math.min(Math.abs(p[1] - y), 16 - Math.abs(p[1] - y));
+                if (dx * dx + dy * dy < 5) {
+                    clear = false;
+                    break;
+                }
+            }
+            if (!clear) {
+                continue;
+            }
+            placed.add(new int[] {x, y});
+            int top = ramp.length - 1;
+            int bias = random.nextInt(4) == 0 ? -1 : 0;
+            String[] stamp = switch (kind * 3 + shape) {
+                // Grains: long ovals, lying across, down or aslant.
+                case 0 -> new String[] {"543", "432"};
+                case 1 -> new String[] {"54", "43", "32"};
+                case 2 -> new String[] {"54.", "432", ".32"};
+                // Kernels: round and plump.
+                case 3 -> new String[] {"453", "432"};
+                case 4 -> new String[] {"45", "43", "32"};
+                case 5 -> new String[] {".54", "543", "32."};
+                // Flat pips: round and pale with a rim.
+                case 6 -> new String[] {"454", "543", "432"};
+                case 7 -> new String[] {"45", "54", "43"};
+                default -> new String[] {"454", "432"};
+            };
+            for (int sy = 0; sy < stamp.length; sy++) {
+                for (int sx = 0; sx < stamp[sy].length(); sx++) {
+                    char c = stamp[sy].charAt(sx);
+                    if (c != '.') {
+                        t[Math.floorMod(y + sy, 16)][Math.floorMod(x + sx, 16)] = Math.clamp(c - '0' + bias + (top - 5), 1, top);
+                    }
+                }
+            }
+        }
+        Img img = new Img(16, 16);
+        render(img, t, ramp);
+        return img;
+    }
+
+    /** Seed Larder: a trodden store floor with spilled seeds; the three kinds of seed in its heaps. */
+    static void decorSeedLarder() {
+        int[][] t = clusters(1221, 4, 0.3, -0.05);
+        Img top = new Img(16, 16);
+        render(top, t, SOIL);
+        Random random = new Random(1222);
+        for (int i = 0; i < 9; i++) {
+            int x = random.nextInt(15);
+            int y = random.nextInt(15);
+            int[] ramp = i % 4 == 3 ? DECOR_PIPS : DECOR_SEEDS;
+            top.set(x, y, ramp[4]);
+            top.set(x + 1, y, ramp[3]);
+            top.set(x + 1, y + 1, SOIL[0]);
+        }
+        top.save("block/seed_larder_top");
+        seedHeap(1223, DECOR_SEEDS, 0).save("block/seed_larder_seeds");
+        seedHeap(1224, DECOR_KERNEL, 1).save("block/seed_larder_kernels");
+        seedHeap(1225, DECOR_PIPS, 2).save("block/seed_larder_pips");
+    }
+
+    /**
+     * Crystal Grotto: the floor and the rocks, dark geode stone with calcite in its seams; the amethyst, tip at the top:
+     * a lit face (0-3), a plain one (4-7), one in shade (8-11) and, at 12-15, a crystal's top.
+     */
+    static void decorCrystalGrotto() {
+        for (String name : new String[] {"top", "rock"}) {
+            boolean rock = name.equals("rock");
+            int[][] t = clusters(rock ? 1233 : 1231, DECOR_GEODE.length, 0.22, rock ? 0.06 : -0.04);
+            Img img = new Img(16, 16);
+            render(img, t, DECOR_GEODE);
+            // Calcite seams: a pale run with a brighter grain in it, stepping down to the right.
+            Random random = new Random(rock ? 1234 : 1232);
+            for (int i = 0; i < (rock ? 6 : 4); i++) {
+                int x = random.nextInt(16);
+                int y = random.nextInt(16);
+                for (int k = 0; k < 3 + random.nextInt(3); k++) {
+                    img.set(Math.floorMod(x + k, 16), Math.floorMod(y + k / 2, 16), DECOR_CALCITE[k == 1 ? 4 : k % 2 == 0 ? 1 : 2]);
+                }
+            }
+            if (!rock) {
+                for (int[] shard : new int[][] {{3, 3}, {12, 5}, {6, 11}, {13, 13}, {9, 8}}) {
+                    img.set(shard[0], shard[1], DECOR_AMETHYST[4]);
+                    img.set(shard[0] + 1, shard[1], DECOR_AMETHYST[2]);
+                    img.set(shard[0], shard[1] + 1, DECOR_AMETHYST[1]);
+                }
+            }
+            img.save("block/crystal_grotto_" + name);
+        }
+
+        Img crystal = new Img(16, 16);
+        // Down each face: the point's two rows a tone lighter, then darker toward the foot; a bright edge and a glint on the lit one.
+        int[][] faces = {{5, 4, 3, 3}, {3, 3, 2, 2}, {2, 1, 1, 0}};
+        for (int f = 0; f < 3; f++) {
+            for (int x = 0; x < 4; x++) {
+                for (int y = 0; y < 16; y++) {
+                    int tone = faces[f][x] - (y > 3 ? 1 : 0) - (y > 12 ? 1 : 0) + (y < 2 ? 1 : 0) + (f < 2 && x == 1 && y % 5 == 3 ? 1 : 0);
+                    crystal.set(f * 4 + x, y, DECOR_AMETHYST[Math.clamp(tone, 0, 5)]);
+                }
+            }
+        }
+        for (int[] glint : new int[][] {{0, 0}, {0, 3}, {1, 6}, {4, 0}}) {
+            crystal.set(glint[0], glint[1], DECOR_AMETHYST[6]);
+        }
+        // A crystal's top: the point's own (rows 0-3), and the shoulders round it (rows 4-7).
+        paint(crystal, 12, 0, new String[] {
+                "6554",
+                "5544",
+                "5443",
+                "4433",
+                "5443",
+                "4433",
+                "4332",
+                "3322"}, '6', DECOR_AMETHYST[6], '5', DECOR_AMETHYST[5], '4', DECOR_AMETHYST[4], '3', DECOR_AMETHYST[3], '2', DECOR_AMETHYST[2]);
+        for (int y = 8; y < 16; y++) {
+            for (int x = 12; x < 16; x++) {
+                crystal.set(x, y, DECOR_AMETHYST[2 + (x + y) % 2]);
+            }
+        }
+        crystal.save("block/crystal_grotto_crystal");
+    }
+
+    // --- The decorations behind an upright colony's glass: sprites, four texels to a nest cell ---
+
+    /** Where the sprites' sheet starts in the nest atlas, right of the climates' strips (NestRenderer SHEET_U, keep in step). */
+    static final int DECOR_SHEET_U = 32;
+
+    /** The sprites' sheet, 96 x 64: the far-away fronts are scaled down from it. */
+    static Img decorSheet;
+
+    /** Paints the decorations' sprites and puts them into the nest atlas. */
+    static void decorNestSprites(Img atlas) {
+        decorSprites();
+        for (int y = 0; y < decorSheet.h; y++) {
+            for (int x = 0; x < decorSheet.w; x++) {
+                atlas.set(DECOR_SHEET_U + x, y, decorSheet.get(x, y));
+            }
+        }
+    }
+
+    /** Where each feature letter's sprites are on the sheet: x, y, width, height, then more of the same for its other makes. */
+    static int[][] decorSprite(char type) {
+        return switch (type) {
+            case 'U' -> new int[][] {{0, 0, 12, 12}};
+            case 'n' -> new int[][] {{12, 0, 8, 8}};
+            case 'u' -> new int[][] {{20, 0, 8, 6}};
+            case 'v' -> new int[][] {{0, 12, 16, 6}};
+            case 'y' -> new int[][] {{28, 0, 4, 12}, {32, 0, 4, 12}, {36, 0, 4, 12}};
+            case 'a' -> new int[][] {{48, 0, 4, 10}, {52, 0, 4, 10}};
+            case 't' -> new int[][] {{56, 0, 8, 4}, {64, 0, 8, 4}};
+            case 'd' -> new int[][] {{0, 20, 24, 12}};
+            case 'D' -> new int[][] {{24, 20, 12, 6}};
+            case 'j' -> new int[][] {{36, 20, 12, 6}};
+            case 'X' -> new int[][] {{0, 34, 12, 16}};
+            case 'x' -> new int[][] {{12, 34, 8, 8}, {20, 34, 8, 8}};
+            case 'Z' -> new int[][] {{28, 34, 12, 12}};
+            case 'z' -> new int[][] {{40, 34, 8, 8}, {48, 34, 8, 8}};
+            default -> new int[0][];
+        };
+    }
+
+    /** One crystal: a shaft {@code w} wide standing on {@code base} (or hanging from it), lit on the left, its point to one side. */
+    static void crystal(Img img, int x, int base, int w, int h, int lean, boolean down) {
+        for (int i = 0; i < h; i++) {
+            int fromTip = h - 1 - i;
+            int wr = Math.min(w, 1 + fromTip);
+            int xl = lean < 0 ? x : x + w - wr;
+            int y = down ? base + i : base - i;
+            for (int c = 0; c < wr; c++) {
+                int tone;
+                if (fromTip == 0) {
+                    tone = w >= 3 ? 6 : 5;
+                } else if (c == 0 && lean < 0 || wr == w && c == 0) {
+                    tone = fromTip < h * 0.55 ? 5 : 4;
+                } else if (c == wr - 1 && wr > 1) {
+                    tone = fromTip < 3 ? 3 : 2;
+                } else {
+                    tone = c == 1 && w >= 4 && fromTip > 1 && fromTip < h * 0.5 ? 4 : 3;
+                }
+                if (i < 2) {
+                    tone -= 2 - i;
+                }
+                img.set(xl + c, y, DECOR_AMETHYST[Math.clamp(tone, 0, 6)]);
+            }
+        }
+    }
+
+    /** A heap of seeds as seen from the side: a rounded mound of single seeds, lit from the upper left. */
+    static void seedMound(Img img, int x0, int y0, int w, int h, int[] ramp, long seed) {
+        Random random = new Random(seed);
+        int top = ramp.length - 1;
+        int[] crest = new int[w];
+        for (int x = 0; x < w; x++) {
+            double r = (x + 0.5 - w / 2.0) / (w / 2.0);
+            crest[x] = h - Math.max(1, (int) Math.round(h * Math.pow(1 - r * r, 0.75)));
+            for (int y = crest[x]; y < h; y++) {
+                img.set(x0 + x, y0 + y, ramp[1]);
+            }
+        }
+        // Seeds three wide and two high, band under band from the crest down, each a little out of line with its
+        // neighbours: light at its upper left, a dark gap at its lower right.
+        String[] stamp = {"543", "431"};
+        for (int band = 0; band * 2 < h; band++) {
+            for (int x = -2 + band % 2 * 2 + random.nextInt(2); x < w; x += 3) {
+                int y = band * 2 + (random.nextInt(3) == 0 ? 1 : 0);
+                int fall = (x > w * 0.6 ? 1 : 0) + (band * 2 >= h - 2 ? 1 : 0) + (random.nextInt(5) == 0 ? 1 : 0);
+                for (int sy = 0; sy < 2; sy++) {
+                    for (int sx = 0; sx < 3; sx++) {
+                        int px = x + sx;
+                        int py = y + sy;
+                        if (px >= 0 && px < w && py < h && py >= crest[px]) {
+                            int tone = stamp[sy].charAt(sx) - '0' - fall + (top - 5);
+                            img.set(x0 + px, y0 + py, ramp[Math.clamp(tone, 0, top)]);
+                        }
+                    }
+                }
+            }
+        }
+        // The mound's own outline: its sunny shoulder light, its far side and its foot in shade.
+        for (int x = 0; x < w; x++) {
+            img.set(x0 + x, y0 + crest[x], x < w * 0.5 ? ramp[top] : x < w * 0.7 ? ramp[top - 2] : ramp[1]);
+            img.set(x0 + x, y0 + h - 1, ramp[x < w / 2 ? 1 : 0]);
+        }
+    }
+
+    /** Paints the sprites of everything in the decorations' nests. */
+    static void decorSprites() {
+        Img s = new Img(96, 64);
+        // The big brown mushroom.
+        paint(s, 0, 0, new String[] {
+                "...occcco...",
+                "..oclhhlco..",
+                ".oclwhllwco.",
+                "oclllwlllcdo",
+                "ocwlllllccdo",
+                "odccccccdddo",
+                ".oggGgGggGo.",
+                "....sSSL....",
+                "....sSSL....",
+                "....sRRs....",
+                "....sSSL....",
+                "...ssSSSL..."}, 'o', DECOR_CAP[0], 'd', DECOR_CAP[1], 'c', DECOR_CAP[2], 'l', DECOR_CAP[3], 'h', DECOR_CAP[4],
+                'w', hex(0xEADBB8), 'g', hex(0x8A735C), 'G', hex(0x5A4636), 's', DECOR_STEM[0], 'S', DECOR_STEM[2], 'L', DECOR_STEM[4],
+                'R', DECOR_STEM[1]);
+        // The ochre one: a low, wide cap.
+        paint(s, 12, 0, new String[] {
+                "........",
+                "..occo..",
+                ".olhhco.",
+                "olhllcdo",
+                "odccdddo",
+                ".ogGgGo.",
+                "...sL...",
+                "..ssSL.."}, 'o', DECOR_OCHRE[0], 'd', DECOR_OCHRE[1], 'c', DECOR_OCHRE[2], 'l', DECOR_OCHRE[3], 'h', DECOR_OCHRE[4],
+                'g', hex(0x8A735C), 'G', hex(0x5A4636), 's', DECOR_STEM[0], 'S', DECOR_STEM[2], 'L', DECOR_STEM[4]);
+        // Three small pale ones, of three heights.
+        paint(s, 20, 0, new String[] {
+                "...ohc..",
+                "..ohhlc.",
+                "oc..sL..",
+                "hlc.sLoc",
+                ".L..sLhl",
+                ".L..sL.L"}, 'o', DECOR_STEM[1], 'h', DECOR_STEM[4], 'l', DECOR_STEM[3], 'c', DECOR_STEM[2], 's', DECOR_STEM[0], 'L', DECOR_STEM[2]);
+        // Moss on the floor: cushions of uneven height, light tips over a dark foot.
+        int[] cushion = {3, 4, 5, 5, 4, 3, 4, 5, 6, 6, 5, 4, 3, 4, 4, 3};
+        for (int x = 0; x < 16; x++) {
+            for (int y = 0; y < cushion[x]; y++) {
+                int fromTop = cushion[x] - 1 - y;
+                int tone = fromTop == 0 ? (x % 3 == 0 ? 5 : 4) : fromTop == 1 ? 3 + (x + y) % 2 : y == 0 ? 0 : 1 + (x * 3 + y) % 2;
+                s.set(x, 12 + 5 - y, DECOR_MOSS[tone]);
+            }
+        }
+        // Moss hanging from the ceiling: beaded strands of uneven length.
+        int[][] strands = {{5, 11, 7, 9}, {9, 4, 12, 6}, {7, 10, 5, 12}};
+        for (int make = 0; make < 3; make++) {
+            for (int x = 0; x < 4; x++) {
+                int length = strands[make][x];
+                for (int y = 0; y < length; y++) {
+                    int tone = y == length - 1 ? 5 : y == 0 ? 1 : 2 + (y + x) % 2 + (y > length / 2 ? 1 : 0);
+                    if (x % 2 == 1 || y < length - 2) {
+                        s.set(28 + make * 4 + x, y, DECOR_MOSS[Math.clamp(tone, 0, 5)]);
+                    }
+                }
+            }
+        }
+        // Roots through a tunnel's ceiling.
+        paint(s, 48, 0, new String[] {
+                ".rR.",
+                ".rR.",
+                "..rR",
+                "r.rR",
+                ".rR.",
+                ".rR.",
+                ".r.R",
+                ".rR.",
+                "..R.",
+                "..r."}, 'r', DECOR_ROOT[2], 'R', DECOR_ROOT[3]);
+        paint(s, 52, 0, new String[] {
+                "rR..",
+                "rR..",
+                ".rR.",
+                ".rRr",
+                ".rR.",
+                "rR..",
+                "r...",
+                "....",
+                "....",
+                "...."}, 'r', DECOR_ROOT[2], 'R', DECOR_ROOT[3]);
+        // Dug soil left on a tunnel's floor.
+        paint(s, 56, 0, new String[] {
+                "........",
+                "..54....",
+                ".5433.54",
+                "54322432"}, '5', SOIL[5], '4', SOIL[4], '3', SOIL[3], '2', SOIL[1]);
+        paint(s, 64, 0, new String[] {
+                "........",
+                "....54..",
+                "54.5433.",
+                "43243322"}, '5', SOIL[5], '4', SOIL[4], '3', SOIL[3], '2', SOIL[1]);
+        // The larder's heaps.
+        seedMound(s, 0, 20, 24, 12, DECOR_SEEDS, 1241);
+        seedMound(s, 24, 20, 12, 6, DECOR_KERNEL, 1242);
+        seedMound(s, 36, 20, 12, 6, DECOR_PIPS, 1243);
+        // The grotto: a stand of crystals on a foot of geode stone, back ones first.
+        crystal(s, 1, 47, 3, 9, -1, false);
+        crystal(s, 8, 47, 3, 11, 1, false);
+        crystal(s, 4, 47, 4, 14, -1, false);
+        crystal(s, 0, 48, 2, 5, 1, false);
+        crystal(s, 10, 48, 2, 6, -1, false);
+        crystal(s, 7, 48, 2, 4, 1, false);
+        paint(s, 0, 48, new String[] {".3423.34232.", "232123212212"}, '4', DECOR_CALCITE[2], '3', DECOR_GEODE[4], '2', DECOR_GEODE[2],
+                '1', DECOR_GEODE[0]);
+        crystal(s, 13, 40, 2, 5, -1, false);
+        crystal(s, 15, 40, 3, 7, 1, false);
+        paint(s, 12, 41, new String[] {".3242.3.", "..2121.."}, '4', DECOR_CALCITE[2], '3', DECOR_GEODE[4], '2', DECOR_GEODE[2], '1', DECOR_GEODE[0]);
+        crystal(s, 21, 40, 2, 6, 1, false);
+        crystal(s, 24, 40, 2, 4, -1, false);
+        paint(s, 20, 41, new String[] {".23422..", "..1212.."}, '4', DECOR_CALCITE[2], '3', DECOR_GEODE[4], '2', DECOR_GEODE[2], '1', DECOR_GEODE[0]);
+        // From the ceiling.
+        crystal(s, 29, 35, 3, 8, -1, true);
+        crystal(s, 36, 35, 3, 6, 1, true);
+        crystal(s, 32, 35, 4, 11, 1, true);
+        paint(s, 28, 34, new String[] {"23432342312."}, '4', DECOR_CALCITE[2], '3', DECOR_GEODE[4], '2', DECOR_GEODE[2], '1', DECOR_GEODE[0]);
+        crystal(s, 41, 35, 2, 5, 1, true);
+        crystal(s, 43, 35, 3, 7, -1, true);
+        paint(s, 40, 34, new String[] {".234232."}, '4', DECOR_CALCITE[2], '3', DECOR_GEODE[4], '2', DECOR_GEODE[2]);
+        crystal(s, 50, 35, 2, 6, -1, true);
+        crystal(s, 53, 35, 2, 4, 1, true);
+        paint(s, 48, 34, new String[] {"..23423."}, '4', DECOR_CALCITE[2], '3', DECOR_GEODE[4], '2', DECOR_GEODE[2]);
+        decorSheet = s;
+    }
+
+    /** A decoration's feature as the far-away nest picture shows it: its sprite at a pixel a cell, where the sprite covers half or more. */
+    static void decorFrontFeature(Img img, char type, int u, int y, boolean odd) {
+        int[][] makes = decorSprite(type);
+        if (makes.length == 0) {
+            return;
+        }
+        int[] sprite = makes[odd ? makes.length - 1 : 0];
+        int cellsW = sprite[2] / 4;
+        int cellsH = (sprite[3] + 3) / 4;
+        boolean hangs = type == 'y' || type == 'a' || type == 'Z' || type == 'z';
+        int left = type == 'v' ? u : u - (cellsW - 1) / 2;
+        for (int cy = 0; cy < cellsH; cy++) {
+            for (int cx = 0; cx < cellsW; cx++) {
+                int r = 0;
+                int g = 0;
+                int b = 0;
+                int n = 0;
+                for (int ty = 0; ty < 4; ty++) {
+                    for (int tx = 0; tx < 4; tx++) {
+                        // A floor sprite's cells count up from its foot; a hanging one's down from the ceiling.
+                        int sy = hangs ? cy * 4 + ty : sprite[3] - 4 - cy * 4 + ty;
+                        int c = sy < 0 || sy >= sprite[3] ? 0 : decorSheet.get(sprite[0] + cx * 4 + tx, sprite[1] + sy);
+                        if (c >>> 24 != 0) {
+                            r += c >> 16 & 0xFF;
+                            g += c >> 8 & 0xFF;
+                            b += c & 0xFF;
+                            n++;
+                        }
+                    }
+                }
+                if (n >= 7) {
+                    img.set(left + cx, hangs ? y + cy : y - cy, 0xFF000000 | r / n << 16 | g / n << 8 | b / n);
+                }
+            }
+        }
+    }
+
+    // --- Frame woods ---
+
+    /** The woods a colony block's frame can be made of besides oak (oak is {@code block/terrarium_wood}); the planks' names. */
+    static final String[] FRAME_WOODS = {"spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo", "crimson", "warped"};
+    /** A wood's five tones, darkest first: the seam between boards, dark grain, the wood, light grain, its brightest mark. */
+    static final int[][] FRAME_WOOD_RAMPS = {
+            {rgb(62, 43, 28), rgb(84, 60, 36), rgb(100, 72, 43), rgb(113, 84, 50), rgb(127, 96, 58)},
+            {rgb(139, 119, 80), rgb(172, 152, 102), rgb(197, 180, 126), rgb(209, 194, 141), rgb(221, 208, 158)},
+            {rgb(112, 70, 58), rgb(149, 98, 78), rgb(171, 118, 93), rgb(185, 133, 105), rgb(198, 148, 117)},
+            {rgb(116, 56, 34), rgb(151, 76, 42), rgb(172, 93, 50), rgb(189, 109, 57), rgb(205, 127, 66)},
+            {rgb(40, 25, 13), rgb(56, 36, 18), rgb(69, 46, 23), rgb(83, 56, 29), rgb(99, 69, 38)},
+            {rgb(78, 32, 33), rgb(103, 45, 42), rgb(120, 56, 48), rgb(135, 67, 54), rgb(151, 81, 63)},
+            {rgb(166, 116, 122), rgb(207, 158, 157), rgb(226, 180, 172), rgb(236, 195, 184), rgb(245, 211, 199)},
+            {rgb(164, 156, 156), rgb(207, 199, 197), rgb(226, 218, 214), rgb(236, 230, 225), rgb(246, 241, 237)},
+            {rgb(132, 112, 46), rgb(171, 149, 64), rgb(196, 176, 84), rgb(213, 196, 102), rgb(230, 215, 126)},
+            {rgb(66, 29, 50), rgb(88, 40, 62), rgb(104, 50, 72), rgb(121, 58, 79), rgb(168, 72, 92)},
+            {rgb(25, 68, 70), rgb(35, 90, 90), rgb(44, 106, 100), rgb(54, 122, 109), rgb(78, 160, 132)}};
+    /**
+     * The rows that are seams between boards, a wood a row: most have four boards as oak has, spruce two wide ones, dark
+     * oak and cherry three, birch narrow and wide ones in turn, pale oak wide and narrow, bamboo five thin canes.
+     */
+    static final int[][] FRAME_WOOD_SEAMS = {{7, 15}, {2, 7, 10, 15}, {3, 7, 11, 15}, {3, 7, 11, 15}, {4, 10, 15}, {3, 7, 11, 15},
+            {5, 10, 15}, {4, 7, 12, 15}, {2, 5, 8, 11, 15}, {3, 7, 11, 15}, {3, 7, 11, 15}};
+    /** Where each board is butted against the next along its row, a board a column (-1: a whole cane, never cut). */
+    static final int[][] FRAME_WOOD_BUTTS = {{10, 3}, {12, 5, 9, 2}, {4, 13, 7, 10}, {9, 1, 12, 6}, {6, 13, 2}, {2, 11, 5, 14},
+            {7, 14, 3}, {11, 4, 13, 6}, {-1, -1, -1, -1, -1}, {5, 12, 1, 8}, {13, 6, 10, 3}};
+    /**
+     * What is drawn over a wood's grain by hand, a digit a tone of its ramp: spruce knots, birch lenticels, jungle pin
+     * flecks, dark oak cracks, cherry eyes, pale oak hairlines, crimson veins that fork, warped veins that curl.
+     */
+    static final String[][] FRAME_WOOD_MARKS = {{
+            "....33..........",
+            "...1001.........",
+            "....11..........",
+            "..............10",
+            "1...............",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "...........33...",
+            "..........1001..",
+            "...........11...",
+            "................",
+            "......1.........",
+            "................"}, {
+            "......11........",
+            "1.............11",
+            "................",
+            "................",
+            "...........11...",
+            "...101..........",
+            "................",
+            "................",
+            "........11......",
+            "11..............",
+            "................",
+            "................",
+            "................",
+            ".............101",
+            ".....11.........",
+            "................"}, {
+            "..........0.....",
+            "..0.............",
+            "...............0",
+            "................",
+            "......0.........",
+            "................",
+            ".............0..",
+            "................",
+            "0...............",
+            "...........0....",
+            "....0...........",
+            "................",
+            ".........0......",
+            "................",
+            ".0............0.",
+            "................"}, {
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................"}, {
+            "................",
+            "................",
+            "..000...........",
+            "................",
+            "................",
+            "................",
+            "................",
+            ".........0000...",
+            "................",
+            "................",
+            "................",
+            "................",
+            "00...........000",
+            "................",
+            "................",
+            "................"}, {
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................"}, {
+            "................",
+            "................",
+            "...14...........",
+            "................",
+            "................",
+            "................",
+            "................",
+            "............14..",
+            "................",
+            "................",
+            "................",
+            "................",
+            ".14.............",
+            "................",
+            ".........14.....",
+            "................"}, {
+            "..........11111.",
+            "................",
+            "111.............",
+            "................",
+            "................",
+            "....111111......",
+            "................",
+            "................",
+            "............1111",
+            "11..............",
+            "......1111......",
+            "................",
+            "................",
+            "................",
+            "..11111.........",
+            "................"}, {
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................"}, {
+            "...44......1....",
+            "444..4........44",
+            "......44...1....",
+            "................",
+            ".........44.....",
+            "..1....44..4....",
+            "......4.....44..",
+            "................",
+            "44...........4..",
+            "..44........4.44",
+            "....4...1..4....",
+            "................",
+            ".....444........",
+            "...44...4......1",
+            "..4......44.....",
+            "................"}, {
+            "..44.......4....",
+            ".4..4.....4.4...",
+            ".4........4.....",
+            "................",
+            ".......44......4",
+            "4.....4..4......",
+            "......4.......1.",
+            "................",
+            "...4.........44.",
+            "..4.4.......4..4",
+            "....4...1...4...",
+            "................",
+            ".........44.....",
+            "44......4..4....",
+            "..4........4...4",
+            "................"}};
+
+    /** How far mangrove's root grain rises and falls along a board, a column a step. */
+    static final int[] MANGROVE_WAVE = {0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1, -1};
+
+    /** A row of grain: streaks of the tones in {@code bag}, each {@code min} to {@code max} long, never the same tone twice running. */
+    static void streaks(int[][] tone, int y, Random random, int min, int max, int... bag) {
+        int shift = random.nextInt(16);
+        int last = -1;
+        for (int x = 0; x < 16; ) {
+            int pick = bag[random.nextInt(bag.length)];
+            if (pick == last) {
+                continue;
+            }
+            last = pick;
+            int length = Math.min(16 - x, min + random.nextInt(max - min + 1));
+            for (int i = 0; i < length; i++) {
+                tone[y][(x + i + shift) % 16] = pick;
+            }
+            x += length;
+        }
+    }
+
+    /** The tones of one wood's 16 x 16 frame texture: its grain board by board, its marks, then the seams and butts. */
+    static int[][] frameWood(int wood) {
+        String name = FRAME_WOODS[wood];
+        int[] seams = FRAME_WOOD_SEAMS[wood];
+        Random random = new Random(11 + wood);
+        int[][] tone = new int[16][16];
+        for (int board = 0; board < seams.length; board++) {
+            int top = board == 0 ? 0 : seams[board - 1] + 1;
+            int rows = seams[board] - top;
+            for (int j = 0; j < rows; j++) {
+                int y = top + j;
+                switch (name) {
+                    // Tight, straight grain: a dark row, a light row, in long runs.
+                    case "spruce" -> streaks(tone, y, random, 5, 9, j % 2 == 0 ? new int[] {2, 2, 3} : new int[] {1, 1, 2});
+                    case "birch" -> streaks(tone, y, random, 3, 6, 2, 2, 3, 3, 4);
+                    // Heartwood and sapwood: every second board a tone darker.
+                    case "jungle" -> streaks(tone, y, random, 2, 4, board % 2 == 0 ? new int[] {2, 3, 3, 4} : new int[] {1, 1, 2, 2});
+                    // Herringbone: a light and a dark slant cross each board, the next board's the other way.
+                    case "acacia" -> {
+                        for (int x = 0; x < 16; x++) {
+                            int k = Math.floorMod(x + (board % 2 == 0 ? j : -j) + board * 3, 8);
+                            tone[y][x] = k == 0 ? 4 : k == 1 || k == 7 ? 3 : k == 4 ? 1 : 2;
+                        }
+                    }
+                    // Heavy timber: a worn, lighter upper edge and a dark foot on every board.
+                    case "dark_oak" -> {
+                        if (j == 0) {
+                            streaks(tone, y, random, 2, 5, 3, 3, 2, 4);
+                        } else if (j == rows - 1) {
+                            streaks(tone, y, random, 4, 7, 1, 1, 2);
+                        } else {
+                            streaks(tone, y, random, 4, 8, 2, 2, 1);
+                        }
+                    }
+                    case "mangrove" -> streaks(tone, y, random, 4, 7, 2, 2, 3);
+                    // A pale stripe of sapwood down the middle of each board.
+                    case "cherry" -> {
+                        if (j == rows / 2) {
+                            streaks(tone, y, random, 3, 6, 3, 3, 4, 2);
+                        } else {
+                            streaks(tone, y, random, 3, 6, 2, 2, 1);
+                        }
+                    }
+                    case "pale_oak" -> streaks(tone, y, random, 4, 7, 2, 2, 3);
+                    // A cane, not a board: lit along its top, dark underneath.
+                    case "bamboo" -> {
+                        if (j == 0) {
+                            streaks(tone, y, random, 3, 6, 3, 3, 4);
+                        } else {
+                            streaks(tone, y, random, 4, 8, j == rows - 1 ? new int[] {1, 2} : new int[] {2, 3});
+                        }
+                    }
+                    default -> streaks(tone, y, random, 3, 6, 2, 2, 1);
+                }
+            }
+            if (name.equals("mangrove")) {
+                // Root grain: one dark line that rises and falls slowly along the board, a light one riding on it.
+                for (int x = 0; x < 16; x++) {
+                    int wave = MANGROVE_WAVE[(x + board * 5) % 16];
+                    tone[top + 1 + wave][x] = 1;
+                    tone[wave == -1 ? top + 1 : top + wave][x] = 3;
+                }
+            }
+            if (name.equals("bamboo")) {
+                // The cane's nodes, two to a tile: a dark ring and the swell lit beside it.
+                for (int node = (board * 3 + 5) % 8; node < 16; node += 8) {
+                    tone[top][node] = 2;
+                    for (int y = top + 1; y < seams[board]; y++) {
+                        tone[y][node] = 0;
+                    }
+                    tone[top][(node + 1) % 16] = 4;
+                    tone[top][(node + 15) % 16] = 4;
+                }
+            }
+            int butt = FRAME_WOOD_BUTTS[wood][board];
+            for (int y = top; y < seams[board] && butt >= 0; y++) {
+                tone[y][butt] = 0;
+            }
+        }
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                char mark = FRAME_WOOD_MARKS[wood][y].charAt(x);
+                if (mark != '.') {
+                    tone[y][x] = mark - '0';
+                }
+            }
+        }
+        for (int i = 0; i < seams.length; i++) {
+            for (int x = 0; x < 16; x++) {
+                // Pale oak's seams are washed out for a stretch each.
+                tone[seams[i]][x] = name.equals("pale_oak") && Math.floorMod(x - i * 7 - 6, 16) < 4 ? 1 : 0;
+            }
+        }
+        return tone;
+    }
+
+    /** One frame texture per wood, {@code block/terrarium_wood_<wood>}: the oak frame's boards and seams, each wood its own grain. */
+    static void plankFrames() {
+        for (int i = 0; i < FRAME_WOODS.length; i++) {
+            Img wood = new Img(16, 16);
+            render(wood, frameWood(i), FRAME_WOOD_RAMPS[i]);
+            wood.save("block/terrarium_wood_" + FRAME_WOODS[i]);
+        }
+    }
+
     public static void main(String[] args) {
         liquids();
         antSkins();
@@ -6053,6 +9901,7 @@ public class TexGen {
         wears();
         terrariumInside();
         blocks();
+        plankFrames();
         generator();
         items();
         chitinGear();
@@ -6064,6 +9913,8 @@ public class TexGen {
         newChambers();
         nestItems();
         nest();
+        colonyDecor();
+        caseIcons();
         System.out.println("Wrote " + written + " textures.");
     }
 }

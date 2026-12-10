@@ -21,7 +21,7 @@ public record RenameCompanionPayload(String name) implements CustomPacketPayload
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(TYPE, STREAM_CODEC, RenameCompanionPayload::handle);
+        event.registrar(AntColonies.NETWORK_VERSION).playToServer(TYPE, STREAM_CODEC, RenameCompanionPayload::handle);
     }
 
     private static void handle(RenameCompanionPayload payload, IPayloadContext context) {

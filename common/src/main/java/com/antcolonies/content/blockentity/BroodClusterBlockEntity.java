@@ -1,5 +1,6 @@
 package com.antcolonies.content.blockentity;
 
+import com.antcolonies.colony.species.RetiredSpecies;
 import com.antcolonies.core.registry.ModBlockEntities;
 import com.antcolonies.core.registry.ModDataComponents;
 
@@ -50,7 +51,8 @@ public class BroodClusterBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        species = input.getString("species").map(Identifier::tryParse).orElse(null);
+        // A retired species hatches as the one that replaced it.
+        species = input.getString("species").map(Identifier::tryParse).map(RetiredSpecies::current).orElse(null);
         anthill = input.getLong("anthill").map(BlockPos::of).orElse(null);
     }
 

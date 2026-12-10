@@ -5,11 +5,10 @@
     "V": "antcolonies:void_chitin",
     "S": "minecraft:shulker_shell",
     "P": "minecraft:popped_chorus_fruit",
-    "E": "minecraft:ender_eye"
+    "T": "minecraft:netherite_upgrade_smithing_template"
   },
-  "pattern": ["VSV", "PEP", "VSV"],
+  "pattern": ["VSV", "PTP", "VSV"],
   "result": {
-    "count": 2,
     "id": "antcolonies:void_reinforcement"
   }
 }

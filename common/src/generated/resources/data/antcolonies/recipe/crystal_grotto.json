@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "minecraft:glass",
+    "P": "#minecraft:planks",
+    "A": "minecraft:amethyst_shard",
+    "D": "minecraft:coarse_dirt"
+  },
+  "pattern": ["GAG", "PDP"],
+  "result": {
+    "count": 2,
+    "id": "antcolonies:crystal_grotto"
+  }
+}

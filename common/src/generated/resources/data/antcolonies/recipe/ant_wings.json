@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "M": "minecraft:phantom_membrane",
+    "E": "minecraft:elytra",
+    "V": "antcolonies:void_chitin"
+  },
+  "pattern": ["MEM", "MVM", "M M"],
+  "result": {
+    "id": "antcolonies:ant_wings"
+  }
+}

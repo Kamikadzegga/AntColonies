@@ -89,7 +89,11 @@ class AntEmiRecipe extends BasicEmiRecipe {
             wrapped.addAll(font.getSplitter().splitLines(line, WIDTH, Style.EMPTY));
         }
         for (int i = 0; i < Math.min(textLines, wrapped.size()); i++) {
-            widgets.addText(Language.getInstance().getVisualOrder(wrapped.get(i)), 0, y + i * 10, TEXT_COLOR, false);
+            // The last line that fits ends in "..." when more follows.
+            FormattedText line = i == textLines - 1 && wrapped.size() > textLines
+                    ? FormattedText.composite(font.substrByWidth(wrapped.get(i), WIDTH - font.width("...")), FormattedText.of("..."))
+                    : wrapped.get(i);
+            widgets.addText(Language.getInstance().getVisualOrder(line), 0, y + i * 10, TEXT_COLOR, false);
         }
         if (wrapped.size() > textLines) {
             widgets.addTooltipText(recipe.lines(), 0, y + (textLines - 1) * 10, WIDTH, 10);

@@ -9,6 +9,7 @@ import com.antcolonies.core.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
@@ -22,6 +23,7 @@ import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.FuelValues;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -61,6 +63,12 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
     private int burnTotal;
     /** FE made in the last tick: shown in the GUI. */
     private int output;
+    /**
+     * The item last found to be no fuel here, and the server's fuel table it was asked against (a new one after /reload):
+     * one item per Generator, replaced when another lies in the slot.
+     */
+    private ItemStack notFuel = ItemStack.EMPTY;
+    private @Nullable FuelValues notFuelIn;
     private final BlockCapabilityCache<EnergyHandler, Direction>[] neighbours = createCacheArray();
 
     private final ContainerData data = new ContainerData() {
@@ -125,11 +133,16 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
         output = 0;
         if (burn <= 0 && room) {
             ItemStack fuel = items.get(0);
-            int duration = fuel.isEmpty() ? 0 : burnDuration(level, fuel);
+            // What is known to be no fuel is not asked again: each ask fires an event, every tick for an empty bucket left there.
+            boolean knownNoFuel = notFuelIn == level.fuelValues() && ItemStack.isSameItemSameComponents(fuel, notFuel);
+            int duration = fuel.isEmpty() || knownNoFuel ? 0 : burnDuration(level, fuel);
             if (duration > 0) {
                 burn = duration;
                 burnTotal = duration;
                 consumeFuel(level, pos, fuel);
+            } else if (!fuel.isEmpty() && !knownNoFuel) {
+                notFuel = fuel.copyWithCount(1);
+                notFuelIn = level.fuelValues();
             }
         }
         if (burn > 0 && room) {
@@ -230,6 +243,12 @@ public class GeneratorBlockEntity extends BaseContainerBlockEntity implements Wo
     @Override
     protected AbstractContainerMenu createMenu(int containerId, Inventory inventory) {
         return new GeneratorMenu(containerId, inventory, this);
+    }
+
+    /** Its place, for the client's screen: written on every opening (a spectator's and a machine's too). */
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        buffer.writeBlockPos(worldPosition);
     }
 
     @Override

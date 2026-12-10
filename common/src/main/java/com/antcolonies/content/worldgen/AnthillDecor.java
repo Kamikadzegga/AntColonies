@@ -332,13 +332,18 @@ final class AnthillDecor {
                 continue;
             }
             BlockPos pos = center.offset(cx, cy, cz);
-            return layout.shell(cx, cy, cz) && chunkBB.isInside(pos) && solid(level.getBlockState(pos)) ? pos : null;
+            return layout.shell(cx, cy, cz) && chunkBB.isInside(pos) && rebuildable(level.getBlockState(pos)) ? pos : null;
         }
         return null;
     }
 
     private static boolean solid(BlockState state) {
         return !AnthillPiece.free(state) && !state.hasBlockEntity() && state.getFluidState().isEmpty() && state.isSolidRender();
+    }
+
+    /** A wall or ceiling block decoration may take the place of: not bedrock nor a block world generation must leave alone. */
+    private static boolean rebuildable(BlockState state) {
+        return solid(state) && !AnthillPiece.kept(state);
     }
 
     /** Small things strewn on the floor: what grows or gathers in this look's ground. */
@@ -394,7 +399,7 @@ final class AnthillDecor {
             return;
         }
         BlockPos pos = center.offset(x, top + 1, z);
-        if (chunkBB.isInside(pos) && solid(level.getBlockState(pos))) {
+        if (chunkBB.isInside(pos) && rebuildable(level.getBlockState(pos))) {
             level.setBlock(pos, state, Block.UPDATE_CLIENTS);
         }
     }

@@ -9,7 +9,7 @@ body:
     id: version
     attributes:
       label: Ant Colonies version
-      description: The jar's name, for example `antcolonies-26.1.2.0.5.0.jar`.
+      description: The jar's name, for example `antcolonies-26.1.2.1.0.0.jar`.
     validations:
       required: true
   - type: input

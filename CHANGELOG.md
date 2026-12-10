@@ -4,7 +4,216 @@ All notable changes to Ant Colonies are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org).
 Jars are named `antcolonies-<minecraft version>.<mod version>.jar`.
 
-## [Unreleased]
+Players need this version too: the screens and the server send each other new things.
+
+### Added
+
+- **Minecraft 1.20.1.** Ant Colonies now also runs on Minecraft 1.20.1 with Forge 47, from its own branch.
+- **Wooden frames.** Use vanilla planks on a Formicarium, a chamber or a decorative block to give its frame that wood.
+- **Dye Ant.** It brings all sixteen dyes and nothing else; feed a Blossom colony any dye.
+- **Range Upgrades.** A Colony Connector takes two: tiers I to III reach 50%, 100% and 200% further, tier IV any distance in its dimension.
+- **An equipment slot for Guard Ants.** The cart's slot takes one piece at a time: an Ant Cart, Ant Wings, an Ant Laser or Diamond Jaws.
+- **Ant Wings.** A Guard Ant with wings fights from the air, flies beside you while you fly, and walks the rest of the time.
+- **Ant Laser.** It fires a slow beam at any enemy and bites only one right beside it.
+- **Diamond Jaws.** They make a Guard Ant's bite half as strong again.
+- **Ten new hats for Guard Ants.** From a Wizard Hat to a Halo, all only for looks.
+- **Wild species are known from the start.** The book and the Genetic Laboratory name every species found in the wild.
+- **Where to find a species.** Its book page lists its biomes and its nest.
+- **Search in the book.** Species are listed A to Z under a search box.
+- **New book pages.** Species Tree, Liquid Ants and Home Nests.
+- **What the next stage needs.** Point at the stage bar to see it.
+- **Special food on the Overview.** It shows the items that give it and how much is stored.
+- **Laying limit.** The Overview says when more eggs, not more room, would grow the colony.
+- **Named Formicariums.** A Formicarium renamed in an anvil keeps its name.
+- **Evolution Upgrades in the Genetic Laboratory.** Each tier makes species mutations 15% cheaper and faster.
+- **Evolution Catalysts speed up species mutations.** One put in with the material halves the power and time.
+- **Colonies earn their next stage over time.** A colony that can't grow any bigger still gets there, sooner the closer it is. Basic species reach stage 4 this way too.
+- **Hunters of other mods' mobs.** Five new hunters, for the Twilight Forest, Aether II, the Undergarden, Ice and Fire and Living Things, bring those mods' mob drops.
+- **Decorative blocks for the Formicarium.** Four themed blocks join a colony, flat or upright, and its ants walk through them; they do nothing else.
+- **Dyed glass.** A dye colours the glass of a Formicarium, chamber or decorative block, and a Water Bucket washes it clear; a Water Bucket or dye never feeds by a click, only through the feed slot.
+
+### Changed
+
+- **Rare finds are five times as common.** Every species' rare finds at its Foraging Sites, from netherite scrap and echo shards to modded metals; twice as common for the early species (tiers 0 and 1). Wither Ants now find a Nether Star at weight 0.25, twenty-five times as often as before.
+- **Less filler.** Cobblestone, cobbled deepslate, netherrack, end stone, dirt, sand, gravel, calcite, tuff, basalt, blackstone, soul sand, soul soil and sticks come a third as often among a species' finds. Harvests are unchanged; on expeditions a species' own treasure rises the same way.
+- **Colony soil suits its ants.** The earth inside colony blocks matches where the colony's species lives, now in nine looks from badlands red to deep-dark slate.
+- **A new main screen for the Formicarium.** Visual shows eggs, larvae and adults with their rates a minute and the problems as short labels; Detailed lists every number and every problem in full, and scrolls.
+- **Colonies bring home far less chitin.** About a fifth of what they did, on expeditions too.
+- **Richer anthill loot.** Chests hold a little more, and more of what ants gather: bones, seeds, hides, fungi and fruit.
+- **Hunting gives less food.** A catch gives 10 food, so farming stays the main food job.
+- **Colony Connectors trade only with their owner's and team's connectors.** One from an older world keeps trading with any until a player claims it on its screen.
+- **A chamber stays in the colony it joined.** A nearer Formicarium never takes it; break it and place it again to move it.
+- **Expeditions follow the species' tier.** Basic ants bring back less, and a species' own find comes as often as at home.
+- **Blaze rods come only from Inferno Ants hunting blazes.**
+- **Allthemodium, Vibranium and Unobtainium Ants bring about 9, 7 and 5 nuggets an hour from one site.**
+- **Iron Ants find more, Gold Ants less.**
+- **Ender, Abyssal and Mechanical Miner Ants each have their own finds.** Ender Ants bring shulker shells, Abyssal Ants are the prismarine ants, and Mechanical Miners no longer find osmium.
+- **Osmium Ants come at stage 3.**
+- **Phantom membranes and Bottles o' Enchanting are a little rarer.**
+- **Processing upgrades add less when stacked.** Their tooltip gives what they really add.
+- **Inferno and Trap-Jaw Ants take magma cream and kelp for their upgrades.**
+- **Tier IV upgrades take a tier IV material.** Netherite ingots unless a pack changes the tag.
+- **The Void Reinforcement takes a netherite upgrade template.**
+- **Guard Ants bite back at whoever hurts them, as wolves do.** Your other Guard Ants nearby join in.
+- **Staying Guard Ants fight back.** They take on whatever hurts them within 14 blocks of their place.
+- **Feeding a Guard Ant has a one-second cooldown.**
+- **Guard Ants need twice the experience to level up.**
+- **At most 8 Guard Ants out at once.**
+- **Guard Ants fight the creeper you hit.** Other creepers they still leave alone, and the same goes for ghasts.
+- **Guard Ants survive explosions.** A blast does them a quarter of its damage and never kills a healthy one.
+- **Tridents and spells send Guard Ants too.** They fight whom your trident hits, and hostile mobs your spells hit.
+- **Guard Ants let go of enemies they can't reach.** After ten seconds without a bite they leave one be for a minute.
+- **The Guard Ant's second slot is the Hat slot.** Hats and backpacks from older worlds carry over.
+- **Breeding Upgrades in the Formicarium speed up its Queen's growth and earned stages.** Up to twice as fast at tier IV.
+- **Wild Queens despawn like other wild ants.**
+- **Spawners never make wild Queens.** Workers and soldiers from a spawner are as before.
+- **Anthill brood takes about an hour to hatch.**
+- **Clearer words on the screens.** Laying, work speed, special food, priorities and modes say what they mean.
+- **The Genetic Laboratory's empty slots show what goes in.**
+- **A Colony Connector shows its owner.**
+- **Formicarium Population Upgrades house more.** Each tier houses 1,000 adults instead of 60.
+- **A full Storage can't be broken.** Take its items out first when it holds more than 128.
+- **Storage Automation pushes to every side.** The one below comes first, and a redstone signal pauses it.
+- **Queens grow the traits their species uses.**
+- **Site tiles have marks.** A site with a problem shows "!", a site turned off a dash.
+- **The Network map is one picture.** Zoom it with the mouse wheel and drag it around; Fit shows it whole. The list scrolls.
+- **Less lag with many colonies.** Finds are stored faster, flat colonies draw faster, and Storages send less to players.
+- **Colony updates are spread out.** Formicariums take turns to update players, and a screen's pages go only to whoever has it open.
+- **Colonies catching up after a long absence take turns.** Many loading at once no longer slow the server, and each still makes up all its time.
+- **Lighter Colony Connector links.** Their sparks no longer crowd out the game's other particles in a big network.
+- **Less memory churn near big colonies.** Colony blocks, Guard Ants and the colony screens do less work each frame.
+- **Big flat colonies draw faster.** Their soil, tunnels, trails and surface are made once and kept; from 32 blocks away the trails have fewer bends.
+- **Royal Jelly takes any honey bottle.** Other mods' honey bottles work too.
+- **Status labels explain themselves.** Point at one to read the whole status.
+- **More on the Overview hovers.** Health, food, eggs, larvae and workers show their exact numbers.
+- **The Network list is easier to read.** Each colony takes two lines with its name in full.
+- **Machines spin up and down smoothly.** The Genetic Laboratory and the Droplet Centrifuge no longer jump.
+- **Ants move more naturally.** Legs ease into a walk, ants in flat Formicariums come and go by the tunnels, and site ants walk round what lies on the floor.
+- **Ant patterns show on the whole body.** Stripes and bands used to show only on the edges.
+- **New item and block icons.** Every item is redrawn in one style, and each colony block has its own 3D icon.
+- **Older versions cannot join.** A player on an earlier version now gets a clear version mismatch message.
+- **Site capacity options renamed.** They are named for sites, not chambers, and keep the values you set.
+- **For modpacks.** New and renamed options are in the [modpack guide](docs/modpack-guide.md).
+
+### Fixed
+
+- **A new chamber shows its colony at once.** Its ants and the colony's soil appeared only after something else changed in it.
+- **The book covers the new Guard Ant, connector and chamber features.** Equipment, Range Upgrades and the decorative blocks have their lines.
+- **Hitting a wild ant calls its soldiers.** Only soldiers of its own species come.
+- **Only the owner can free a Guard Ant's tube.**
+- **Home nests work in the Nether and the End.**
+- **Home nest ants stay in only when it rains on their nest.**
+- **Home nest ants follow the mobGriefing rule.** Claim mods can stop them too.
+- **Job site stores take nothing by hand.**
+- **Hunters still feed the colony when the Storage is full.**
+- **Food Efficiency saves at most 75%.**
+- **The Production tab reads right after you have been away.**
+- **The Queen Chamber says when its colony is too small.** It used to say "No workers".
+- **"No workers" only shows when a site gets no ants.** Sites turned off or of no use to the species no longer raise it.
+- **Ants still of the old species keep their work.** After a species change they farm and hunt as their own species.
+- **Ants of the old species keep their own lifespan after a species change.**
+- **Liquid Ants still of the old species keep making their liquid.**
+- **Hunters lost in hunts show on the Died chart.**
+- **Jade shows the worst problems first.**
+- **Problems show while a Queen is founding.**
+- **Cut text ends in "..." with the whole text on hover.** On the Guard Ant list, in the book, on site screens and in JEI and EMI.
+- **The book says when a lone Queen starts laying.** Once her food bar is full.
+- **The book keeps its page when you learn something new.**
+- **The book gives the right End Foraging Site recipe.**
+- **The food bar of a species from a removed mod reads right.**
+- **Wither and Dragon advancements.** They say these ants are made in the Genetic Laboratory.
+- **Tiny Catch counts a Queen too.**
+- **Evolution and Hybrid Vigor come after the Genetic Laboratory in the advancements.**
+- **Mutate makes the mutation the lab shows.** Without a click on its row it tried the Queen's first one, which may not be researched.
+- **No gap at the sides of upright blocks.** You could see through the side of a stacked Formicarium or chamber.
+- **No stray block on top of the Nether and End portals.**
+- **A Guard Ant from an older version no longer starts a fight when it loads.** It used to go after whatever bit it before the save.
+- **A Guard Ant waiting for its owner only defends itself.**
+- **A called Guard Ant is never dropped in the air.** It comes once there is ground beside you, or the pheromone comes back.
+- **A called Guard Ant lands beside you, not on the ground below a ledge.**
+- **Guard Ants keep up after a long teleport.**
+- **Guard Ants leave piglins, the Warden and bosses alone unless attacked.** Named, leashed and riding mobs too.
+- **Guard Ants no longer attack something you hit long ago.**
+- **Guard Ants heal by resting only in real peace.**
+- **One death message for a Guard Ant.** It follows the death messages game rule.
+- **A Guard Ant tube doesn't burn.**
+- **A Guard Ant is as big as it looks.**
+- **A Guard Ant stands still while its screen is open.**
+- **Swapping the Queen no longer multiplies finds.** Ants of the old species work at their own species' pace.
+- **A raided nest keeps its recovery time when moved.**
+- **Alarmed anthill ants go back to their rooms.**
+- **Machines don't set off anthills or wild nests.**
+- **Turning wild ant spawning off works in new chunks too.**
+- **A mob with a broken loot table can't crash the server through a hunt.**
+- **Colonies at the edge of loaded ground no longer load chunks.**
+- **Pipes follow the slot rules from every side.** A pipe no longer stops the Genetic Laboratory's work.
+- **The Genetic Laboratory says when it lacks power.**
+- **Pipes can take the empty bottles out of the Genetic Laboratory.**
+- **A trait with no upgrade data can't be raised for free.**
+- **Old Crystal Wood and Frost Emerald items fit their new species.**
+- **Infernal and Void armor keep Fire Resistance up when a potion runs out.**
+- **The Production tab keeps every item after a reload.**
+- **Items in locked Storage slots count towards a full Storage.** Hoppers and pipes can still take them out.
+- **A Queen with many mutations no longer disconnects players.**
+- **Opening a screen in spectator mode no longer disconnects you.**
+- **Nether anthills generate in dimensions whose floor is below zero.**
+- **Jobs page buttons always change the site you click.** Another player loading the chunk could shift them.
+- **The Foraging mode button shows on the Detailed Jobs page.**
+- **The Genetic Laboratory and Colony Connector fit small windows.**
+- **No overlapping text on the Production tab.**
+- **The Stability page lists every mutation.**
+- **The book's search shows the first match.**
+- **The Larvae room line shows its number.**
+- **The evolution texts name the attempt that always works.**
+- **The JEI catalyst note names the Genetic Laboratory.**
+- **The Nether and End portal panes are no longer squashed.**
+- **No jump in the End portal's loop.**
+- **Costumes and the Leafcutter's leaf are no longer cut off in tunnels.**
+- **A dying Queen no longer sinks into the ground.**
+- **Crystals no longer poke through Ant Plates.**
+- **The sparkle shrinks away instead of popping.**
+- **A Hunting Ground mob that can't be drawn no longer crashes the game.** It is left out instead.
+- **Soldier ants take their fight stance.** They rear and work their jaws while they fight.
+- **Flat Formicariums no longer gather extra ants while you are away.**
+- **A long list of biomes no longer slows the species page.**
+- **The Visual Jobs page shows every site.** It stopped at 64.
+- **The Genetic Laboratory's helix no longer vanishes when you look up at it.**
+- **JEI makes room for every input.** A pack's long cost lists no longer cover the text.
+- **Visual distances above 64 blocks work.** Colony blocks used to stop drawing at 64.
+- **Calling a Guard Ant no longer reopens the list you closed.**
+- **Someone else's Colony Connector shows its buttons greyed out.** You can still read its settings.
+- **A Droplet Centrifuge short of power no longer flickers.** It spins slowly and says so only when it stops.
+- **Hoppers no longer empty the Upgrade Station.** It is closed to hoppers, as it always was to pipes.
+- **Taking part of a Storage stack out updates its heap.**
+- **A Storage holds one sword or other unstackable item per slot.**
+- **A Storage removed by a machine drops whole stacks.** Far fewer item entities, nothing lost.
+- **A Storage read by an AE2 storage bus or a drawer puller no longer loses items from an over-full slot.** Old saves with several unstackable items in a slot spread them into free slots.
+- **Magma cubes give hunters magma cream.** Hunted sheep come in their biome's colours.
+- **A huge food room setting no longer turns negative.**
+- **A Queen back from the Genetic Laboratory keeps her colony's earned stage.** Any other Queen still starts without it.
+- **Anthills leave other structures' protected blocks alone.**
+- **No floating plant tops beside anthills.**
+- **Wild nests stand on the ground under huge mushrooms.**
+- **Just Dire Things' Paradox Machine can't copy ants.**
+- **Ender IO's Soul Vial can't catch ants.** Not by hand and not from a dispenser.
+- **A laser ant shoots an enemy just above it.** It used to neither shoot nor bite one hovering or on a ledge.
+- **Winged Guard Ants swim at the surface after their first flight.**
+- **A copy of a Guard Ant can't stand in for the real one.** One alive in another dimension at the same time is no companion.
+- **Old Guard Ants learn their owner's name.** Even when the owner was away as they loaded.
+- **Ants leave their anthill behind in another dimension.** A Guard Ant on Stay or Guard stays where it came out.
+- **Other players can't take your Guard Ant with a thrown catcher.** Anything thrown by someone else passes it by; arrows still hit.
+- **Catching and letting out Guard Ants can't pass the limit.** One over it goes into its tube in your pack.
+- **Other mods see Guard Ants as pets.**
+- **Guard Ant kills count as yours, as a tamed wolf's.** They drop experience and player-only loot while you are in the same dimension.
+- **A home nest ant caught by another mod's item no longer doubles its crops.** It keeps them for when it is let out.
+- **A Colony Connector placed by a machine or a command trades with none until a player claims it.**
+- **An unclaimed connector from an older world reaches only the plain range.** Range Upgrades no longer stretch it.
+- **Only a Colony Connector's owner and their team can change it.** Anyone can still open and read it.
+- **Colony Connector names drop formatting codes.**
+- **Other mods can't pull filter marks out of a Colony Connector.**
+- **A connector sending to a full receiver no longer lags the server.**
+- **Unloaded connectors follow a changed range setting.**
+- **A chamber never counts for two colonies.** Not when its Formicarium's chunk is unloaded, and not in big decorative builds.
 
 ## [0.8.0] - 2026-11-26
 

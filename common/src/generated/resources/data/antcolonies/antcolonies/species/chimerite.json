@@ -28,7 +28,7 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 12
+        "weight": 4
       },
       {
         "tag": "c:gems/topaz",
@@ -37,13 +37,13 @@
       },
       {
         "tag": "c:gems/moonstone",
-        "weight": 0.1,
+        "weight": 0.5,
         "min_stage": 4,
         "special": true
       },
       {
         "tag": "c:gems/sunstone",
-        "weight": 0.3,
+        "weight": 1.5,
         "min_stage": 4,
         "special": true
       }

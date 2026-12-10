@@ -10,6 +10,7 @@
     "costume": "party"
   },
   "climate": "any",
+  "soil": "earth",
   "diet": {
     "consumption": 1.1
   },
@@ -44,25 +45,25 @@
       },
       {
         "item": "minecraft:music_disc_13",
-        "weight": 0.02,
+        "weight": 0.04,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:music_disc_cat",
-        "weight": 0.02,
+        "weight": 0.04,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:music_disc_blocks",
-        "weight": 0.02,
+        "weight": 0.04,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:music_disc_chirp",
-        "weight": 0.02,
+        "weight": 0.04,
         "min_stage": 3,
         "special": true
       }

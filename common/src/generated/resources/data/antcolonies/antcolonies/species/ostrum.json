@@ -9,6 +9,7 @@
     "crystal": "#927880"
   },
   "climate": "any",
+  "soil": "red",
   "diet": {
     "consumption": 1.5,
     "special_food": "mineral",
@@ -23,7 +24,7 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 10
+        "weight": 3.333
       },
       {
         "tag": "c:raw_materials/ostrum",

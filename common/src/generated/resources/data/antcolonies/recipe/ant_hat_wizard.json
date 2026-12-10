@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "minecraft:glowstone_dust",
+    "W": "minecraft:blue_wool",
+    "G": "minecraft:gold_nugget"
+  },
+  "pattern": [" D ", "WGW"],
+  "result": {
+    "id": "antcolonies:ant_hat_wizard"
+  }
+}

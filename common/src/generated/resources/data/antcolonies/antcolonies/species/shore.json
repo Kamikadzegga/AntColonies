@@ -11,6 +11,7 @@
   },
   "climate": "temperate",
   "spawn_biomes": "antcolonies:spawns/shore",
+  "soil": "sand",
   "diet": {
     "consumption": 1.0
   },
@@ -19,7 +20,7 @@
     "outputs": [
       {
         "item": "minecraft:sand",
-        "weight": 24
+        "weight": 8
       },
       {
         "item": "minecraft:kelp",
@@ -42,14 +43,14 @@
       },
       {
         "item": "minecraft:prismarine_shard",
-        "weight": 8,
-        "min_stage": 2,
+        "weight": 2,
+        "min_stage": 3,
         "processed": "minecraft:prismarine",
         "ratio": 4
       },
       {
         "item": "minecraft:prismarine_crystals",
-        "weight": 4,
+        "weight": 1,
         "min_stage": 3
       },
       {
@@ -59,13 +60,13 @@
       },
       {
         "item": "minecraft:turtle_scute",
-        "weight": 0.012,
+        "weight": 0.024,
         "min_stage": 3,
         "special": true
       },
       {
         "item": "minecraft:nautilus_shell",
-        "weight": 0.012,
+        "weight": 0.024,
         "min_stage": 4,
         "special": true
       }

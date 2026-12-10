@@ -8,6 +8,7 @@
     "pattern": "speckled"
   },
   "climate": "any",
+  "soil": "dark",
   "diet": {
     "consumption": 1.2
   },
@@ -25,7 +26,7 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 14
+        "weight": 4.667
       },
       {
         "item": "minecraft:flint",
@@ -33,7 +34,7 @@
       },
       {
         "item": "minecraft:coal_block",
-        "weight": 2,
+        "weight": 4,
         "min_stage": 3,
         "special": true
       }

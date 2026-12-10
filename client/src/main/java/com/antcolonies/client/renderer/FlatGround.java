@@ -1,6 +1,7 @@
 package com.antcolonies.client.renderer;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import com.antcolonies.AntColonies;
@@ -9,15 +10,13 @@ import com.antcolonies.colony.species.AntLook;
 import com.antcolonies.colony.species.Caste;
 import com.antcolonies.colony.species.Climate;
 import com.antcolonies.content.block.ColonyPartBlock;
+import com.antcolonies.content.block.ColonySoil;
 
 import java.util.Random;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -32,7 +31,6 @@ public final class FlatGround {
     static final float MIN = 2;
     static final float MAX = 14;
     static final Identifier TEXTURE = AntColonies.id("textures/entity/terrarium_inside.png");
-    static final RenderType SOLID = RenderTypes.entityCutout(TEXTURE);
     static final float TEX = 64;
     /** How far the renderer's soil stands in front of the block model's own soil core (DataGen soilCore), px. */
     private static final float LIFT = 0.02F;
@@ -84,6 +82,39 @@ public final class FlatGround {
         public boolean anyJoined() {
             return joined[0] || joined[1] || joined[2] || joined[3];
         }
+
+        /** Whether this shape draws the same as {@code other}. */
+        boolean sameAs(Shape other) {
+            if (seed != other.seed || !Arrays.equals(joined, other.joined) || !Arrays.equals(trailAt, other.trailAt)
+                    || notches.size() != other.notches.size()) {
+                return false;
+            }
+            for (int side = 0; side < 4; side++) {
+                if (!Arrays.equals(endU[side], other.endU[side]) || !Arrays.equals(crossV[side], other.crossV[side])) {
+                    return false;
+                }
+            }
+            for (int i = 0; i < notches.size(); i++) {
+                if (!Arrays.equals(notches.get(i), other.notches.get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        void copyFrom(Shape other) {
+            seed = other.seed;
+            System.arraycopy(other.joined, 0, joined, 0, 4);
+            System.arraycopy(other.trailAt, 0, trailAt, 0, 4);
+            for (int side = 0; side < 4; side++) {
+                System.arraycopy(other.endU[side], 0, endU[side], 0, 2);
+                System.arraycopy(other.crossV[side], 0, crossV[side], 0, 2);
+            }
+            notches.clear();
+            for (float[] notch : other.notches) {
+                notches.add(notch.clone());
+            }
+        }
     }
 
     private static boolean flatPart(BlockState state) {
@@ -95,11 +126,15 @@ public final class FlatGround {
         return state.getBlock() instanceof ColonyPartBlock && state.getValue(ColonyPartBlock.CONNECTED.get(SIDES[side]));
     }
 
-    public static void extract(Shape shape, BlockGetter level, BlockPos pos, BlockState state) {
+    /** The side's direction (0 north, 1 east, 2 south, 3 west). */
+    static Direction side(int side) {
+        return SIDES[side];
+    }
+
+    /** A block's shape from its own state and the states of the four blocks beside it (north, east, south, west). */
+    public static void extract(Shape shape, BlockPos pos, BlockState state, BlockState[] around) {
         shape.seed = pos.asLong();
-        BlockState[] around = new BlockState[4];
         for (int side = 0; side < 4; side++) {
-            around[side] = level.getBlockState(pos.relative(SIDES[side]));
             shape.joined[side] = connected(state, side) && flatPart(around[side]);
         }
         long wx = pos.getX() * 16L;
@@ -111,15 +146,13 @@ public final class FlatGround {
                     // An outer corner: the wall turns into the next side of this block; the tunnel turns with it.
                     float w = end == 0 ? MIN : MAX;
                     shape.endU[side][end] = end == 0 ? 1 : 15;
-                    float[] at = wallPoint(side, w);
-                    shape.crossV[side][end] = crossHeight(wx + (long) at[0], wz + (long) at[1]);
+                    shape.crossV[side][end] = crossHeight(wx + (long) wallX(side, w), wz + (long) wallZ(side, w));
                 } else {
                     float w = end == 0 ? 0 : 16;
                     shape.endU[side][end] = uOf(w);
                     // Joined: the wall runs on into the neighbour's if its same side is outer too; else it ends at an inner corner.
                     boolean runsOn = shape.outer(side) && flatPart(around[toward]) && !connected(around[toward], side);
-                    float[] at = wallPoint(side, w);
-                    shape.crossV[side][end] = runsOn ? crossHeight(wx + (long) at[0], wz + (long) at[1]) : Float.NaN;
+                    shape.crossV[side][end] = runsOn ? crossHeight(wx + (long) wallX(side, w), wz + (long) wallZ(side, w)) : Float.NaN;
                 }
             }
         }
@@ -131,36 +164,50 @@ public final class FlatGround {
                     continue;
                 }
                 if (!connected(around[a], b)) {
-                    shape.notches.add(notch(a, b));
+                    shape.notches.add(NOTCHES[a][b]);
                 }
             }
         }
         for (int side = 0; side < 4; side++) {
             if (shape.joined[side]) {
                 // Seeded by where the edge's middle is in the world, so both blocks meet the trail at the same point.
-                float[] mid = edgeMiddle(side);
+                float[] mid = EDGE_MIDDLES[side];
                 shape.trailAt[side] = 8 + (float) (hash(wx + (long) mid[0], wz + (long) mid[1], 77) - 0.5) * 5;
             }
         }
     }
 
-    /** The point {@code w} px along a side's wall line, in the block: {x, z}. */
-    private static float[] wallPoint(int side, float w) {
+    /** The point {@code w} px along a side's wall line, in the block: its x and its z. */
+    private static float wallX(int side, float w) {
         return switch (side) {
-            case 0 -> new float[] {16 - w, MIN};
-            case 1 -> new float[] {MAX, 16 - w};
-            case 2 -> new float[] {w, MAX};
-            default -> new float[] {MIN, w};
+            case 0 -> 16 - w;
+            case 1 -> MAX;
+            case 2 -> w;
+            default -> MIN;
         };
     }
 
-    private static float[] edgeMiddle(int side) {
+    private static float wallZ(int side, float w) {
         return switch (side) {
-            case 0 -> new float[] {8, 0};
-            case 1 -> new float[] {16, 8};
-            case 2 -> new float[] {8, 16};
-            default -> new float[] {0, 8};
+            case 0 -> MIN;
+            case 1 -> 16 - w;
+            case 2 -> MAX;
+            default -> w;
         };
+    }
+
+    /** The middle of each side's edge, {x, z}. Never changed. */
+    private static final float[][] EDGE_MIDDLES = {{8, 0}, {16, 8}, {8, 16}, {0, 8}};
+
+    /** {@link #notch} for every pair of sides, made once; shapes share them and never change them. */
+    private static final float[][][] NOTCHES = new float[4][4][];
+
+    static {
+        for (int a = 0; a < 4; a++) {
+            for (int b = 0; b < 4; b++) {
+                NOTCHES[a][b] = notch(a, b);
+            }
+        }
     }
 
     /** The little wall on side {@code a} of the block, in the band next to side {@code b}. */
@@ -197,7 +244,39 @@ public final class FlatGround {
         return 2.5F + (float) hash(x, z, 31) * (GROUND - 4.4F);
     }
 
-    // --- Colours by climate (the Formicarium's soil and surface) ---
+    // --- Colours by soil (the Formicarium's soil and surface) ---
+
+    /** The climate whose colours a soil takes. RED, PALE and DARK have their own, in soilColor and topColor below. */
+    private static Climate coloursOf(ColonySoil soil) {
+        return switch (soil) {
+            case FROST -> Climate.COLD;
+            case SAND -> Climate.HOT;
+            case STONE -> Climate.UNDERGROUND;
+            case NETHER -> Climate.NETHER;
+            case END -> Climate.END;
+            default -> Climate.TEMPERATE;
+        };
+    }
+
+    /** A flat colony's soil by its species' ground: red clay, washed pale earth and dark rock have their own, the rest a climate's. */
+    public static int soilColor(ColonySoil soil) {
+        return switch (soil) {
+            case RED -> 0xFFA6582A;
+            case PALE -> 0xFF9CA094;
+            case DARK -> 0xFF55535F;
+            default -> soilColor(coloursOf(soil));
+        };
+    }
+
+    /** Its surface: red sand on red clay, pale moss, a rock's lighter crust; grass, snow and the rest by climate. */
+    public static int topColor(ColonySoil soil) {
+        return switch (soil) {
+            case RED -> 0xFFC77A3C;
+            case PALE -> 0xFFC3C9BC;
+            case DARK -> 0xFF6C6A78;
+            default -> topColor(coloursOf(soil));
+        };
+    }
 
     public static int soilColor(Climate climate) {
         return switch (climate) {
@@ -234,7 +313,11 @@ public final class FlatGround {
         return new float[][] {{u0 / TEX, v1 / TEX}, {u1 / TEX, v1 / TEX}, {u1 / TEX, v0 / TEX}, {u0 / TEX, v0 / TEX}};
     }
 
-    static void soil(Geometry g, Shape shape, int soil, int top, boolean[] facing) {
+    /** The order the soil's sides are drawn in, before the corners and the top ({@link FlatGroundCache}). */
+    static final int[] SOIL_SIDES = {0, 2, 3, 1};
+
+    /** The soil's face behind one outer glass. */
+    static void soilSide(Geometry g, Shape shape, int soil, int side) {
         float x0 = shape.x0();
         float x1 = shape.x1();
         float z0 = shape.z0();
@@ -245,22 +328,28 @@ public final class FlatGround {
         float y1 = GROUND + LIFT;
         float tv0 = 16 - GROUND;
         float tv1 = 16 - BOTTOM;
-        if (shape.outer(0) && facing[0]) {
-            g.quadUv(new float[][] {{x1, y0, lo}, {x0, y0, lo}, {x0, y1, lo}, {x1, y1, lo}}, uvRect(16 - x1, tv0, 16 - x0, tv1),
+        switch (side) {
+            case 0 -> g.quadUv(new float[][] {{x1, y0, lo}, {x0, y0, lo}, {x0, y1, lo}, {x1, y1, lo}}, uvRect(16 - x1, tv0, 16 - x0, tv1),
                     Geometry.shade(soil, 0.85F), NORMALS[0]);
-        }
-        if (shape.outer(2) && facing[2]) {
-            g.quadUv(new float[][] {{x0, y0, hi}, {x1, y0, hi}, {x1, y1, hi}, {x0, y1, hi}}, uvRect(x0, tv0, x1, tv1),
+            case 2 -> g.quadUv(new float[][] {{x0, y0, hi}, {x1, y0, hi}, {x1, y1, hi}, {x0, y1, hi}}, uvRect(x0, tv0, x1, tv1),
                     Geometry.shade(soil, 0.85F), NORMALS[2]);
-        }
-        if (shape.outer(3) && facing[3]) {
-            g.quadUv(new float[][] {{lo, y0, z0}, {lo, y0, z1}, {lo, y1, z1}, {lo, y1, z0}}, uvRect(z0, tv0, z1, tv1),
+            case 3 -> g.quadUv(new float[][] {{lo, y0, z0}, {lo, y0, z1}, {lo, y1, z1}, {lo, y1, z0}}, uvRect(z0, tv0, z1, tv1),
                     Geometry.shade(soil, 0.7F), NORMALS[3]);
-        }
-        if (shape.outer(1) && facing[1]) {
-            g.quadUv(new float[][] {{hi, y0, z1}, {hi, y0, z0}, {hi, y1, z0}, {hi, y1, z1}}, uvRect(16 - z1, tv0, 16 - z0, tv1),
+            default -> g.quadUv(new float[][] {{hi, y0, z1}, {hi, y0, z0}, {hi, y1, z0}, {hi, y1, z1}}, uvRect(16 - z1, tv0, 16 - z0, tv1),
                     Geometry.shade(soil, 0.7F), NORMALS[1]);
         }
+    }
+
+    /** The little walls at inner corners and the soil's top. */
+    static void soilRest(Geometry g, Shape shape, int soil, int top) {
+        float x0 = shape.x0();
+        float x1 = shape.x1();
+        float z0 = shape.z0();
+        float z1 = shape.z1();
+        float y0 = BOTTOM;
+        float y1 = GROUND + LIFT;
+        float tv0 = 16 - GROUND;
+        float tv1 = 16 - BOTTOM;
         for (float[] n : shape.notches) {
             int side = (int) n[4];
             float[] normal = NORMALS[side];
@@ -271,6 +360,31 @@ public final class FlatGround {
         }
         g.quadUv(new float[][] {{x0, y1, z0}, {x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}}, uvRect(32 + x0, z0, 32 + x1, z1), top,
                 new float[] {0, 1, 0});
+    }
+
+    /** Where a point of a side's 2D layout is in the block, px; {@code out} is how far in front of the soil. */
+    static float[] onFace(int face, float u, float v, float out, float[] into) {
+        float w = MIN + (u - 1) * (MAX - MIN) / 14;
+        switch (face) {
+            case 0 -> {
+                into[0] = 16 - w;
+                into[2] = MIN - out;
+            }
+            case 1 -> {
+                into[0] = MAX + out;
+                into[2] = 16 - w;
+            }
+            case 2 -> {
+                into[0] = w;
+                into[2] = MAX + out;
+            }
+            default -> {
+                into[0] = MIN - out;
+                into[2] = w;
+            }
+        }
+        into[1] = v;
+        return into;
     }
 
     private static final byte NONE = 0;
@@ -364,10 +478,10 @@ public final class FlatGround {
                         : uvRect(18 + start % 4, 6 + j, 18 + start % 4 + (i - start), 7 + j);
                 float u0 = uOf(start);
                 float u1 = uOf(i);
-                float[][] corners = {TerrariumRenderer.onFace(side, u0, j, out, new float[3]),
-                        TerrariumRenderer.onFace(side, u1, j, out, new float[3]),
-                        TerrariumRenderer.onFace(side, u1, j + 1, out, new float[3]),
-                        TerrariumRenderer.onFace(side, u0, j + 1, out, new float[3])};
+                float[][] corners = {onFace(side, u0, j, out, new float[3]),
+                        onFace(side, u1, j, out, new float[3]),
+                        onFace(side, u1, j + 1, out, new float[3]),
+                        onFace(side, u0, j + 1, out, new float[3])};
                 g.quadUv(corners, uv, kind == CRYSTAL ? crystal : dark, n);
             }
         }
@@ -394,7 +508,14 @@ public final class FlatGround {
 
     /** Points along a gentle curve from a to b, bowed by {@code bow} (px, across the line). */
     static float[][] curve(float[] a, float[] b, float bow) {
-        int steps = 8;
+        return curve(a, b, bow, CURVE_STEPS);
+    }
+
+    /** Points along a curve: up close, and for trails seen from far away (where a step is under a pixel wide). */
+    static final int CURVE_STEPS = 8;
+    static final int FAR_TRAIL_STEPS = 3;
+
+    static float[][] curve(float[] a, float[] b, float bow, int steps) {
         float mu = (a[0] + b[0]) / 2;
         float mv = (a[1] + b[1]) / 2;
         float du = b[0] - a[0];
@@ -509,7 +630,8 @@ public final class FlatGround {
         return Mth.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
     }
 
-    static void trails(Geometry g, Shape shape, int color) {
+    /** The trails from the block's middle to each joined side, each a bent line of {@code steps} pieces and one to the edge. */
+    static void trails(Geometry g, Shape shape, int color, int steps) {
         Random random = new Random(shape.seed * 53);
         float[] centre = {8 + (random.nextFloat() - 0.5F) * 2.5F, 8 + (random.nextFloat() - 0.5F) * 2.5F};
         float y = GROUND + LIFT + 0.02F;
@@ -541,7 +663,7 @@ public final class FlatGround {
                     inner = new float[] {3.5F, t};
                 }
             }
-            float[][] bend = curve(centre, inner, (random.nextFloat() - 0.5F) * 2.5F);
+            float[][] bend = curve(centre, inner, (random.nextFloat() - 0.5F) * 2.5F, steps);
             float[][] path = new float[bend.length + 1][];
             System.arraycopy(bend, 0, path, 0, bend.length);
             path[bend.length] = edge;

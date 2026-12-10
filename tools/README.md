@@ -37,6 +37,14 @@ A species is made in the Genetic Laboratory, and not by feeding, when it has a r
 A gene gets its research from its row in `mutations()`, and its tier and hint from `GENE_RESEARCH`. DataGen stops when
 a catalyst mutation has no row there.
 
+## Adding a hunter of another mod's mobs
+
+One `moddedHunter(...)` call in `moddedHunters()`: the species, its targets, the mod, and what it is made from (the
+hunter, the fed drop, the world or `null`). It writes the species, its evolution and research, and load conditions on
+the mod, the fed drop and every target. DataGen stops when a target is not of that mod, when a built-in species hunts
+another mod's mob, or, if `gametest/tools/runners/guard-fights/guard-mobs-atm11.tsv` is there, when a target is not a
+mob of that list or is a boss. Add the id and mod to `ModdedHunterGameTests` and `species_data_loads`.
+
 ## The nest behind the glass
 
 What is carved into a block of an upright colony is worked out in the game by

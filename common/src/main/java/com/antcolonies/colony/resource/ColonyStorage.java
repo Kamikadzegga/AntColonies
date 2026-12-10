@@ -1,7 +1,10 @@
 package com.antcolonies.colony.resource;
 
 import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.antcolonies.AntColonies;
 import com.antcolonies.colony.model.ColonyAccess;
@@ -180,7 +183,7 @@ public final class ColonyStorage {
         }
         int needed = 0;
         for (int i = 0; i < wanted.size(); i++) {
-            int max = Math.max(1, wanted.get(i).getMaxStackSize()) * Math.max(1, compacting);
+            int max = StructureBlockEntity.compacted(wanted.get(i), compacting);
             needed += (left.get(i) + max - 1) / max;
         }
         return needed <= emptySlots;
@@ -195,6 +198,11 @@ public final class ColonyStorage {
         // Everything the ants bring in comes through here: counted for the Production page's last half hour.
         colony.production().record(level.getGameTime(), stack.getItem(), stack.getCount() - left.getCount());
         return left;
+    }
+
+    /** A simulation step's stores, found once: see {@link Stores}. */
+    public static Stores stores(ServerLevel level, Colony colony, List<StructureBlockEntity> storages, List<StructureBlockEntity> sites) {
+        return new Stores(level, colony, storages, sites);
     }
 
     private static ItemStack insertInto(List<StructureBlockEntity> piles, ItemStack stack) {
@@ -224,6 +232,330 @@ public final class ColonyStorage {
             }
         }
         return left;
+    }
+
+    // --- One step's stores ---
+
+    /**
+     * The colony's stores for one simulation step: Storage chambers first, then the job sites' own stores, as
+     * {@link #piles} orders them. Their empty slots and the room left in part-filled stacks are found once and kept up
+     * to date, so a find costs no walk over every slot. Fits and fills exactly as {@link #canFit} and {@link #insert} do,
+     * as long as nothing else changes the stores meanwhile (only the step does).
+     */
+    public static final class Stores {
+        private final ServerLevel level;
+        private final Colony colony;
+        private final List<Pile> piles = new ArrayList<>();
+        private final int storageCount;
+        /** Each kind of item asked about so far, by item: one entry per set of components. */
+        private final Map<Item, List<Kind>> kinds = new HashMap<>();
+        /** What one empty slot takes, in stacks: the least compacting store's. */
+        private final int compacting;
+        private int emptySlots;
+        /** Whether a part-filled stack somewhere still has room, while {@code roomKnown}: found again after anything was put away. */
+        private boolean partRoom;
+        private boolean roomKnown;
+
+        private Stores(ServerLevel level, Colony colony, List<StructureBlockEntity> storages, List<StructureBlockEntity> sites) {
+            this.level = level;
+            this.colony = colony;
+            for (StructureBlockEntity storage : storages) {
+                piles.add(new Pile(storage));
+            }
+            storageCount = piles.size();
+            for (StructureBlockEntity site : sites) {
+                if (site.kind().stores()) {
+                    piles.add(new Pile(site));
+                }
+            }
+            int least = Integer.MAX_VALUE;
+            for (Pile pile : piles) {
+                for (int slot = 0; slot < pile.entity.unlockedSlots(); slot++) {
+                    if (pile.entity.getItem(slot).isEmpty()) {
+                        pile.empty.set(slot);
+                        emptySlots++;
+                    }
+                }
+                least = Math.min(least, pile.entity.slotLimit(new ItemStack(Items.STONE)) / 64);
+            }
+            compacting = least;
+        }
+
+        /** Whether all of the stacks would fit together. */
+        public boolean canFit(List<ItemStack> stacks) {
+            if (stacks.isEmpty()) {
+                return true;
+            }
+            if (piles.isEmpty()) {
+                return false;
+            }
+            List<Kind> wanted = new ArrayList<>();
+            List<Integer> counts = new ArrayList<>();
+            for (ItemStack stack : stacks) {
+                if (stack.isEmpty()) {
+                    continue;
+                }
+                Kind kind = kind(stack);
+                int index = wanted.indexOf(kind);
+                if (index < 0) {
+                    wanted.add(kind);
+                    counts.add(stack.getCount());
+                } else {
+                    counts.set(index, counts.get(index) + stack.getCount());
+                }
+            }
+            int needed = 0;
+            for (int i = 0; i < wanted.size(); i++) {
+                long left = Math.max(0, counts.get(i) - wanted.get(i).room);
+                int max = StructureBlockEntity.compacted(wanted.get(i).sample, compacting);
+                needed += (int) ((left + max - 1) / max);
+            }
+            return needed <= emptySlots;
+        }
+
+        public boolean canFit(ItemStack stack) {
+            return canFit(List.of(stack));
+        }
+
+        /** Whether anything at all could still go in: an empty slot, or a part-filled stack below its limit. */
+        public boolean anyRoom() {
+            if (emptySlots > 0) {
+                return true;
+            }
+            if (!roomKnown) {
+                partRoom = findPartRoom();
+                roomKnown = true;
+            }
+            return partRoom;
+        }
+
+        /** The kinds already asked about (their room counts slots a site emptied too), then every part-filled stack. */
+        private boolean findPartRoom() {
+            for (List<Kind> list : kinds.values()) {
+                for (Kind kind : list) {
+                    if (kind.room > 0) {
+                        return true;
+                    }
+                }
+            }
+            for (Pile pile : piles) {
+                for (int slot = 0; slot < pile.entity.unlockedSlots(); slot++) {
+                    ItemStack existing = pile.entity.getItem(slot);
+                    if (!existing.isEmpty() && existing.getCount() < pile.entity.slotLimit(existing)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /** Puts a find into the stores, counted for the Production page; returns what didn't fit. */
+        public ItemStack insert(ItemStack stack, @Nullable StructureBlockEntity from) {
+            ItemStack left = put(stack, order(from));
+            colony.production().record(level.getGameTime(), stack.getItem(), stack.getCount() - left.getCount());
+            return left;
+        }
+
+        /** Moves what a site holds into the Storage chambers, as {@link ColonyStorage#moveToStorage} does. */
+        public void moveToStorage(StructureBlockEntity site) {
+            if (storageCount == 0) {
+                return;
+            }
+            int[] storages = new int[storageCount];
+            for (int i = 0; i < storageCount; i++) {
+                storages[i] = i;
+            }
+            int own = indexOf(site);
+            boolean moved = false;
+            for (int slot = 0; slot < site.getContainerSize(); slot++) {
+                ItemStack stack = site.getItem(slot);
+                if (stack.isEmpty()) {
+                    continue;
+                }
+                int before = Math.max(0, site.slotLimit(stack) - stack.getCount());
+                ItemStack left = put(stack, storages);
+                if (left.getCount() != stack.getCount()) {
+                    site.setItemQuietly(slot, left);
+                    moved = true;
+                    roomKnown = false;
+                    if (own >= 0) {
+                        emptied(own, slot, stack, before, left);
+                    }
+                }
+            }
+            if (moved) {
+                site.setChanged();
+                site.contentsChanged();
+            }
+        }
+
+        /** Keeps the site's own slot right after part or all of it moved out. */
+        private void emptied(int pile, int slot, ItemStack was, int roomBefore, ItemStack left) {
+            Kind kind = known(was);
+            if (kind != null && kind.partial[pile].get(slot)) {
+                kind.room -= roomBefore;
+                kind.partial[pile].clear(slot);
+            }
+            if (left.isEmpty()) {
+                if (slot < piles.get(pile).entity.unlockedSlots()) {
+                    piles.get(pile).empty.set(slot);
+                    emptySlots++;
+                }
+            } else if (kind != null) {
+                int room = piles.get(pile).entity.slotLimit(left) - left.getCount();
+                if (room > 0) {
+                    kind.partial[pile].set(slot);
+                    kind.room += room;
+                }
+            }
+        }
+
+        /** Partial stacks first, then empty slots, in the order given: the same slots {@link ColonyStorage#insertInto} fills. */
+        private ItemStack put(ItemStack stack, int[] order) {
+            ItemStack left = stack.copy();
+            if (left.isEmpty()) {
+                return left;
+            }
+            roomKnown = false;
+            Kind kind = kind(left);
+            for (int index : order) {
+                Pile pile = piles.get(index);
+                BitSet partial = kind.partial[index];
+                int before = left.getCount();
+                for (int slot = partial.nextSetBit(0); slot >= 0 && !left.isEmpty(); slot = partial.nextSetBit(slot + 1)) {
+                    ItemStack existing = pile.entity.getItem(slot);
+                    int limit = pile.entity.slotLimit(existing);
+                    int moved = Math.min(limit - existing.getCount(), left.getCount());
+                    if (moved > 0) {
+                        existing.grow(moved);
+                        left.shrink(moved);
+                        kind.room -= moved;
+                    }
+                    if (existing.getCount() >= limit) {
+                        partial.clear(slot);
+                    }
+                }
+                if (changed(pile, before, left)) {
+                    return left;
+                }
+            }
+            for (int index : order) {
+                Pile pile = piles.get(index);
+                int before = left.getCount();
+                for (int slot = pile.empty.nextSetBit(0); slot >= 0 && !left.isEmpty(); slot = pile.empty.nextSetBit(slot + 1)) {
+                    ItemStack placed = left.split(Math.min(pile.entity.slotLimit(left), left.getCount()));
+                    pile.entity.setItemQuietly(slot, placed);
+                    pile.empty.clear(slot);
+                    emptySlots--;
+                    int room = pile.entity.slotLimit(placed) - placed.getCount();
+                    if (room > 0) {
+                        kind.partial[index].set(slot);
+                        kind.room += room;
+                    }
+                }
+                if (changed(pile, before, left)) {
+                    return left;
+                }
+            }
+            return left;
+        }
+
+        /** Marks a store that took something; true once nothing is left to put away. */
+        private static boolean changed(Pile pile, int before, ItemStack left) {
+            if (left.getCount() != before) {
+                pile.entity.setChanged();
+                pile.entity.contentsChanged();
+            }
+            return left.isEmpty();
+        }
+
+        /** Storage first, then the site that found it, then the other sites. */
+        private int[] order(@Nullable StructureBlockEntity from) {
+            int own = from == null ? -1 : indexOf(from);
+            int[] order = new int[piles.size()];
+            int n = 0;
+            for (int i = 0; i < storageCount; i++) {
+                order[n++] = i;
+            }
+            if (own >= storageCount) {
+                order[n++] = own;
+            }
+            for (int i = storageCount; i < piles.size(); i++) {
+                if (i != own) {
+                    order[n++] = i;
+                }
+            }
+            return order;
+        }
+
+        private int indexOf(StructureBlockEntity entity) {
+            for (int i = 0; i < piles.size(); i++) {
+                if (piles.get(i).entity == entity) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private @Nullable Kind known(ItemStack stack) {
+            List<Kind> list = kinds.get(stack.getItem());
+            if (list != null) {
+                for (Kind kind : list) {
+                    if (ItemStack.isSameItemSameComponents(kind.sample, stack)) {
+                        return kind;
+                    }
+                }
+            }
+            return null;
+        }
+
+        /** The entry of a stack's kind; the first time, one walk over the stores finds its part-filled stacks. */
+        private Kind kind(ItemStack stack) {
+            Kind known = known(stack);
+            if (known != null) {
+                return known;
+            }
+            Kind kind = new Kind(stack.copyWithCount(1), piles.size());
+            for (int i = 0; i < piles.size(); i++) {
+                StructureBlockEntity entity = piles.get(i).entity;
+                for (int slot = 0; slot < entity.unlockedSlots(); slot++) {
+                    ItemStack existing = entity.getItem(slot);
+                    if (!existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, stack)) {
+                        int room = entity.slotLimit(existing) - existing.getCount();
+                        if (room > 0) {
+                            kind.partial[i].set(slot);
+                            kind.room += room;
+                        }
+                    }
+                }
+            }
+            kinds.computeIfAbsent(stack.getItem(), item -> new ArrayList<>()).add(kind);
+            return kind;
+        }
+
+        private static final class Pile {
+            final StructureBlockEntity entity;
+            final BitSet empty = new BitSet();
+
+            Pile(StructureBlockEntity entity) {
+                this.entity = entity;
+            }
+        }
+
+        /** One kind of item: its part-filled stacks in each store, and the room left in them all. */
+        private static final class Kind {
+            final ItemStack sample;
+            final BitSet[] partial;
+            long room;
+
+            Kind(ItemStack sample, int piles) {
+                this.sample = sample;
+                this.partial = new BitSet[piles];
+                for (int i = 0; i < piles; i++) {
+                    partial[i] = new BitSet();
+                }
+            }
+        }
     }
 
     private ColonyStorage() {}

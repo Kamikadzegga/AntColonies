@@ -169,6 +169,30 @@
       "id": "ad_astra:ice_shard",
       "required": false
     },
+    {
+      "id": "twilightforest:raven_feather",
+      "required": false
+    },
+    {
+      "id": "aether_ii:cockatrice_feather",
+      "required": false
+    },
+    {
+      "id": "undergarden:brute_tusk",
+      "required": false
+    },
+    {
+      "id": "undergarden:utheric_shard",
+      "required": false
+    },
+    {
+      "id": "iceandfire:troll_tusk",
+      "required": false
+    },
+    {
+      "id": "livingthings:shark_tooth",
+      "required": false
+    },
     "#antcolonies:foraging/sulfur_vents"
   ]
 }

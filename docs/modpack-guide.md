@@ -88,7 +88,7 @@ world loads, and sends them to every player who joins. `/reload` does not touch 
 ## Recipes
 
 Crafted items use ordinary vanilla recipe types, in `data/antcolonies/recipe/`. Change them like any vanilla recipe:
-replace the file of the same name. The recipe ids are the file names, such as `antcolonies:terrarium` (the Formicarium)
+replace the file of the same name. The special recipes `antcolonies:glass_dye` and `antcolonies:frame_wood` (dyes and planks on a colony block) are code, not data. The recipe ids are the file names, such as `antcolonies:terrarium` (the Formicarium)
 or `antcolonies:speed_upgrade_2`.
 
 The laboratory, Queen rearing, evolution and the Colony Upgrade Station don't use recipes. Their costs come from the
@@ -180,7 +180,7 @@ required.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `tier` | `0` | 0 to 10, shown in JEI and the book. A tier 0 species reaches colony stage 4 only with traits averaging 5 or more. |
+| `tier` | `0` | 0 to 10, shown in JEI and the book. A tier 0 species reaches colony stage 4 with traits averaging 5 or more, or earns it over time (sooner with better traits). |
 | `category` | `base` | `base`, `farmer`, `hunter`, `mineral`, `liquid`, `hybrid` or `endgame` |
 | `look.body`, `look.gaster` | required | Colours as `"#RRGGBB"`. Ants are tinted from these; no textures are needed. |
 | `look.accent` | black | Legs and mandibles |
@@ -189,9 +189,10 @@ required.
 | `look.glow` | `false` | Crystals (or a Liquid Ant's crop) glow in the dark |
 | `look.size` | `1.0` | 0.25 to 4 |
 | `look.crop` | none | Liquid Ants: the colour of the fluid in their crop |
-| `look.costume` | none | One of the mod's costumes, worn over the colours: `cow`, `chicken`, `sheep`, `baker`, `bookworm`, `party`, `pirate`, `pig`, `rabbit`, `fisher` |
+| `look.costume` | none | One of the mod's costumes, worn over the colours: `cow`, `chicken`, `sheep`, `baker`, `bookworm`, `party`, `pirate`, `pig`, `rabbit`, `fisher`, `carpenter`, `leafcutter`, `weaver`, `dye` |
 | `climate` | `temperate` | `temperate`, `cold`, `hot`, `underground`, `nether`, `end` or `any` |
 | `spawn_biomes` | none | A biome tag where the species is wild. See [Wild ants and nests](#wild-ants-and-nests). |
+| `soil` | by climate | The soil inside its colony's blocks: `earth`, `sand`, `red`, `frost`, `stone`, `pale`, `dark`, `nether` or `end`. Without one: temperate and any earth, hot sand, cold frost, underground stone, nether and end their own. |
 | `diet.consumption` | `1.0` | Food use multiplier |
 | `diet.special_food`, `diet.special_per_egg` | none, `0` | A special food each egg needs on top of normal food. See [Ant food](#ant-food). |
 | `production.rate` | `1.0` | Finds per worker, as a multiplier |
@@ -213,7 +214,7 @@ Used in `outputs`, `harvest` and expedition tables. Each has either `item` or `t
 | Field | Default | Meaning |
 |---|---|---|
 | `count` | `1` | Items per find |
-| `weight` | `10` | How often it is picked compared to the others. Rare finds use small weights: the Diamond Ant's whole diamonds are 3 against 85. |
+| `weight` | `10` | How often it is picked compared to the others. Rare finds use small weights: the Diamond Ant's whole diamonds are 15 against 85. |
 | `min_stage` | `1` | Colony stage needed, 1 to 4 |
 | `special` | `false` | A rare find: the Specialization trait makes it more likely, and the Gathering trait doesn't multiply it |
 | `processed` | none | What Processing species upgrades turn it into |
@@ -346,7 +347,7 @@ attempt to turn the colony into `to`.
 | `from`, `to` | required | Species ids |
 | `item` | required | The ingredient fed to the Formicarium |
 | `chance` | required | 0 to 1 per attempt, multiplied by the config's `chanceMultiplier` |
-| `guaranteed_after` | `32` | Attempts after which it always works |
+| `guaranteed_after` | `32` | The attempt that always works |
 | `min_stage` | `1` | Colony stage needed |
 | `min_population` | `0` | Adults needed |
 | `dimension` | none | If set (such as `"minecraft:the_nether"`), the Formicarium or the laboratory must stand in that dimension |
@@ -519,7 +520,7 @@ The anthills are ordinary world-generation data:
 
 | File in `data/antcolonies/` | What it sets |
 |---|---|
-| `worldgen/structure_set/giant_anthills.json` | How often: `spacing` 32 and `separation` 10, in chunks |
+| `worldgen/structure_set/giant_anthills.json` | How often: `spacing` 20 and `separation` 7, in chunks |
 | `tags/worldgen/biome/has_structure/giant_anthill.json` | Which biomes. An empty tag with `"replace": true` turns them off. Add another mod's surface biomes here: where the ground is not the base game's stone, the anthill is built of the ground it finds. |
 | `tags/worldgen/biome/has_structure/nether_anthill.json` | The same for the Nether, and for cave worlds with a roof |
 | `loot_table/chests/giant_anthill.json` | What its chests and barrels hold |
@@ -602,17 +603,27 @@ file. For a modpack, ship the edited file in the pack; it is one file for all wo
 
 | Section | What it holds | Options worth knowing |
 |---|---|---|
-| `[simulation]` | Step length, offline catch-up, colony size | `interval`, `offlineCatchUpMinutes`, `maxChambers` |
-| `[population]` | Housing, egg and growth times, lifespan, stages | `stagePopulations`, `adultLifespanMinutes`, `tweezersAnts`, `clusterBrood` |
-| `[food]` | Food use, food room, starvation | `lowFoodMinutes`, `lowFoodFactor`, `starvedFactor`, `hungryFoodWorkFactor` |
+| `[simulation]` | Step length, offline catch-up, colony size | `interval`, `offlineCatchUpMinutes`, `maxChambers`, `maxDecorBlocks` |
+| `[population]` | Housing, egg and growth times, lifespan, stages | `stagePopulations`, `stageEarnMinutes`, `breedingGrowthPercent`, `adultLifespanMinutes`, `terrariumCapacityPerUpgrade`, `tweezersAnts`, `clusterBrood` |
+| `[food]` | Food use, food room, starvation | `huntFoodPerCatch`, `lowFoodMinutes`, `lowFoodFactor`, `starvedFactor`, `hungryFoodWorkFactor` |
 | `[founding]` | Queen-only founding | `foundingFoodShare`, `foundingWorkers` |
-| `[production]` | Rates, diminishing returns, upgrade strengths | `rareFindMultiplier`, `bonusExponent`, `chitinFindChance`, `focusedForagingBoost`, `focusedForagingPenalty`, `expeditionRolls`, `liquidFoodChance`, `preferredItemMods` |
-| `[connectors]` | Colony Connectors | `transferInterval`, `maxFoodPackage`, `maxItemPackage`, `connectorRange` |
+| `[production]` | Rates, diminishing returns, upgrade strengths | `rareFindMultiplier`, `bonusExponent`, `chitinChance`, `focusedForagingBoost`, `focusedForagingPenalty`, `expeditionRolls`, `liquidFoodChance`, `preferredItemMods` |
+| `[connectors]` | Colony Connectors | `transferInterval`, `maxFoodPackage`, `maxItemPackage`, `connectorRange`, `rangeUpgradePercent` |
 | `[genetics]` | Trait multipliers, Queen growth, mutations, lab scaling | `queenGrowthMinutes`, `queenGrowthCap`, `queenGrowthTraits`, `maxBeneficialMutations`, `labCostMultiplier` |
 | `[evolution]` | Evolution and hybrid chances | `chanceMultiplier`, `hybridChanceMultiplier`, `hybridQualityBonus`, `hybridWeakChance`, `feedingMakesLabSpecies` |
-| `[wild]` | Wild ants, home nests, anthills | `queenChance`, `nestQueenChance`, `firstNestCatchQueen`, `nestRecoverySeconds`, `nestAnt`, `nestAntSeconds`, `homeNestAnts`, `nestCropGrowth`, `nestHarvest`, `anthillAlarmSeconds`, `broodClusterMinutes`, `royalGuardReach` |
-| `[guards]` | Guard Ants | `antCost`, `maxPerPlayer`, `restSeconds`, `maxLevel`, `experience`, `healthPerLevel`, `damagePerLevel`, `armorPerLevel`, `followsThroughDimensions` |
+| `[wild]` | Wild ants, home nests, anthills | `queenChance`, `nestQueenChance`, `firstNestCatchQueen`, `nestRecoverySeconds`, `nestAnt`, `nestAntSeconds`, `homeNestAnts`, `nestCropGrowth`, `nestHarvest`, `anthillAlarmSeconds`, `broodHatchMinutes`, `royalGuardReach` |
+| `[guards]` | Guard Ants | `antCost`, `maxGuardAntsOut`, `restSeconds`, `explosionDamage`, `laserSeconds`, `laserDamage`, `jawsDamage`, `maxLevel`, `levelExperience`, `experienceGrowth`, `healthPerLevel`, `damagePerLevel`, `armorPerLevel`, `followsThroughDimensions` |
 | `[power]` | Generator, laboratory and Centrifuge energy and tanks | `generatorOutput`, `generatorCapacity`, `labEnergy`, `labEnergyInput`, `centrifugeEnergyMultiplier`, `centrifugeTimeMultiplier` |
+
+The advancements "Perfection" (a trait at level 10) and "Old Soldier" (a Guard Ant at level 30) cannot be earned if
+`[genetics]` `maxTraitLevel` is set under 10 or `[guards]` `maxLevel` under 30.
+
+Renamed in this version, so an edited old value is not carried over: `huntFood` is now `huntFoodPerCatch`,
+`chitinFindChance` is `chitinChance`, `broodClusterMinutes` is `broodHatchMinutes`, `maxPerPlayer` is `maxGuardAntsOut`
+and `experienceBase` is `levelExperience`. Set the new names again in a pack's edited file.
+
+The site capacity options `chamberBaseCapacity` and `chamberCapacityPerUpgrade` are now `siteBaseCapacity` and
+`siteCapacityPerUpgrade` under `[production]`; an old file keeps its values, which move to the new names on load.
 
 **`rareFindMultiplier`** scales the chance of every rare find (outputs marked `special`) at once: 0.5 halves diamonds,
 netherite scrap and the like, 0 turns them off. Use it in place of editing each species.
@@ -665,7 +676,7 @@ A "1,000 Diamond Ants" goal, `data/mypack/advancement/diamond_thousand.json`:
 - **Colony Upgrade Station amounts.** Species upgrades always take 4, 8 or 16 of the signature item for tiers 1 to 3.
 - **Droplet items.** The mod registers droplets only for the fluids it knows. A pack's Liquid Ant gives an existing
   item or one a [script](scripting.md#a-liquid-ant-for-a-packs-own-fluid) registers.
-- **Nest blocks.** Only the 13 built-in species have them. A data pack species can be wild but has no nest.
+- **Nest blocks.** Only the 16 built-in species have them. A data pack species can be wild but has no nest.
 - **What each chamber and upgrade does.** Their numbers are in the config.
 - **Colonies from scripts.** KubeJS and KubeGroovy can't read or change a colony's population, food or genetics.
 

@@ -22,6 +22,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -34,6 +35,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.util.RandomSource;
+import net.neoforged.neoforge.common.Tags;
 import org.jspecify.annotations.Nullable;
 
 public class TerrariumBlock extends ColonyPartBlock {
@@ -64,11 +66,19 @@ public class TerrariumBlock extends ColonyPartBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
                                           BlockHitResult hitResult) {
+        InteractionResult changed = useOnLook(stack, level, pos, state, player);
+        if (changed != null) {
+            return changed;
+        }
         if (!(level.getBlockEntity(pos) instanceof TerrariumBlockEntity terrarium) || stack.isEmpty() || player.isShiftKeyDown()) {
             return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         if (stack.is(ModItems.TWEEZERS.get()) || stack.is(ModItems.COLONY_SCANNER.get())) {
             return InteractionResult.PASS;
+        }
+        // Water and dyes are fed only through the feed slot (or a hopper): a click opens the screen.
+        if (stack.is(Items.WATER_BUCKET) || stack.is(Tags.Items.DYES) || GlassDye.colourOf(stack) != null) {
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         if (stack.is(ModItems.RALLY_PHEROMONE.get())) {
             if (level instanceof ServerLevel) {

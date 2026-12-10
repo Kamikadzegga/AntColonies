@@ -11,6 +11,7 @@
     "size": 1.05
   },
   "climate": "any",
+  "soil": "end",
   "diet": {
     "consumption": 1.65,
     "special_food": "mineral",
@@ -29,11 +30,11 @@
       },
       {
         "item": "minecraft:cobblestone",
-        "weight": 15
+        "weight": 5
       },
       {
         "tag": "c:ingots/enderium",
-        "weight": 2,
+        "weight": 10,
         "min_stage": 3,
         "special": true
       }

@@ -12,6 +12,7 @@ import com.antcolonies.colony.resource.MobLoot;
 import com.antcolonies.companion.CompanionEvents;
 import com.antcolonies.companion.menu.CallCompanionPayload;
 import com.antcolonies.companion.menu.RenameCompanionPayload;
+import com.antcolonies.content.menu.AdjustSitePayload;
 import com.antcolonies.content.menu.RenameConnectorPayload;
 import com.antcolonies.companion.menu.RosterPayload;
 import com.antcolonies.compat.ftbteams.FtbTeamsResearch;
@@ -49,6 +50,8 @@ import net.neoforged.neoforge.common.NeoForgeMod;
 @Mod(AntColonies.MODID)
 public class AntColonies {
     public static final String MODID = "antcolonies";
+    /** The network protocol version; a client and a server with different ones refuse each other. */
+    public static final String NETWORK_VERSION = "2";
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public AntColonies(IEventBus modEventBus, ModContainer modContainer) {
@@ -82,9 +85,12 @@ public class AntColonies {
         modEventBus.addListener(ModEntities::registerAttributes);
         modEventBus.addListener(WildAnt::registerSpawnPlacement);
         modEventBus.addListener(ModCapabilities::register);
+        modEventBus.addListener(AntConfig::onConfigLoading);
+        modEventBus.addListener(AntConfig::onConfigReloading);
         modEventBus.addListener(KnowledgePayload::register);
         modEventBus.addListener(RenameCompanionPayload::register);
         modEventBus.addListener(RenameConnectorPayload::register);
+        modEventBus.addListener(AdjustSitePayload::register);
         modEventBus.addListener(RosterPayload::register);
         modEventBus.addListener(CallCompanionPayload::register);
         CompanionEvents.register(NeoForge.EVENT_BUS);

@@ -2,16 +2,22 @@ package com.antcolonies.core.registry;
 
 import java.util.function.Supplier;
 
+import com.mojang.serialization.Codec;
+
 import com.antcolonies.AntColonies;
 import com.antcolonies.colony.genetics.QueenData;
+import com.antcolonies.colony.species.RetiredSpecies;
 import com.antcolonies.companion.CompanionTube;
+import com.antcolonies.content.block.FrameWood;
 import com.antcolonies.content.item.AntSample;
 import com.antcolonies.content.item.GuardData;
 import com.antcolonies.content.item.SpeciesUpgrade;
 
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.component.CustomData;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -26,9 +32,9 @@ public final class ModDataComponents {
     public static final Supplier<DataComponentType<AntSample>> ANTS = DATA_COMPONENTS.registerComponentType("ants",
             builder -> builder.persistent(AntSample.CODEC).networkSynchronized(AntSample.STREAM_CODEC));
 
-    /** The species of Ant Eggs and Ant Larvae. */
+    /** The species of Ant Eggs, Ant Larvae and brood clusters; a retired species reads as the one that replaced it. */
     public static final Supplier<DataComponentType<Identifier>> SPECIES = DATA_COMPONENTS.registerComponentType("species",
-            builder -> builder.persistent(Identifier.CODEC).networkSynchronized(Identifier.STREAM_CODEC));
+            builder -> builder.persistent(RetiredSpecies.CODEC).networkSynchronized(Identifier.STREAM_CODEC));
 
     public static final Supplier<DataComponentType<SpeciesUpgrade>> SPECIES_UPGRADE = DATA_COMPONENTS.registerComponentType("species_upgrade",
             builder -> builder.persistent(SpeciesUpgrade.CODEC).networkSynchronized(SpeciesUpgrade.STREAM_CODEC));
@@ -44,6 +50,18 @@ public final class ModDataComponents {
     /** A Guard Ant's tube from before the companions. */
     public static final Supplier<DataComponentType<GuardData>> GUARD = DATA_COMPONENTS.registerComponentType("guard",
             builder -> builder.persistent(GuardData.CODEC).networkSynchronized(GuardData.STREAM_CODEC));
+
+    /** A raided nest picked up with Silk Touch: the game time its ants are back, so placing it again keeps its recovery. */
+    public static final Supplier<DataComponentType<Long>> RECOVERED_AT = DATA_COMPONENTS.registerComponentType("recovered_at",
+            builder -> builder.persistent(Codec.LONG).networkSynchronized(ByteBufCodecs.VAR_LONG));
+
+    /** The colour of a colony block's dyed glass, kept on its item; a clear block's item has none. */
+    public static final Supplier<DataComponentType<DyeColor>> GLASS_DYE = DATA_COMPONENTS.registerComponentType("glass_dye",
+            builder -> builder.persistent(DyeColor.CODEC).networkSynchronized(DyeColor.STREAM_CODEC));
+
+    /** The wood of a colony block's frame, kept on its item; an oak frame (today's) has none. */
+    public static final Supplier<DataComponentType<FrameWood>> FRAME_WOOD = DATA_COMPONENTS.registerComponentType("frame_wood",
+            builder -> builder.persistent(FrameWood.CODEC).networkSynchronized(FrameWood.STREAM_CODEC));
 
     private ModDataComponents() {}
 }
